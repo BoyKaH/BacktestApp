@@ -4,7 +4,7 @@ import { DownIcon, GripIcon, LeftIcon, RightIcon, UpIcon, XIcon } from '../compo
 import { PageHead } from '../components/PageHead'
 import { explain } from '../lib/errors'
 import { cell, colOf, gridOptions, isGrouped, parseGrid, plain, rowOf, SEP, type Grid } from '../lib/grid'
-import { LINKABLE, LISTS, linkedTo, saveList, setLink, sortByList, usedIn, useLists, useTimeframes, type LinkKey } from '../lib/lists'
+import { LINKABLE, LISTS, linkedTo, saveList, setLink, sortByList, usedIn, useLists, useTimeframes, type LinkKey, type ListKey, type Store } from '../lib/lists'
 import { FIELD_TYPE_LABELS, type CustomValue, type Field, type FieldType } from '../lib/types'
 
 const hasOptions = (t: FieldType) => t === 'select' || t === 'multiselect'
@@ -14,6 +14,9 @@ export function FieldsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
+  // Liste survolée dans le panneau : ses colonnes s'éclairent dans la liste de gauche.
+  const [hlList, setHlList] = useState<ListKey | null>(null)
+  const lists = useLists()
 
   const reload = useCallback(async () => {
     setFields(await listFields())
@@ -43,7 +46,7 @@ export function FieldsPage() {
   const nextPosition = fields.reduce((m, f) => Math.max(m, f.position), -1) + 1
 
   return (
-    <div className="page">
+    <div className="page fields-page">
       <PageHead title="Colonnes" figure={loading ? '…' : fields.length}
         note={loading ? 'Chargement…' : `colonne${fields.length > 1 ? 's' : ''} · ${fields.filter(f => f.active).length} dans le formulaire, dans cet ordre`} />
       <p className="muted lede">
@@ -59,9 +62,10 @@ export function FieldsPage() {
         </div>
       )}
 
-      <div className="list">
+      <div className="fields-layout">
+      <div className="list fields-list">
         {fields.map((f, i) => (
-          <div key={f.id} className={'card field' + (f.active ? '' : ' archived') + (overId === f.id && dragId !== f.id ? ' drop-target' : '') + (dragId === f.id ? ' dragging' : '')}
+          <div key={f.id} className={'card field' + (f.active ? '' : ' archived') + (hlList && listsOf(f, lists).includes(hlList) ? ' linked-hl' : '') + (overId === f.id && dragId !== f.id ? ' drop-target' : '') + (dragId === f.id ? ' dragging' : '')}
             onDragOver={e => { if (dragId) { e.preventDefault(); setOverId(f.id) } }}
             onDrop={e => { e.preventDefault(); if (dragId) reorder(dragId, i); setDragId(null); setOverId(null) }}>
             <div className="field-head">
@@ -77,6 +81,7 @@ export function FieldsPage() {
                 <span className="item-title">{f.label}</span>
                 <span className="badge">{FIELD_TYPE_LABELS[f.type]}</span>
                 {hasOptions(f.type) && <span className="muted small">{f.options.length} valeur{f.options.length > 1 ? 's' : ''}</span>}
+                {listsOf(f, lists).map(k => <span key={k} className="badge list-badge" title={`Valeurs reliées à la liste commune « ${listLabel(k)} »`}>{listLabel(k)}</span>)}
                 {f.required && <span className="badge">obligatoire</span>}
                 {!f.active && <span className="badge muted-badge">masquée</span>}
               </button>
@@ -94,24 +99,56 @@ export function FieldsPage() {
         ))}
       </div>
 
-      <NewField position={nextPosition} run={run} onCreated={id => setOpenId(id)} />
 
-      <section className="shared-lists" aria-labelledby="shared-lists-title">
+      <aside className="shared-lists" aria-labelledby="shared-lists-title">
         <h2 id="shared-lists-title" className="sec-title">Listes communes</h2>
         <p className="muted small lede">Une valeur modifiée ici l'est dans toutes les colonnes reliées et dans les trades déjà saisis.</p>
         <div className="list">
-          {LISTS.map(l => <SharedListCard key={l.key} list={l} fields={fields} run={run} />)}
+          {LISTS.map(l => <SharedListCard key={l.key} list={l} fields={fields} run={run} onHighlight={setHlList} />)}
         </div>
-      </section>
+      </aside>
+
+      <div className="fields-new">
+        <NewField position={nextPosition} run={run} onCreated={id => setOpenId(id)} />
+      </div>
+      </div>
     </div>
   )
 }
 
-function SharedListCard({ list, fields, run }: { list: (typeof LISTS)[number]; fields: Field[]; run: Run }) {
+const listLabel = (k: ListKey) => LISTS.find(l => l.key === k)?.label ?? k
+
+/** Listes communes dont dépend une colonne : Timeframes pour une grille, plus sa liste reliée. */
+function listsOf(f: Field, s: Store): ListKey[] {
+  if (!hasOptions(f.type)) return []
+  const out: ListKey[] = []
+  if (isGrouped(f.options)) out.push('timeframes')
+  const link = s.links[f.id]
+  if (link) out.push(link)
+  return out
+}
+
+/** Colonnes non reliées qui contiennent déjà plusieurs valeurs de la liste : candidates à relier. */
+function linkCandidates(fields: Field[], s: Store, key: ListKey) {
+  if (key === 'timeframes') return []
+  const list = s.lists[key]
+  return fields
+    .filter(f => hasOptions(f.type) && !s.links[f.id])
+    .map(f => {
+      const vals = isGrouped(f.options) ? parseGrid(f.options).cols : f.options
+      return { f, n: vals.filter(v => list.includes(v)).length }
+    })
+    .filter(c => c.n >= 3)
+    .sort((a, b) => b.n - a.n)
+    .slice(0, 3)
+}
+
+function SharedListCard({ list, fields, run, onHighlight }: { list: (typeof LISTS)[number]; fields: Field[]; run: Run; onHighlight: (k: ListKey | null) => void }) {
   const s = useLists()
   const values = s.lists[list.key]
   const [open, setOpen] = useState(false)
   const users = linkedTo(fields, s, list.key)
+  const candidates = users.length ? [] : linkCandidates(fields, s, list.key)
 
   const onChange: OnValues = (next, _exclusive, renames = {}) => {
     const removed = values.filter(t => !next.includes(t) && !(t in renames))
@@ -123,22 +160,37 @@ function SharedListCard({ list, fields, run }: { list: (typeof LISTS)[number]; f
   }
 
   return (
-    <div className="card field">
+    <div className="card field shared-list" onMouseEnter={() => onHighlight(list.key)} onMouseLeave={() => onHighlight(null)}
+      onFocus={() => onHighlight(list.key)} onBlur={() => onHighlight(null)}>
       <div className="field-head">
         <button className="field-title" onClick={() => setOpen(!open)}>
           <span className="item-title">{list.label}</span>
-          <span className="muted small">{users.length ? `${users.length} colonne${users.length > 1 ? 's' : ''}` : 'aucune colonne reliée'}</span>
+          <span className="muted small">{values.length} valeur{values.length > 1 ? 's' : ''}</span>
         </button>
         <div className="actions">
           <button onClick={() => setOpen(!open)}>{open ? 'Fermer' : 'Modifier'}</button>
         </div>
       </div>
+      <p className="small shared-users">
+        {users.length
+          ? <><span className="muted">Reliée à </span>{users.map(f => f.label).join(', ')}</>
+          : <span className="muted">Aucune colonne reliée.</span>}
+      </p>
+      {candidates.length > 0 && (
+        <div className="link-suggest">
+          <span className="muted small">Contiennent déjà ces valeurs :</span>
+          {candidates.map(({ f, n }) => (
+            <button key={f.id} className="chip" onClick={() => run(() => setLink(f, list.key as LinkKey))}
+              title={`${n} valeurs de « ${list.label} » dans « ${f.label} ». Relier la colonne à la liste.`}>Relier « {f.label} »</button>
+          ))}
+        </div>
+      )}
       {!open && <p className="muted small shared-preview">{values.join(' · ') || 'Liste vide'}</p>}
       {open && (
         <div className="field-editor">
           <div className="options">
             <div className="muted small">
-              {list.hint}{users.length > 0 && ` Reliée à : ${users.map(f => f.label).join(', ')}.`}
+              {list.hint}
               {list.key !== 'timeframes' && ' Pour relier une colonne : Modifier la colonne, puis « Liste commune ».'}
             </div>
             <OptionList values={values} exclusive={[]} multiple={false} onChange={onChange} addLabel="Ajouter une valeur"
@@ -348,7 +400,7 @@ function GridEditor({ field, run, linked, linkLabel }: { field: Field; run: Run;
 
   return (
     <div className="options">
-      <div className="muted small">Par timeframe · une ligne par timeframe (liste commune, en bas de page), une colonne par type{linkLabel ? ` (liste « ${linkLabel} »)` : ''}. Décoche une case pour ne pas la proposer à la saisie.</div>
+      <div className="muted small">Par timeframe · une ligne par timeframe (liste commune « Timeframes »), une colonne par type{linkLabel ? ` (liste « ${linkLabel} »)` : ''}. Décoche une case pour ne pas la proposer à la saisie.</div>
       <div className="grid-edit-wrap">
         <table className="grid-edit">
           <thead>
@@ -380,7 +432,7 @@ function GridEditor({ field, run, linked, linkLabel }: { field: Field; run: Run;
               <tr key={r}>
                 <th scope="row">
                   <span className="grid-row-name">{r}</span>
-                  {!timeframes.includes(r) && <span className="badge muted-badge" title="Ce timeframe n'est pas dans la liste commune : ajoute-le en bas de page ou retire cette ligne.">hors liste</span>}
+                  {!timeframes.includes(r) && <span className="badge muted-badge" title="Ce timeframe n'est pas dans la liste commune : ajoute-le dans Listes communes ou retire cette ligne.">hors liste</span>}
                   <button className="icon danger" disabled={g.rows.length < 2} onClick={() => dropRow(r)} title="Retirer de cette grille" aria-label={`Retirer le timeframe ${r} de cette grille`}><XIcon /></button>
                 </th>
                 {g.cols.map(c => (
@@ -502,7 +554,7 @@ function GridConvert({ field, fields, run, onCancel }: { field: Field; fields: F
             <button type="button" key={t} className={'chip' + (rows.includes(t) ? ' on' : '')} aria-pressed={rows.includes(t)} onClick={() => setRows(toggleIn(rows, t))}>{t}</button>
           ))}
         </div>
-        <span className="muted small">Un timeframe manque ? Ajoute-le dans la liste commune, en bas de page.</span>
+        <span className="muted small">Un timeframe manque ? Ajoute-le dans Listes communes, liste « Timeframes ».</span>
         {unknownInSource.length > 0 && (
           <span className="muted small">Pas dans la liste : {unknownInSource.join(', ')}. Les trades qui les utilisent garderont leur valeur seule.</span>
         )}
