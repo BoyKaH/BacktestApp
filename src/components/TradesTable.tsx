@@ -33,18 +33,25 @@ export function TradesTable({ trades, fields, editingId, onEdit, onDelete }: {
       <table className="trades">
         <thead>
           <tr>
-            <th className="sticky-col">#</th>
+            <th className="sticky-col actions-col"></th>
+            <th className="sticky-col num-col">#</th>
             <th>Date</th><th>Jour</th><th>Heure</th><th>Sens</th><th>TV</th>
             {fields.map(f => <th key={f.id}>{f.label}</th>)}
-            <th>R target</th><th>Issue</th><th>Sans BE</th><th>R obtenu</th><th>R sans BE</th><th>R max</th><th>Commentaire</th><th></th>
+            <th>R target</th><th>Issue</th><th>Sans BE</th><th>R obtenu</th><th>R sans BE</th><th>R max</th><th>Commentaire</th>
           </tr>
         </thead>
         <tbody>
           {rows.map(({ t, n }) => {
             const r = rObtenu(t), rs = rSansBe(t)
             return (
-              <tr key={t.id} className={t.id === editingId ? 'editing' : ''}>
-                <td className="sticky-col muted">{n}</td>
+              <tr key={t.id} className={t.id === editingId ? 'editing' : ''} onDoubleClick={() => onEdit(t)} title="Double-clic pour modifier">
+                <td className="sticky-col actions-col">
+                  <div className="row-actions">
+                    <button className="icon" title="Modifier" onClick={() => onEdit(t)}>✎</button>
+                    <button className="icon danger" title="Supprimer" onClick={() => onDelete(t)}>✕</button>
+                  </div>
+                </td>
+                <td className="sticky-col num-col muted">{n}</td>
                 <td>{dateFr(t.trade_date)}</td>
                 <td>{jour(t.trade_date)}</td>
                 <td>{t.trade_time?.slice(0, 5)}</td>
@@ -58,10 +65,6 @@ export function TradesTable({ trades, fields, editingId, onEdit, onDelete }: {
                 <td className={rs === null ? '' : rs < 0 ? 'neg' : rs > 0 ? 'pos' : ''}>{fmtR(rs)}</td>
                 <td>{t.r_max ?? ''}</td>
                 <td className="wrap comment">{t.comment}</td>
-                <td className="row-actions">
-                  <button className="icon" title="Modifier" onClick={() => onEdit(t)}>✎</button>
-                  <button className="icon danger" title="Supprimer" onClick={() => onDelete(t)}>✕</button>
-                </td>
               </tr>
             )
           })}

@@ -117,3 +117,8 @@ table.trades { border-collapse: collapse; font-size: 13px; white-space: nowrap; 
 .tag-TP { background: #1f3a2f; color: var(--green); }
 .tag-SL { background: #3d2222; color: var(--red); }
 .tag-BE { background: #2c2c3d; color: #a8a8ff; }
+.trades .actions-col { left: 0; width: 64px; min-width: 64px; }
+.trades .num-col { left: 64px; border-right: 1px solid var(--border); }
+.trades th.sticky-col { z-index: 2; }
+.trades tr:hover td.sticky-col { background: #202020; }
+.trades tr.editing td.sticky-col { background: #1d2a24; }
