@@ -46,7 +46,7 @@ export function TradesTable({ trades, fields, editingId, flashId = null, onEdit,
           {rows.map(({ t, n }) => {
             const r = rObtenu(t), rs = rSansBe(t)
             return (
-              <tr key={t.id} className={t.id === editingId ? 'editing' : t.id === flashId ? 'flash' : ''} onDoubleClick={() => onEdit(t)} title="Double-clic pour modifier">
+              <tr key={t.id} data-id={t.id} className={t.id === editingId ? 'editing' : t.id === flashId ? 'flash' : ''} onDoubleClick={() => onEdit(t)} title="Double-clic pour modifier">
                 <td className="sticky-col actions-col">
                   <div className="row-actions">
                     <button className="icon" title="Modifier" aria-label={`Modifier le trade ${n}`} onClick={() => onEdit(t)}><PencilIcon /></button>

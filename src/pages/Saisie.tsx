@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { createTrade, deleteTrade, listFields, listTrades, updateTrade, type TradeInput } from '../lib/api'
 import { useSessions } from '../lib/activeSession'
@@ -8,6 +8,8 @@ import { TradesTable } from '../components/TradesTable'
 import { rObtenu } from '../lib/r'
 import { computeStats } from '../lib/stats'
 import { pct, rf, tone } from '../lib/format'
+import { Roll } from '../components/Roll'
+import { flySlip, type Slip } from '../lib/landing'
 
 export function SaisiePage() {
   const { sessions, activeId, loaded: sessionsLoaded } = useSessions()
@@ -19,6 +21,7 @@ export function SaisiePage() {
   const [status, setStatus] = useState<string | null>(null)
   const [flashId, setFlashId] = useState<string | null>(null)
   const flashTimer = useRef<number | undefined>(undefined)
+  const [landing, setLanding] = useState<{ id: string; slip: Slip; from: DOMRect } | null>(null)
 
   const reload = useCallback(async () => {
     const [f, t] = await Promise.all([listFields(), listTrades(activeId ? [activeId] : [])])
@@ -36,6 +39,13 @@ export function SaisiePage() {
 
   useEffect(() => () => window.clearTimeout(flashTimer.current), [])
 
+  // Une fois la nouvelle ligne rendue, la fiche s'envole du bouton vers elle.
+  useLayoutEffect(() => {
+    if (!landing) return
+    flySlip(landing.slip, landing.from, document.querySelector(`.trades tr[data-id="${landing.id}"]`), document.querySelector('.obs-no'))
+    setLanding(null)
+  }, [landing])
+
   const session = sessions.find(s => s.id === activeId)
   const visibleFields = useMemo(() => fields.filter(f => f.active), [fields])
 
@@ -48,6 +58,7 @@ export function SaisiePage() {
   const obsNo = editIndex >= 0 ? editIndex + 1 : trades.length + 1
 
   async function submit(t: TradeInput, id: string | null) {
+    const from = document.querySelector('.resultat .submit')?.getBoundingClientRect() ?? null
     let saved: Trade
     let n: number
     if (id) {
@@ -65,6 +76,7 @@ export function SaisiePage() {
     window.clearTimeout(flashTimer.current)
     flashTimer.current = window.setTimeout(() => setFlashId(null), 2400)
     await reload()
+    if (from) setLanding({ id: saved.id, from, slip: { no: n, direction: saved.direction, outcome: saved.outcome, r: r === null ? null : rf(r), tone: tone(r) } })
   }
 
   async function remove(t: Trade) {
@@ -82,7 +94,7 @@ export function SaisiePage() {
       <header className="measure">
         <div className="obs">
           <h1 className="obs-title">
-            {editing ? 'Modification · ' : ''}Observation <span className="obs-no">n° {loaded ? obsNo : '…'}</span>
+            {editing ? 'Modification · ' : ''}Observation <span className="obs-no">n° {loaded ? <Roll value={String(obsNo)} /> : '…'}</span>
           </h1>
           <p className="obs-session">{session.name}</p>
           <p className="status" role="status">{status}</p>
@@ -115,16 +127,16 @@ function SessionMeasures({ trades, loaded }: { trades: Trade[]; loaded: boolean 
     <dl className="measures">
       <div>
         <dt>Trades résolus</dt>
-        <dd>n = {s.counted}{unresolved > 0 && <span className="meas-ci"> · {unresolved} non résolu{unresolved > 1 ? 's' : ''}</span>}</dd>
+        <dd>n = <Roll value={String(s.counted)} />{unresolved > 0 && <span className="meas-ci"> · {unresolved} non résolu{unresolved > 1 ? 's' : ''}</span>}</dd>
       </div>
       <div>
         <dt>Net</dt>
-        <dd className={tone(s.netR)}>{s.counted ? rf(s.netR) : '—'}</dd>
+        <dd className={tone(s.netR)}>{s.counted ? <Roll value={rf(s.netR)} /> : '—'}</dd>
       </div>
       <div>
         <dt>Win rate hors BE</dt>
         <dd>
-          {pct(s.winRate)}
+          <Roll value={pct(s.winRate)} />
           {s.wrLow !== null && s.wrHigh !== null && (
             <span className="meas-ci"> · n = {wl} · [{Math.round(s.wrLow * 100)}–{Math.round(s.wrHigh * 100)} %]</span>
           )}
@@ -132,7 +144,7 @@ function SessionMeasures({ trades, loaded }: { trades: Trade[]; loaded: boolean 
       </div>
       <div>
         <dt>Expectancy</dt>
-        <dd className={tone(s.expectancy)}>{rf(s.expectancy)}</dd>
+        <dd className={tone(s.expectancy)}><Roll value={rf(s.expectancy)} /></dd>
       </div>
     </dl>
   )

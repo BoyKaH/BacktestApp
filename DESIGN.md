@@ -220,13 +220,14 @@ Points de rupture de la Saisie : à 1100px le Résultat passe à 300px et les li
 
 ## Elevation & Depth
 
-Plat. La profondeur vient des filets et de la teinte, pas de l'ombre : filet de 1px pour séparer, filet d'encre de 2px pour l'en-tête de mesure, bordure d'encre pour le panneau Résultat. La seule ombre du système est réservée aux éléments qui flottent réellement au-dessus de la page (bulles d'info, info-bulles de graphique, popover de critères).
+Presque plat. La profondeur vient d'abord des filets et de la teinte : filet de 1px pour séparer, filet d'encre de 2px pour l'en-tête de mesure. Trois exceptions donnent de la matière sans charger : le fond de papier porte un grain très léger (bruit SVG, 7 % d'alpha en clair, 4,5 % en sombre, `--grain`) ; le panneau Résultat est la feuille qu'on tient en main, posée avec une ombre douce (`--sheet`) en plus de sa bordure d'encre ; les pastilles et le bouton d'enregistrement sont tactiles (filet d'ombre de 1px au repos, enfoncés de 1px avec ombre intérieure au clic, reflet d'1px sur le bouton). La barre supérieure porte un dégradé d'encre de 6 % vers le haut. Les autres ombres restent réservées à ce qui flotte (bulles, info-bulles, popover, fiche qui vole).
 
 ### Shadow Vocabulary
-- **Flottant** (`box-shadow: 0 8px 24px rgba(20, 30, 55, .14)`; sombre `0 10px 28px rgba(0, 0, 0, .5)`): popovers et info-bulles uniquement.
+- **Flottant** (`box-shadow: 0 8px 24px rgba(20, 30, 55, .14)`; sombre `0 10px 28px rgba(0, 0, 0, .5)`): popovers, info-bulles, fiche d'observation en vol.
+- **Feuille** (`--sheet` : `0 1px 2px rgba(20, 30, 55, .06), 0 16px 34px -16px rgba(20, 30, 55, .3)` ; sombre : filet clair intérieur + `0 20px 44px -18px rgba(0, 0, 0, .75)`): panneau Résultat uniquement.
 
 ### Named Rules
-**The Hairline Rule.** Aucun bloc posé dans la page ne porte d'ombre. Si un bloc a besoin de se détacher, il prend un filet.
+**The Hairline Rule.** Aucun bloc posé dans la page ne porte d'ombre, sauf la feuille Résultat. Si un autre bloc a besoin de se détacher, il prend un filet.
 
 ## Shapes
 
@@ -263,6 +264,12 @@ Angles presque droits, deux rayons seulement : 4px pour tout ce qui est surface 
 
 ### Navigation
 - **Barre:** coque d'encre, padding 8px 24px, collante. Nom de l'app en 700. Onglets en encre pâle (on-ink-muted), padding 6px 12px, angles 4px ; survol en on-ink ; actif = remplissage encre relevée, sans barre ni soulignement. Ce remplissage est un seul élément (`.nav-puck`) qui glisse d'un onglet à l'autre à chaque changement de page : transform, largeur et hauteur en 340ms `cubic-bezier(0.16, 1, 0.3, 1)`, première pose sans transition ; il ne glisse qu'à un changement de page et se recale sans glisser quand le menu change de taille (fenêtre, passage sur deux lignes) ; le libellé du nouvel onglet s'éclaire avec 120ms de retard pour arriver avec le fond ; sous `prefers-reduced-motion`, il saute sans glisser. La bascule de thème fait un fondu de 220ms (View Transitions) quand le navigateur le permet, sauf en mouvement réduit. À droite : sélecteur de session sur fond encre relevée, bascule de thème Auto / Clair / Sombre.
+
+### Le trade qui se pose (signature de mouvement)
+Le seul grand moment de l'app, sur le geste répété le plus souvent. Quand un enregistrement réussit, une fiche d'observation (« n° 13 · Long · TP · +2 R » : n° et R en Plex Mono 600, sens en graphite, étiquette d'issue) quitte le bouton d'enregistrement : elle apparaît en se soulevant (10px, inclinaison de -1,2°, 20 % du temps), puis vole en expo-out (`cubic-bezier(.16, 1, .3, 1)`) se poser sur sa ligne du tableau, à sa hauteur, et s'efface pendant que la ligne flashe en vert. Si la ligne est hors de l'écran, la fiche rejoint le n° d'observation en rétrécissant de moitié ; si les deux sont hors de vue, elle se soulève de 28px et s'efface sur place. 680ms (520ms sur place), Web Animations, aucune attente : le trade est déjà enregistré et le focus déjà rendu au Sens. Mouvement réduit ou navigateur sans `Element.animate` : pas de fiche. Module `lib/landing.ts`.
+
+### Compteur à rouleaux
+Le n° d'observation et les quatre mesures de la séance roulent vers leur nouvelle valeur : chaque chiffre est une bande 0–9 qui glisse (640ms, expo-out), les unités d'abord puis 45ms de décalage par rang vers la gauche, après 520ms d'attente pour démarrer quand la fiche arrive. Signes, virgules et unités changent sans rouler ; les espaces restent insécables. Le décalage est en pourcentage de la bande, donc un changement de corps ne relance pas le roulement. Le texte réel est donné aux lecteurs d'écran, les bandes sont `aria-hidden`. Mouvement réduit : la valeur change sans rouler. Composant `Roll`.
 
 ### Observations table
 - **Style:** 13px, sans retour à la ligne, en-têtes graphite 500 collants, lignes séparées par un filet doux, survol en teinte de survol. Colonnes actions et « n° » collantes à gauche, le numéro en Plex Mono et en graphite.
@@ -303,7 +310,7 @@ L'observation en cours (« Observation n° 13 » en display), le nom de la séan
 - **Don't** colorer en vert, vermillon ou ocre autre chose qu'un résultat ; le Sens reste en couleur de texte.
 - **Don't** utiliser le cobalt pour signifier un gain ou une perte.
 - **Don't** cacher les options d'un critère de saisie dans un menu déroulant, un accordéon ou un `<select>` natif.
-- **Don't** poser une ombre sur un bloc de la page ; l'ombre est réservée à ce qui flotte.
+- **Don't** poser une ombre sur un bloc de la page ; l'ombre est réservée à ce qui flotte et à la feuille Résultat.
 - **Don't** construire un tableau de bord de tuiles KPI arrondies avec un accent néon.
 - **Don't** costumer le cahier : ni papier millimétré, ni écriture manuscrite, ni verrerie.
 - **Don't** poser une ligne de surtitre au-dessus d'un titre ; le libellé de section en majuscules est le titre lui-même.
