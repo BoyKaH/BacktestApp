@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { createField, deleteField, listFields, loadTemplate, renameOptionInTrades, updateField } from '../lib/api'
 import { DownIcon, GripIcon, UpIcon, XIcon } from '../components/Icons'
+import { PageHead } from '../components/PageHead'
 import { FIELD_TYPE_LABELS, type Field, type FieldType } from '../lib/types'
 
 const hasOptions = (t: FieldType) => t === 'select' || t === 'multiselect'
@@ -40,9 +41,8 @@ export function FieldsPage() {
 
   return (
     <div className="page">
-      <header className="page-head">
-        <h1 className="page-title">Colonnes du journal</h1>
-      </header>
+      <PageHead title="Colonnes" figure={loading ? '…' : fields.length}
+        note={loading ? 'Chargement…' : `colonne${fields.length > 1 ? 's' : ''} · ${fields.filter(f => f.active).length} dans le formulaire, dans cet ordre`} />
       <p className="muted lede">
         Ces colonnes forment le formulaire de saisie et les colonnes du tableau. Les champs de base (date, heure, sens, liens TradingView, R target, issue, issue sans BE, R max, commentaire) sont toujours présents, car ils servent aux stats.
       </p>
@@ -65,6 +65,7 @@ export function FieldsPage() {
               <span className="handle" draggable title="Glisser pour réordonner" aria-hidden="true"
                 onDragStart={e => { setDragId(f.id); e.dataTransfer.effectAllowed = 'move' }}
                 onDragEnd={() => { setDragId(null); setOverId(null) }}><GripIcon /></span>
+              <span className="field-no num" aria-hidden="true">{i + 1}</span>
               <div className="order">
                 <button className="icon" disabled={i === 0} onClick={() => reorder(f.id, i - 1)} title="Monter" aria-label={`Monter la colonne ${f.label}`}><UpIcon /></button>
                 <button className="icon" disabled={i === fields.length - 1} onClick={() => reorder(f.id, i + 1)} title="Descendre" aria-label={`Descendre la colonne ${f.label}`}><DownIcon /></button>

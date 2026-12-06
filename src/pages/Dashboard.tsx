@@ -3,6 +3,7 @@ import { FiltersBar, useTradeFilters } from '../lib/filters'
 import { computeStats, SCORE_MIN_TRADES, type Stats } from '../lib/stats'
 import { BarChart, CalendarHeatmap, LineChart } from '../components/charts'
 import { InfoIcon } from '../components/Icons'
+import { PageHead } from '../components/PageHead'
 import { dateFr, nf, pct, rf, tone } from '../lib/format'
 
 
@@ -14,7 +15,8 @@ export function DashboardPage() {
 
   return (
     <div className="page dash">
-      <header className="page-head"><h1 className="page-title">Dashboard</h1></header>
+      <PageHead title="Dashboard" figure={wait ? 'n = …' : `n = ${s.counted}`}
+        note={wait ? 'Chargement des trades…' : <>trade{s.counted > 1 ? 's' : ''} résolu{s.counted > 1 ? 's' : ''} dans la sélection · {sessionIds.length} session{sessionIds.length > 1 ? 's' : ''}{s.total > s.counted && ` · ${s.total - s.counted} non résolu${s.total - s.counted > 1 ? 's' : ''}`}</>} />
       <FiltersBar f={f} setF={setF} sessionIds={sessionIds} dims={dims} trades={filtered} totalInPeriod={totalInPeriod} periodTrades={periodTrades} />
       {error && <p className="error" role="alert">{error}</p>}
       {!loading && s.counted > 0 && s.counted < 30 && (

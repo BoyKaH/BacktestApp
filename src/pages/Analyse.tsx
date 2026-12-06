@@ -9,6 +9,7 @@ import { BandChart, BarChart, LineChart } from '../components/charts'
 import { runMonteCarlo } from '../lib/montecarlo'
 import { computeManagement } from '../lib/management'
 import { Card } from './Dashboard'
+import { PageHead } from '../components/PageHead'
 
 type Tab = 'critere' | 'top' | 'gestion' | 'simulation' | 'sessions'
 type SortKey = 'value' | 'n' | 'wr' | 'net' | 'exp' | 'pf'
@@ -18,11 +19,14 @@ const MIN_KEY = 'backtestapp.minTrades'
 export function AnalysePage() {
   const { f, setF, sessionIds, trades, totalInPeriod, periodTrades, dims, loading, error } = useTradeFilters()
   const [tab, setTab] = useState<Tab>('critere')
+  const all = useMemo(() => computeStats(trades, f.mode), [trades, f.mode])
+  const wait = loading && trades.length === 0
   const [minN, setMinN] = useState(() => Number(localStorage.getItem(MIN_KEY) ?? 5))
 
   return (
     <div className="page dash">
-      <header className="page-head"><h1 className="page-title">Analyse</h1></header>
+      <PageHead title="Analyse" figure={wait ? 'n = …' : `n = ${all.counted}`}
+        note={wait ? 'Chargement des trades…' : `trade${all.counted > 1 ? 's' : ''} résolu${all.counted > 1 ? 's' : ''} à découper par critère`} />
       <FiltersBar f={f} setF={setF} sessionIds={sessionIds} dims={dims} trades={trades} totalInPeriod={totalInPeriod} periodTrades={periodTrades} />
       {error && <p className="error" role="alert">{error}</p>}
       <div className="tabs-row">

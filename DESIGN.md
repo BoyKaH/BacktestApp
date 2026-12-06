@@ -258,7 +258,7 @@ Angles presque droits, deux rayons seulement : 4px pour tout ce qui est surface 
 - **Error:** bordure vermillon, libellé vermillon suivi de « · à compléter », groupe de pastilles cerné d'un pointillé vermillon décalé de 4px.
 
 ### Navigation
-- **Barre:** coque d'encre, padding 8px 24px, collante. Nom de l'app en 700. Onglets en encre pâle (on-ink-muted), padding 6px 12px, angles 4px ; survol en on-ink ; actif = remplissage encre relevée, sans barre ni soulignement. À droite : sélecteur de session sur fond encre relevée, bascule de thème Auto / Clair / Sombre.
+- **Barre:** coque d'encre, padding 8px 24px, collante. Nom de l'app en 700. Onglets en encre pâle (on-ink-muted), padding 6px 12px, angles 4px ; survol en on-ink ; actif = remplissage encre relevée, sans barre ni soulignement. Ce remplissage est un seul élément (`.nav-puck`) qui glisse d'un onglet à l'autre à chaque changement de page : transform, largeur et hauteur en 340ms `cubic-bezier(0.16, 1, 0.3, 1)`, première pose sans transition ; il ne glisse qu'à un changement de page et se recale sans glisser quand le menu change de taille (fenêtre, passage sur deux lignes) ; le libellé du nouvel onglet s'éclaire avec 120ms de retard pour arriver avec le fond ; sous `prefers-reduced-motion`, il saute sans glisser. La bascule de thème fait un fondu de 220ms (View Transitions) quand le navigateur le permet, sauf en mouvement réduit. À droite : sélecteur de session sur fond encre relevée, bascule de thème Auto / Clair / Sombre.
 
 ### Observations table
 - **Style:** 13px, sans retour à la ligne, en-têtes graphite 500 collants, lignes séparées par un filet doux, survol en teinte de survol. Colonnes actions et « n° » collantes à gauche, le numéro en Plex Mono et en graphite.
@@ -272,7 +272,10 @@ Cinq mesures en grille réglée sous les filtres : libellé graphite 12px avec b
 Rangée d'onglets sans fond posée sur un filet de 1px ; onglet actif en texte encre 600 souligné d'un trait cobalt de 2px (angles 0). Les contrôles segmentés (TP fixe / % du R target) suivent la pastille : sélection en lavis cobalt.
 
 ### En-tête de page
-Toutes les pages hors Saisie ouvrent sur leur titre (24px, 650) fermé par le filet d'encre de 2px. La Saisie remplace ce titre par la ligne de mesure.
+Toutes les pages reprennent le geste de la Saisie : le mot en retrait (15px 600 graphite), puis le chiffre qui compte en Plex Mono display (40px, 32px sous 900px), une note de 14px graphite, et le filet d'encre de 2px. Dashboard et Analyse : « n = N » trades résolus de la sélection ; Sessions : nombre de sessions ; Colonnes : nombre de colonnes. Pendant le chargement, le chiffre est « … ». Composant `PageHead`.
+
+### Mesures de ligne
+Dans les listes, le chiffre propre à chaque ligne se lit en Plex Mono : nombre de trades d'une session (20px 600, aligné à droite avant les actions), rang d'une colonne dans le formulaire (13px graphite pâle, à gauche du nom). Le rang est une information, pas une décoration : c'est l'ordre du formulaire de saisie.
 
 ### Measure header (signature)
 L'observation en cours (« Observation n° 13 » en display), le nom de la séance, puis la confirmation d'enregistrement en vert 600 14px (`role=status`, « Observation n° 13 enregistrée · +2,0 R ») ; à droite, la liste de mesures. Fermée par le filet d'encre de 2px.

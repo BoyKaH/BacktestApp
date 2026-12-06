@@ -2,9 +2,11 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { countTradesBySession, createSession, deleteSession, updateSession } from '../lib/api'
 import { useSessions } from '../lib/activeSession'
 import type { Session } from '../lib/types'
+import { PageHead } from '../components/PageHead'
 
 export function SessionsPage() {
-  const { sessions, activeId, setActiveId, reload } = useSessions()
+  const { sessions, loaded, activeId, setActiveId, reload } = useSessions()
+  const archivedN = sessions.filter(s => s.archived).length
   const [counts, setCounts] = useState<Record<string, number> | null>(null)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -40,9 +42,8 @@ export function SessionsPage() {
 
   return (
     <div className="page">
-      <header className="page-head">
-        <h1 className="page-title">Sessions de backtest</h1>
-      </header>
+      <PageHead title="Sessions" figure={loaded ? sessions.length : '…'}
+        note={loaded ? `session${sessions.length > 1 ? 's' : ''}${archivedN ? ` · ${archivedN} archivée${archivedN > 1 ? 's' : ''}` : ''}` : 'Chargement…'} />
       <p className="muted lede">Nomme une session comme tu veux (période, version de stratégie, instrument…). Les trades saisis vont dans la session active. Le dashboard pourra combiner plusieurs sessions.</p>
 
       <form className="card row-form" onSubmit={add}>
@@ -66,8 +67,9 @@ export function SessionsPage() {
                       {s.archived && <span className="badge muted-badge">archivée</span>}
                     </div>
                     {s.description && <div className="muted">{s.description}</div>}
-                    <div className="muted small">{counts ? <><span className="num">{counts[s.id] ?? 0}</span> trade{(counts[s.id] ?? 0) > 1 ? 's' : ''}</> : 'Comptage…'} · créée le {new Date(s.created_at).toLocaleDateString('fr-FR')}</div>
+                    <div className="muted small">créée le {new Date(s.created_at).toLocaleDateString('fr-FR')}</div>
                   </div>
+                  <p className="row-measure"><span className="num">{counts ? counts[s.id] ?? 0 : '…'}</span> trade{counts && (counts[s.id] ?? 0) > 1 ? 's' : ''}</p>
                   <div className="actions">
                     {s.id !== activeId && !s.archived && <button onClick={() => setActiveId(s.id)}>Activer</button>}
                     <button onClick={() => setEditing(s.id)}>Renommer</button>
