@@ -182,3 +182,22 @@ table.trades { border-collapse: collapse; font-size: 13px; white-space: nowrap; 
 .chart-empty { display: grid; place-items: center; color: var(--muted); font-size: 13px; }
 .chart-tip { position: absolute; pointer-events: none; background: #262626; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; min-width: 140px; box-shadow: 0 8px 24px rgba(0,0,0,.5); color: var(--muted); }
 .chart-tip b { color: var(--text); font-size: 14px; }
+
+/* Analyse */
+.tabs-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tabs { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 3px; }
+.tabs button { border: none; background: none; color: var(--muted); padding: 6px 14px; }
+.tabs button.on { background: var(--card-2); color: var(--text); }
+.dim-chips { margin-bottom: 2px; }
+.breakdown td, .compare td { vertical-align: middle; }
+.sortable { cursor: pointer; user-select: none; }
+.sortable.sorted { color: var(--text); }
+.small-sample td { opacity: .45; }
+.bar-col { width: 32%; min-width: 160px; }
+.hbar { position: relative; height: 10px; }
+.hbar .mid { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: #4a4a4a; }
+.hbar .fill { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.pos-bg { background: var(--green); } .neg-bg { background: var(--red); }
+.two-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.compare td.best { color: var(--green); font-weight: 700; }
+.compare th { min-width: 120px; }

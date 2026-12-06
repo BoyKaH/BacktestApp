@@ -1,0 +1,208 @@
+import { useMemo, useState } from 'react'
+import { buildDimensions, groupBy, NONE, type Dimension, type Group } from '../lib/breakdown'
+import { FiltersBar, useTradeFilters } from '../lib/filters'
+import { nf, pct, rf, tone } from '../lib/format'
+import { useSessions } from '../lib/activeSession'
+import { computeStats, type RMode, type Stats } from '../lib/stats'
+import type { Trade } from '../lib/types'
+import { LineChart } from '../components/charts'
+import { Card } from './Dashboard'
+
+type Tab = 'critere' | 'top' | 'sessions'
+type SortKey = 'value' | 'n' | 'wr' | 'net' | 'exp' | 'pf'
+
+const MIN_KEY = 'backtestapp.minTrades'
+
+export function AnalysePage() {
+  const { f, setF, sessionIds, trades, fields, loading, error } = useTradeFilters()
+  const [tab, setTab] = useState<Tab>('critere')
+  const [minN, setMinN] = useState(() => Number(localStorage.getItem(MIN_KEY) ?? 5))
+  const dims = useMemo(() => buildDimensions(fields.filter(x => x.active)), [fields])
+
+  return (
+    <div className="page dash">
+      <FiltersBar f={f} setF={setF} sessionIds={sessionIds} />
+      {error && <p className="error">{error}</p>}
+      <div className="tabs-row">
+        <div className="tabs">
+          <button className={tab === 'critere' ? 'on' : ''} onClick={() => setTab('critere')}>Par critère</button>
+          <button className={tab === 'top' ? 'on' : ''} onClick={() => setTab('top')}>Meilleurs / pires</button>
+          <button className={tab === 'sessions' ? 'on' : ''} onClick={() => setTab('sessions')}>Comparer les sessions</button>
+        </div>
+        {tab !== 'sessions' && (
+          <label className="inline small muted">Échantillon minimum
+            <input type="number" min={1} value={minN} style={{ width: 64 }}
+              onChange={e => { const v = Math.max(1, Number(e.target.value) || 1); setMinN(v); localStorage.setItem(MIN_KEY, String(v)) }} /> trades
+          </label>
+        )}
+      </div>
+      <div className={'dash-body' + (loading ? ' loading' : '')}>
+        {tab === 'critere' && <ByCriterion dims={dims} trades={trades} mode={f.mode} minN={minN} />}
+        {tab === 'top' && <TopFlop dims={dims} trades={trades} mode={f.mode} minN={minN} />}
+        {tab === 'sessions' && <CompareSessions trades={trades} sessionIds={sessionIds} mode={f.mode} onAll={ids => setF({ ...f, sessionIds: ids })} />}
+      </div>
+    </div>
+  )
+}
+
+function ByCriterion({ dims, trades, mode, minN }: { dims: Dimension[]; trades: Trade[]; mode: RMode; minN: number }) {
+  const [key, setKey] = useState('weekday')
+  const [sort, setSort] = useState<{ k: SortKey; desc: boolean }>({ k: 'value', desc: false })
+  const dim = dims.find(d => d.key === key) ?? dims[0]
+  const groups = useMemo(() => (dim ? groupBy(trades, dim, mode) : []), [dim, trades, mode])
+
+  const sorted = useMemo(() => {
+    if (sort.k === 'value') return sort.desc ? [...groups].reverse() : groups
+    const val = (g: Group) => ({ n: g.stats.counted, wr: g.stats.winRate, net: g.stats.netR, exp: g.stats.expectancy, pf: g.stats.profitFactor }[sort.k as Exclude<SortKey, 'value'>] ?? -Infinity)
+    return [...groups].sort((a, b) => (sort.desc ? val(b) - val(a) : val(a) - val(b)))
+  }, [groups, sort])
+
+  if (!dim) return null
+  const maxAbs = Math.max(0.01, ...groups.filter(g => g.stats.counted >= minN).map(g => Math.abs(g.stats.expectancy ?? 0)))
+  const th = (k: SortKey, label: string) => (
+    <th className={'sortable' + (sort.k === k ? ' sorted' : '')} onClick={() => setSort({ k, desc: sort.k === k ? !sort.desc : k !== 'value' })}>
+      {label}{sort.k === k ? (sort.desc ? ' ↓' : ' ↑') : ''}
+    </th>
+  )
+
+  return (
+    <>
+      <div className="chips dim-chips">
+        {dims.map(d => <button key={d.key} className={'chip' + (d.key === dim.key ? ' on' : '')} onClick={() => { setKey(d.key); setSort({ k: 'value', desc: false }) }}>{d.label}</button>)}
+      </div>
+      <div className="card table-wrap">
+        <table className="trades breakdown">
+          <thead>
+            <tr>{th('value', dim.label)}{th('n', 'Trades')}{th('wr', 'Win rate')}{th('net', 'Net R')}{th('exp', 'Expectancy')}{th('pf', 'Profit factor')}<th className="bar-col">Expectancy par trade</th></tr>
+          </thead>
+          <tbody>
+            {sorted.length === 0 && <tr><td colSpan={7} className="muted">Aucun trade dans la sélection.</td></tr>}
+            {sorted.map(g => {
+              const s = g.stats, small = s.counted < minN
+              const e = s.expectancy ?? 0
+              const w = (Math.abs(e) / maxAbs) * 50
+              return (
+                <tr key={g.value} className={small ? 'small-sample' : ''} title={small ? `Moins de ${minN} trades : à interpréter avec prudence` : undefined}>
+                  <td className={g.value === NONE ? 'muted' : ''}>{g.value}</td>
+                  <td>{s.counted}{s.total > s.counted && <span className="muted"> (+{s.total - s.counted})</span>}</td>
+                  <td>{pct(s.winRate)}<span className="muted small"> {s.wins}W {s.losses}L{s.be ? ` ${s.be}BE` : ''}</span></td>
+                  <td className={tone(s.netR)}><b>{rf(s.netR)}</b></td>
+                  <td className={tone(s.expectancy)}>{rf(s.expectancy)}</td>
+                  <td>{nf(s.profitFactor)}</td>
+                  <td className="bar-col">
+                    <div className="hbar">
+                      <span className="mid" />
+                      {!small && s.expectancy !== null && <span className={'fill ' + (e >= 0 ? 'pos-bg' : 'neg-bg')} style={e >= 0 ? { left: '50%', width: w + '%' } : { right: '50%', width: w + '%' }} />}
+                    </div>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted small">
+        {dim.multi && 'Choix multiples : un trade compte dans chaque valeur cochée, donc les lignes se recoupent. '}
+        Les lignes grisées ont moins de {minN} trades résolus. Le nombre entre parenthèses compte les trades non résolus.
+      </p>
+    </>
+  )
+}
+
+function TopFlop({ dims, trades, mode, minN }: { dims: Dimension[]; trades: Trade[]; mode: RMode; minN: number }) {
+  const rows = useMemo(() => {
+    const out: { dim: string; value: string; s: Stats }[] = []
+    for (const d of dims) for (const g of groupBy(trades, d, mode)) {
+      if (g.value !== NONE && g.stats.counted >= minN && g.stats.expectancy !== null) out.push({ dim: d.label, value: g.value, s: g.stats })
+    }
+    return out.sort((a, b) => b.s.expectancy! - a.s.expectancy!)
+  }, [dims, trades, mode, minN])
+  const base = useMemo(() => computeStats(trades, mode).expectancy, [trades, mode])
+
+  const list = (items: typeof rows, title: string, info: string) => (
+    <Card title={title} info={info}>
+      {items.length === 0 && <p className="muted small">Pas assez de trades : il faut au moins {minN} trades par valeur.</p>}
+      {items.map(r => (
+        <div key={r.dim + r.value} className="stat-row">
+          <span><span className="muted small">{r.dim} · </span>{r.value}</span>
+          <span><span className="muted small">{r.s.counted} trades · WR {pct(r.s.winRate)} · </span><b className={tone(r.s.expectancy)}>{rf(r.s.expectancy)}</b></span>
+        </div>
+      ))}
+    </Card>
+  )
+  return (
+    <>
+      <p className="muted">Toutes les valeurs de tous les critères avec au moins {minN} trades, classées par expectancy (R moyen par trade). Expectancy globale de la sélection : <b className={tone(base)}>{rf(base)}</b>.</p>
+      <div className="blocks two-cols">
+        {list(rows.slice(0, 8), 'Ce qui marche le mieux', "Les 8 valeurs avec la meilleure expectancy. Compare-les à l'expectancy globale.")}
+        {list(rows.slice(-8).reverse().filter(r => !rows.slice(0, 8).includes(r)), 'Ce qui marche le moins', 'Les 8 valeurs avec la pire expectancy.')}
+      </div>
+    </>
+  )
+}
+
+function CompareSessions({ trades, sessionIds, mode, onAll }: { trades: Trade[]; sessionIds: string[]; mode: RMode; onAll: (ids: string[]) => void }) {
+  const { sessions } = useSessions()
+  const cols = sessionIds.map(id => ({ s: sessions.find(x => x.id === id), stats: computeStats(trades.filter(t => t.session_id === id), mode) })).filter(c => c.s)
+  if (cols.length < 2) {
+    const open = sessions.filter(s => !s.archived)
+    return (
+      <div className="card">
+        <p>Sélectionne au moins 2 sessions dans les filtres pour les comparer.</p>
+        {open.length > 1 && <button className="primary" onClick={() => onAll(open.map(s => s.id))}>Sélectionner toutes les sessions</button>}
+      </div>
+    )
+  }
+
+  const metrics: { label: string; get: (s: Stats) => number | null; fmt: (v: number | null) => string; better: 'high' | 'low' }[] = [
+    { label: 'Trades', get: s => s.counted, fmt: v => nf(v), better: 'high' },
+    { label: 'Net R', get: s => s.netR, fmt: rf, better: 'high' },
+    { label: 'Win rate hors BE', get: s => s.winRate, fmt: pct, better: 'high' },
+    { label: 'Expectancy', get: s => s.expectancy, fmt: rf, better: 'high' },
+    { label: 'Profit factor', get: s => s.profitFactor, fmt: v => nf(v), better: 'high' },
+    { label: 'Gain moyen', get: s => s.avgWin, fmt: rf, better: 'high' },
+    { label: 'Perte moyenne', get: s => s.avgLoss, fmt: v => (v === null ? '—' : '-' + nf(v) + ' R'), better: 'low' },
+    { label: 'Drawdown max', get: s => s.maxDD, fmt: v => nf(v) + ' R', better: 'low' },
+    { label: 'Recovery factor', get: s => s.recovery, fmt: v => nf(v), better: 'high' },
+    { label: 'Série perdante max', get: s => s.maxLossStreak, fmt: v => nf(v), better: 'low' },
+    { label: 'Score', get: s => (s.score ? Math.round(s.score.value * 100) : null), fmt: v => (v === null ? '—' : String(v)), better: 'high' },
+  ]
+
+  const all = cols.flatMap(c => c.stats.points.map(p => p.cum))
+  const domain: [number, number] = [Math.min(0, ...all), Math.max(0, ...all)]
+  const xMax = Math.max(1, ...cols.map(c => c.stats.points.length))
+
+  return (
+    <>
+      <div className="card table-wrap">
+        <table className="trades compare">
+          <thead><tr><th></th>{cols.map(c => <th key={c.s!.id}>{c.s!.name}</th>)}</tr></thead>
+          <tbody>
+            {metrics.map(m => {
+              const vals = cols.map(c => m.get(c.stats))
+              const valid = vals.filter((v): v is number => v !== null && Number.isFinite(v))
+              const best = valid.length > 1 && new Set(valid).size > 1 ? (m.better === 'high' ? Math.max(...valid) : Math.min(...valid)) : null
+              return (
+                <tr key={m.label}>
+                  <td className="muted">{m.label}</td>
+                  {vals.map((v, i) => <td key={i} className={v !== null && v === best ? 'best' : ''}>{m.fmt(v)}</td>)}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted small">Le meilleur résultat de chaque ligne est surligné.</p>
+      <p className="muted small">Les courbes ci-dessous partagent la même échelle pour être comparables.</p>
+      <div className="charts">
+        {cols.map(c => (
+          <Card key={c.s!.id} title={c.s!.name} info="Courbe d'équité de la session, en R cumulé.">
+            <LineChart area height={150} color="var(--series)" empty="Aucun trade résolu" domain={domain} xMaxFixed={xMax} data={c.stats.points.map(p => ({
+              x: p.n, y: p.cum, tip: <><b>{rf(p.cum)}</b><span>Trade {p.n}</span></>,
+            }))} />
+          </Card>
+        ))}
+      </div>
+    </>
+  )
+}

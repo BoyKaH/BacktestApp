@@ -9,6 +9,7 @@ import { SessionsPage } from './pages/Sessions'
 import { FieldsPage } from './pages/Fields'
 import { SaisiePage } from './pages/Saisie'
 import { DashboardPage } from './pages/Dashboard'
+import { AnalysePage } from './pages/Analyse'
 
 export default function App() {
   const [auth, setAuth] = useState<AuthSession | null | undefined>(undefined)
@@ -33,6 +34,7 @@ export default function App() {
           <Route element={<Layout />}>
             <Route path="/saisie" element={<SaisiePage />} />
             <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/analyse" element={<AnalysePage />} />
             <Route path="/sessions" element={<SessionsPage />} />
             <Route path="/colonnes" element={<FieldsPage />} />
             <Route path="*" element={<Navigate to="/saisie" replace />} />

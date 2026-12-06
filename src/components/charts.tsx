@@ -37,8 +37,10 @@ function Tooltip({ x, y, w, children }: { x: number; y: number; w: number; child
 }
 
 // Courbe (équité) ou aire (drawdown)
-export function LineChart({ data, height = 220, color = 'var(--series)', area = false, empty = 'Pas de données' }: {
+export function LineChart({ data, height = 220, color = 'var(--series)', area = false, empty = 'Pas de données', domain, xMaxFixed }: {
   data: SeriesPoint[]; height?: number; color?: string; area?: boolean; empty?: string
+  domain?: [number, number]   // échelle Y imposée (petits multiples comparables)
+  xMaxFixed?: number
 }) {
   const [ref, width] = useWidth<HTMLDivElement>()
   const [hover, setHover] = useState<number | null>(null)
@@ -46,10 +48,10 @@ export function LineChart({ data, height = 220, color = 'var(--series)', area = 
 
   const pts = [{ x: 0, y: 0, tip: null }, ...data]
   const ys = pts.map(p => p.y)
-  const ticks = niceTicks(Math.min(0, ...ys), Math.max(0, ...ys))
+  const ticks = niceTicks(Math.min(0, ...ys, ...(domain ?? [])), Math.max(0, ...ys, ...(domain ?? [])))
   const yMin = ticks[0], yMax = ticks[ticks.length - 1]
   const iw = width - M.left - M.right, ih = height - M.top - M.bottom
-  const xMax = Math.max(1, pts[pts.length - 1].x)
+  const xMax = Math.max(1, xMaxFixed ?? pts[pts.length - 1].x)
   const sx = (x: number) => M.left + (x / xMax) * iw
   const sy = (y: number) => M.top + (1 - (y - yMin) / (yMax - yMin)) * ih
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${sx(p.x)},${sy(p.y)}`).join('')

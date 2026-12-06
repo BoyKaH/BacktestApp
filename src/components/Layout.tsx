@@ -12,6 +12,7 @@ export function Layout() {
         <nav>
           <NavLink to="/saisie">Saisie</NavLink>
           <NavLink to="/dashboard">Dashboard</NavLink>
+          <NavLink to="/analyse">Analyse</NavLink>
           <NavLink to="/sessions">Sessions</NavLink>
           <NavLink to="/colonnes">Colonnes</NavLink>
         </nav>

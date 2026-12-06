@@ -1,91 +1,17 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { listTrades } from '../lib/api'
-import { useSessions } from '../lib/activeSession'
-import { computeStats, SCORE_MIN_TRADES, type RMode } from '../lib/stats'
-import type { Trade } from '../lib/types'
-import { BarChart, Donut, fmtSigned, Gauge, LineChart } from '../components/charts'
+import { useMemo, useState, type ReactNode } from 'react'
+import { FiltersBar, useTradeFilters } from '../lib/filters'
+import { computeStats, SCORE_MIN_TRADES } from '../lib/stats'
+import { BarChart, Donut, Gauge, LineChart } from '../components/charts'
+import { dateFr, nf, pct, rf, tone } from '../lib/format'
 
-const KEY = 'backtestapp.dashboard'
-type Range = 'all' | '30' | '90' | '365' | 'custom'
-interface Filters { sessionIds: string[]; range: Range; from: string; to: string; mode: RMode }
-
-const nf = (v: number | null | undefined, d = 2) =>
-  v === null || v === undefined ? '—' : v === Infinity ? '∞' : v.toLocaleString('fr-FR', { maximumFractionDigits: d })
-const rf = (v: number | null | undefined) => (v === null || v === undefined ? '—' : fmtSigned(v) + ' R')
-const pct = (v: number | null) => (v === null ? '—' : Math.round(v * 100) + ' %')
-const tone = (v: number | null | undefined) => (v === null || v === undefined || v === 0 ? '' : v > 0 ? 'pos' : 'neg')
-const dateFr = (iso: string) => iso.split('-').reverse().join('/')
-const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('sv-SE') }
-
-function loadFilters(): Filters | null {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? 'null') } catch { return null }
-}
 
 export function DashboardPage() {
-  const { sessions, activeId } = useSessions()
-  const [f, setF] = useState<Filters>(() => loadFilters() ?? { sessionIds: [], range: 'all', from: '', to: '', mode: 'be' })
-  const [trades, setTrades] = useState<Trade[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  // Par défaut : la session active
-  const sessionIds = useMemo(() => {
-    const valid = f.sessionIds.filter(id => sessions.some(s => s.id === id))
-    return valid.length ? valid : activeId ? [activeId] : []
-  }, [f.sessionIds, sessions, activeId])
-
-  useEffect(() => { localStorage.setItem(KEY, JSON.stringify(f)) }, [f])
-  useEffect(() => {
-    setLoading(true)
-    listTrades(sessionIds).then(t => { setTrades(t); setError(null) }).catch(e => setError(e.message)).finally(() => setLoading(false))
-  }, [sessionIds])
-
-  const filtered = useMemo(() => {
-    let from = '', to = ''
-    if (f.range === 'custom') { from = f.from; to = f.to }
-    else if (f.range !== 'all') from = daysAgo(Number(f.range))
-    return trades.filter(t => (!from || t.trade_date >= from) && (!to || t.trade_date <= to))
-  }, [trades, f])
-
+  const { f, setF, sessionIds, trades: filtered, loading, error } = useTradeFilters()
   const s = useMemo(() => computeStats(filtered, f.mode), [filtered, f.mode])
-
-  function toggleSession(id: string) {
-    const cur = sessionIds
-    const next = cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]
-    setF({ ...f, sessionIds: next.length ? next : cur })
-  }
-
-  const shown = sessions.filter(x => !x.archived || sessionIds.includes(x.id))
 
   return (
     <div className="page dash">
-      <div className="filters">
-        <div className="filter-group">
-          <span className="muted small">Sessions</span>
-          <div className="chips">
-            {shown.map(x => <button key={x.id} className={'chip' + (sessionIds.includes(x.id) ? ' on' : '')} onClick={() => toggleSession(x.id)}>{x.name}</button>)}
-            {shown.length > 1 && <button className="chip ghost-chip" onClick={() => setF({ ...f, sessionIds: shown.map(x => x.id) })}>Toutes</button>}
-          </div>
-        </div>
-        <div className="filter-group">
-          <span className="muted small">Période</span>
-          <div className="chips">
-            {([['all', 'Tout'], ['30', '30 j'], ['90', '90 j'], ['365', '1 an'], ['custom', 'Dates…']] as [Range, string][]).map(([k, l]) =>
-              <button key={k} className={'chip' + (f.range === k ? ' on' : '')} onClick={() => setF({ ...f, range: k })}>{l}</button>)}
-            {f.range === 'custom' && <>
-              <input type="date" value={f.from} onChange={e => setF({ ...f, from: e.target.value })} />
-              <input type="date" value={f.to} onChange={e => setF({ ...f, to: e.target.value })} />
-            </>}
-          </div>
-        </div>
-        <div className="filter-group">
-          <span className="muted small">Résultats</span>
-          <div className="chips">
-            <button className={'chip' + (f.mode === 'be' ? ' on' : '')} onClick={() => setF({ ...f, mode: 'be' })}>Avec BE</button>
-            <button className={'chip' + (f.mode === 'sansbe' ? ' on' : '')} onClick={() => setF({ ...f, mode: 'sansbe' })}>Sans BE</button>
-          </div>
-        </div>
-      </div>
+      <FiltersBar f={f} setF={setF} sessionIds={sessionIds} />
       {error && <p className="error">{error}</p>}
 
       <div className={'dash-body' + (loading ? ' loading' : '')}>
@@ -163,7 +89,7 @@ export function DashboardPage() {
   )
 }
 
-function Info({ text, open, onToggle }: { text: string; open: boolean; onToggle: () => void }) {
+export function Info({ text, open, onToggle }: { text: string; open: boolean; onToggle: () => void }) {
   return <>
     <button className="info-btn" aria-label="Explication" aria-expanded={open} onClick={onToggle}>i</button>
     {open && <div className="info-pop">{text}</div>}
@@ -180,7 +106,7 @@ function Kpi({ title, info, children }: { title: string; info: string; children:
   )
 }
 
-function Card({ title, info, children, wide }: { title: string; info: string; children: ReactNode; wide?: boolean }) {
+export function Card({ title, info, children, wide }: { title: string; info: string; children: ReactNode; wide?: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <div className={'card block' + (wide ? ' wide' : '')}>
