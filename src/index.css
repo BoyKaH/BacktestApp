@@ -215,3 +215,13 @@ table.trades { border-collapse: collapse; font-size: 13px; white-space: nowrap; 
 .seg { display: inline-flex; align-self: flex-start; gap: 2px; background: var(--card-2); border: 1px solid var(--border); border-radius: 8px; padding: 2px; margin-bottom: 8px; }
 .seg button { border: none; background: none; color: var(--muted); padding: 4px 12px; font-size: 13px; border-radius: 6px; }
 .seg button.on { background: #333; color: var(--text); }
+.filter-group { position: relative; }
+.pill { display: inline-flex; align-items: stretch; border: 1px solid var(--green); border-radius: 999px; background: #1f3a2f; overflow: hidden; }
+.pill button { border: none; background: none; font-size: 13px; padding: 4px 8px; color: var(--green); border-radius: 0; }
+.pill-main { padding-left: 10px !important; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill-main .muted { color: #8fd3b5; }
+.pill-x { border-left: 1px solid #2f5a47 !important; }
+.link-chip { border: none; background: none; text-decoration: underline; color: var(--muted); }
+.crit-pop { position: absolute; z-index: 20; top: 100%; left: 0; margin-top: 6px; width: min(520px, 90vw); background: #222; border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.6); }
+.crit-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.criteria-group { flex-basis: 100%; }

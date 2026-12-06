@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { buildDimensions, type Dimension } from './breakdown'
 import { listFields, listTrades } from './api'
 import { useSessions } from './activeSession'
 import type { RMode } from './stats'
@@ -7,7 +8,7 @@ import type { Field, Trade } from './types'
 // Filtres partagés entre Dashboard et Analyse (mémorisés dans le navigateur).
 const KEY = 'backtestapp.dashboard'
 export type Range = 'all' | '30' | '90' | '365' | 'custom'
-export interface Filters { sessionIds: string[]; range: Range; from: string; to: string; mode: RMode }
+export interface Filters { sessionIds: string[]; range: Range; from: string; to: string; mode: RMode; criteria?: Record<string, string[]> }
 
 const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('sv-SE') }
 
@@ -35,17 +36,27 @@ export function useTradeFilters() {
     listTrades(sessionIds).then(t => { setTrades(t); setError(null) }).catch(e => setError(e.message)).finally(() => setLoading(false))
   }, [sessionIds])
 
-  const filtered = useMemo(() => {
+  const dims = useMemo(() => buildDimensions(fields.filter(x => x.active)), [fields])
+
+  const inPeriod = useMemo(() => {
     let from = '', to = ''
     if (f.range === 'custom') { from = f.from; to = f.to }
     else if (f.range !== 'all') from = daysAgo(Number(f.range))
     return trades.filter(t => (!from || t.trade_date >= from) && (!to || t.trade_date <= to))
   }, [trades, f])
 
-  return { f, setF, sessionIds, trades: filtered, fields, loading, error }
+  // Critères : OU entre les valeurs d'un même critère, ET entre critères.
+  const filtered = useMemo(() => {
+    const active = Object.entries(f.criteria ?? {}).filter(([, v]) => v.length)
+      .map(([k, v]) => [dims.find(d => d.key === k), new Set(v)] as const).filter(([d]) => d)
+    if (!active.length) return inPeriod
+    return inPeriod.filter(t => active.every(([d, set]) => d!.values(t).some(v => set.has(v))))
+  }, [inPeriod, f.criteria, dims])
+
+  return { f, setF, sessionIds, trades: filtered, totalInPeriod: inPeriod.length, periodTrades: inPeriod, dims, fields, loading, error }
 }
 
-export function FiltersBar({ f, setF, sessionIds }: Pick<ReturnType<typeof useTradeFilters>, 'f' | 'setF' | 'sessionIds'>) {
+export function FiltersBar({ f, setF, sessionIds, dims, trades, totalInPeriod, periodTrades }: Pick<ReturnType<typeof useTradeFilters>, 'f' | 'setF' | 'sessionIds' | 'dims' | 'trades' | 'totalInPeriod' | 'periodTrades'>) {
   const { sessions } = useSessions()
   const shown = sessions.filter(x => !x.archived || sessionIds.includes(x.id))
   function toggleSession(id: string) {
@@ -79,6 +90,74 @@ export function FiltersBar({ f, setF, sessionIds }: Pick<ReturnType<typeof useTr
           <button className={'chip' + (f.mode === 'sansbe' ? ' on' : '')} onClick={() => setF({ ...f, mode: 'sansbe' })}>Sans BE</button>
         </div>
       </div>
+      <CriteriaFilter f={f} setF={setF} dims={dims} shown={trades.length} total={totalInPeriod} periodTrades={periodTrades} />
     </div>
   )
+}
+
+function CriteriaFilter({ f, setF, dims, shown, total, periodTrades }: { f: Filters; setF: (f: Filters) => void; dims: Dimension[]; shown: number; total: number; periodTrades: Trade[] }) {
+  const [open, setOpen] = useState(false)
+  const [dimKey, setDimKey] = useState<string>('')
+  const ref = useRef<HTMLDivElement>(null)
+  const criteria = f.criteria ?? {}
+  const active = Object.entries(criteria).filter(([k, v]) => v.length && dims.some(d => d.key === k))
+
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [open])
+
+  const setValues = (k: string, v: string[]) => setF({ ...f, criteria: { ...criteria, [k]: v } })
+  const dim = dims.find(d => d.key === dimKey) ?? dims[0]
+  const sel = dim ? criteria[dim.key] ?? [] : []
+
+  return (
+    <div className="filter-group criteria-group" ref={ref}>
+      <span className="muted small">Critères{active.length > 0 && ` · ${shown} trade(s) sur ${total}`}</span>
+      <div className="chips">
+        {active.map(([k, v]) => {
+          const d = dims.find(x => x.key === k)!
+          return (
+            <span key={k} className="pill">
+              <button className="pill-main" onClick={() => { setDimKey(k); setOpen(true) }}><span className="muted">{d.label} :</span> {v.join(', ')}</button>
+              <button className="pill-x" aria-label="Retirer le filtre" onClick={() => setValues(k, [])}>✕</button>
+            </span>
+          )
+        })}
+        <button className="chip ghost-chip" onClick={() => setOpen(!open)}>+ Filtrer</button>
+        {active.length > 1 && <button className="chip link-chip" onClick={() => setF({ ...f, criteria: {} })}>Tout effacer</button>}
+      </div>
+      {open && dim && (
+        <div className="crit-pop">
+          <label>Critère
+            <select value={dim.key} onChange={e => setDimKey(e.target.value)}>
+              {dims.map(d => <option key={d.key} value={d.key}>{d.label}{(criteria[d.key] ?? []).length ? ' •' : ''}</option>)}
+            </select>
+          </label>
+          <div className="chips">
+            {valuesFor(dim, periodTrades, sel).map(v => (
+              <button key={v} className={'chip' + (sel.includes(v) ? ' on' : '')}
+                onClick={() => setValues(dim.key, sel.includes(v) ? sel.filter(x => x !== v) : [...sel, v])}>{v}</button>
+            ))}
+          </div>
+          <div className="crit-foot">
+            <span className="muted small">Plusieurs valeurs = l'une OU l'autre. Plusieurs critères = tous à la fois.</span>
+            <button className="primary" onClick={() => setOpen(false)}>OK</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Valeurs proposées : celles de la liste + celles présentes dans les trades.
+// Heure et R target : seulement celles présentes.
+function valuesFor(d: Dimension, trades: Trade[], selected: string[]) {
+  const present = new Set(trades.flatMap(t => d.values(t)))
+  const fromList = d.key === 'hour' || d.key === 'r_target' ? [] : d.order
+  const all = new Set([...fromList, ...present, ...selected])
+  const rank = (v: string) => { const i = d.order.indexOf(v); return v === 'Non renseigné' ? 1e9 : i < 0 ? 1e6 : i }
+  return [...all].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, 'fr', { numeric: true }))
 }

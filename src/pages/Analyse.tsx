@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { buildDimensions, groupBy, NONE, type Dimension, type Group } from '../lib/breakdown'
+import { groupBy, NONE, type Dimension, type Group } from '../lib/breakdown'
 import { FiltersBar, useTradeFilters } from '../lib/filters'
 import { nf, pct, rf, tone } from '../lib/format'
 import { useSessions } from '../lib/activeSession'
@@ -16,14 +16,13 @@ type SortKey = 'value' | 'n' | 'wr' | 'net' | 'exp' | 'pf'
 const MIN_KEY = 'backtestapp.minTrades'
 
 export function AnalysePage() {
-  const { f, setF, sessionIds, trades, fields, loading, error } = useTradeFilters()
+  const { f, setF, sessionIds, trades, totalInPeriod, periodTrades, dims, loading, error } = useTradeFilters()
   const [tab, setTab] = useState<Tab>('critere')
   const [minN, setMinN] = useState(() => Number(localStorage.getItem(MIN_KEY) ?? 5))
-  const dims = useMemo(() => buildDimensions(fields.filter(x => x.active)), [fields])
 
   return (
     <div className="page dash">
-      <FiltersBar f={f} setF={setF} sessionIds={sessionIds} />
+      <FiltersBar f={f} setF={setF} sessionIds={sessionIds} dims={dims} trades={trades} totalInPeriod={totalInPeriod} periodTrades={periodTrades} />
       {error && <p className="error">{error}</p>}
       <div className="tabs-row">
         <div className="tabs">

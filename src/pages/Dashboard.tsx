@@ -6,12 +6,12 @@ import { dateFr, nf, pct, rf, tone } from '../lib/format'
 
 
 export function DashboardPage() {
-  const { f, setF, sessionIds, trades: filtered, loading, error } = useTradeFilters()
+  const { f, setF, sessionIds, trades: filtered, totalInPeriod, periodTrades, dims, loading, error } = useTradeFilters()
   const s = useMemo(() => computeStats(filtered, f.mode), [filtered, f.mode])
 
   return (
     <div className="page dash">
-      <FiltersBar f={f} setF={setF} sessionIds={sessionIds} />
+      <FiltersBar f={f} setF={setF} sessionIds={sessionIds} dims={dims} trades={filtered} totalInPeriod={totalInPeriod} periodTrades={periodTrades} />
       {error && <p className="error">{error}</p>}
       {!loading && s.counted > 0 && s.counted < 30 && (
         <div className="warn">
