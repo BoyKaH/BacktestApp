@@ -7,8 +7,8 @@ import { Auth } from './components/Auth'
 import { Layout } from './components/Layout'
 import { SessionsPage } from './pages/Sessions'
 import { FieldsPage } from './pages/Fields'
-import { Placeholder } from './pages/Placeholder'
 import { SaisiePage } from './pages/Saisie'
+import { DashboardPage } from './pages/Dashboard'
 
 export default function App() {
   const [auth, setAuth] = useState<AuthSession | null | undefined>(undefined)
@@ -32,7 +32,7 @@ export default function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route path="/saisie" element={<SaisiePage />} />
-            <Route path="/dashboard" element={<Placeholder title="Dashboard" text="Statistiques et courbes : étape 3." />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/sessions" element={<SessionsPage />} />
             <Route path="/colonnes" element={<FieldsPage />} />
             <Route path="*" element={<Navigate to="/saisie" replace />} />
