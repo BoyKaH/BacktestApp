@@ -2,8 +2,6 @@
 // Rien de plus n'est stocké : la grille se déduit des valeurs elles-mêmes.
 export const SEP = ' — '
 
-export const TIMEFRAMES = ['Monthly', 'Weekly', 'Daily', 'H4', 'H1', 'M15', 'M5', 'M1']
-
 export const inGrid = (o: string) => o.includes(SEP)
 export const rowOf = (o: string) => o.slice(0, o.indexOf(SEP))
 export const colOf = (o: string) => o.slice(o.indexOf(SEP) + SEP.length)

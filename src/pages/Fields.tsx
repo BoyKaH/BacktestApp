@@ -3,7 +3,8 @@ import { createField, deleteField, listAllCustom, listFields, loadTemplate, rena
 import { DownIcon, GripIcon, LeftIcon, RightIcon, UpIcon, XIcon } from '../components/Icons'
 import { PageHead } from '../components/PageHead'
 import { explain } from '../lib/errors'
-import { cell, colOf, gridOptions, isGrouped, parseGrid, plain, rowOf, SEP, TIMEFRAMES, type Grid } from '../lib/grid'
+import { cell, colOf, gridOptions, isGrouped, parseGrid, plain, rowOf, SEP, type Grid } from '../lib/grid'
+import { saveTimeframes, sortByList, usedIn, useTimeframes } from '../lib/timeframes'
 import { FIELD_TYPE_LABELS, type CustomValue, type Field, type FieldType } from '../lib/types'
 
 const hasOptions = (t: FieldType) => t === 'select' || t === 'multiselect'
@@ -94,6 +95,46 @@ export function FieldsPage() {
       </div>
 
       <NewField position={nextPosition} run={run} onCreated={id => setOpenId(id)} />
+
+      <TimeframesCard fields={fields} run={run} />
+    </div>
+  )
+}
+
+// Liste commune des timeframes : seule source des lignes des grilles « par timeframe ».
+function TimeframesCard({ fields, run }: { fields: Field[]; run: Run }) {
+  const timeframes = useTimeframes()
+  const [open, setOpen] = useState(false)
+
+  const onChange: OnValues = (values, _exclusive, renames = {}) => {
+    const removed = timeframes.filter(t => !values.includes(t) && !(t in renames))
+    for (const t of removed) {
+      const users = usedIn(fields, t)
+      if (users.length && !window.confirm(`Retirer « ${t} » ? La ligne ${t} disparaîtra de ${users.map(f => `« ${f.label} »`).join(', ')}. Les trades déjà saisis gardent leur valeur.`)) return
+    }
+    run(() => saveTimeframes(values, renames, removed))
+  }
+
+  return (
+    <div className="card field">
+      <div className="field-head">
+        <button className="field-title" onClick={() => setOpen(!open)}>
+          <span className="item-title">Timeframes</span>
+          {!open && <span className="muted small">{timeframes.join(' · ')}</span>}
+        </button>
+        <div className="actions">
+          <button onClick={() => setOpen(!open)}>{open ? 'Fermer' : 'Modifier'}</button>
+        </div>
+      </div>
+      {open && (
+        <div className="field-editor">
+          <div className="options">
+            <div className="muted small">Lignes proposées dans les colonnes par timeframe, dans cet ordre. Renommer met à jour les grilles et les trades.</div>
+            <OptionList values={timeframes} exclusive={[]} multiple={false} onChange={onChange} addLabel="Ajouter un timeframe"
+              clean={v => (v.includes(SEP.trim()) ? '' : v)} />
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -167,8 +208,8 @@ function FieldEditor({ field, fields, run }: { field: Field; fields: Field[]; ru
 }
 
 // Liste de valeurs : renommer (les trades suivent), réordonner, retirer, ajouter, marquer « exclusive ».
-function OptionList({ values, exclusive, multiple, onChange, clean = v => v, noun = 'valeur' }: {
-  values: string[]; exclusive: string[]; multiple: boolean; onChange: OnValues; clean?: (v: string) => string; noun?: string
+function OptionList({ values, exclusive, multiple, onChange, clean = v => v, addLabel = 'Ajouter une valeur' }: {
+  values: string[]; exclusive: string[]; multiple: boolean; onChange: OnValues; clean?: (v: string) => string; addLabel?: string
 }) {
   const [newOption, setNewOption] = useState('')
   function move(i: number, dir: -1 | 1) {
@@ -203,7 +244,7 @@ function OptionList({ values, exclusive, multiple, onChange, clean = v => v, nou
         onChange([...values, v], exclusive)
         setNewOption('')
       }}>
-        <input aria-label={`Nouvelle ${noun}`} placeholder={`Ajouter une ${noun}`} value={newOption} onChange={e => setNewOption(e.target.value)} />
+        <input aria-label={addLabel} placeholder={addLabel} value={newOption} onChange={e => setNewOption(e.target.value)} />
         <button disabled={!newOption.trim()}>Ajouter</button>
       </form>
     </>
@@ -217,29 +258,25 @@ function OptionInput({ value, label, onRename, className = 'grow' }: { value: st
     onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
 }
 
-// Grille timeframe × type : lignes et colonnes se renomment (les trades suivent), chaque case se coche ou non.
+// Grille timeframe × type : les lignes viennent de la liste commune des timeframes (dans son ordre),
+// les colonnes (types) se renomment ici (les trades suivent), chaque case se coche ou non.
 function GridEditor({ field, run }: { field: Field; run: Run }) {
-  const g = parseGrid(field.options)
-  const [newRow, setNewRow] = useState('')
+  const timeframes = useTimeframes()
+  const parsed = parseGrid(field.options)
+  const g = { ...parsed, rows: sortByList(parsed.rows, timeframes) }
   const [newCol, setNewCol] = useState('')
+  const addable = timeframes.filter(t => !g.rows.includes(t))
 
   function commit(next: Grid, exclusive = field.exclusive, renames: Record<string, string> = {}) {
     return run(async () => {
       if (Object.keys(renames).length) await renameOptionsInTrades(field.id, renames)
-      const options = gridOptions(next)
+      const options = gridOptions({ ...next, rows: sortByList(next.rows, timeframes) })
       await updateField(field.id, { options, exclusive: exclusive.filter(x => options.includes(x)) })
     })
   }
   const swap = (list: string[], i: number, j: number) => { const o = [...list]; [o[i], o[j]] = [o[j], o[i]]; return o }
   const okName = (v: string, list: string[]) => !!v && !v.includes(SEP.trim()) && !list.includes(v)
 
-  function renameRow(r: string, v: string) {
-    if (!okName(v, g.rows)) return
-    const renames: Record<string, string> = {}
-    const cells = new Set<string>()
-    for (const c of g.cells) if (rowOf(c) === r) { renames[c] = cell(v, colOf(c)); cells.add(renames[c]) } else cells.add(c)
-    commit({ ...g, rows: g.rows.map(x => x === r ? v : x), cells }, field.exclusive, renames)
-  }
   function renameCol(c0: string, v: string) {
     if (!okName(v, g.cols)) return
     const renames: Record<string, string> = {}
@@ -254,12 +291,9 @@ function GridEditor({ field, run }: { field: Field; run: Run }) {
     if (!cells.size) return
     commit({ ...g, cells })
   }
-  function addRow(e: FormEvent) {
-    e.preventDefault()
-    const v = newRow.trim()
-    if (!okName(v, g.rows)) return
+  function addRow(v: string) {
+    if (!v || g.rows.includes(v)) return
     commit({ ...g, rows: [...g.rows, v], cells: new Set([...g.cells, ...g.cols.map(c => cell(v, c))]) })
-    setNewRow('')
   }
   function addCol(e: FormEvent) {
     e.preventDefault()
@@ -273,7 +307,7 @@ function GridEditor({ field, run }: { field: Field; run: Run }) {
 
   return (
     <div className="options">
-      <div className="muted small">Par timeframe · une ligne par timeframe, une colonne par type. Décoche une case pour ne pas la proposer à la saisie.</div>
+      <div className="muted small">Par timeframe · une ligne par timeframe (liste commune, en bas de page), une colonne par type. Décoche une case pour ne pas la proposer à la saisie.</div>
       <div className="grid-edit-wrap">
         <table className="grid-edit">
           <thead>
@@ -295,15 +329,12 @@ function GridEditor({ field, run }: { field: Field; run: Run }) {
             </tr>
           </thead>
           <tbody>
-            {g.rows.map((r, i) => (
+            {g.rows.map(r => (
               <tr key={r}>
                 <th scope="row">
-                  <span className="grid-tools">
-                    <button className="icon" disabled={i === 0} onClick={() => commit({ ...g, rows: swap(g.rows, i, i - 1) })} title="Monter" aria-label={`Monter ${r}`}><UpIcon /></button>
-                    <button className="icon" disabled={i === g.rows.length - 1} onClick={() => commit({ ...g, rows: swap(g.rows, i, i + 1) })} title="Descendre" aria-label={`Descendre ${r}`}><DownIcon /></button>
-                  </span>
-                  <OptionInput className="grid-name" value={r} label={`Timeframe ${r}`} onRename={v => renameRow(r, v)} />
-                  <button className="icon danger" disabled={g.rows.length < 2} onClick={() => dropRow(r)} title="Retirer" aria-label={`Retirer le timeframe ${r}`}><XIcon /></button>
+                  <span className="grid-row-name">{r}</span>
+                  {!timeframes.includes(r) && <span className="badge muted-badge" title="Ce timeframe n'est pas dans la liste commune : ajoute-le en bas de page ou retire cette ligne.">hors liste</span>}
+                  <button className="icon danger" disabled={g.rows.length < 2} onClick={() => dropRow(r)} title="Retirer de cette grille" aria-label={`Retirer le timeframe ${r} de cette grille`}><XIcon /></button>
                 </th>
                 {g.cols.map(c => (
                   <td key={c}>
@@ -313,11 +344,16 @@ function GridEditor({ field, run }: { field: Field; run: Run }) {
                 <td />
               </tr>
             ))}
-            <tr>
-              <th scope="row">
-                <form onSubmit={addRow}><input className="grid-name" aria-label="Nouveau timeframe" placeholder="+ timeframe" value={newRow} onChange={e => setNewRow(e.target.value)} /></form>
-              </th>
-            </tr>
+            {addable.length > 0 && (
+              <tr>
+                <th scope="row">
+                  <select className="grid-name" aria-label="Ajouter un timeframe" value="" onChange={e => addRow(e.target.value)}>
+                    <option value="">+ timeframe</option>
+                    {addable.map(t => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                </th>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
@@ -342,27 +378,29 @@ function guessSource(field: Field, candidates: Field[]) {
 // Passage d'une liste simple à une grille par timeframe, en reprenant au besoin le timeframe
 // déjà saisi dans une autre colonne (les trades existants sont convertis).
 function GridConvert({ field, fields, run, onCancel }: { field: Field; fields: Field[]; run: Run; onCancel: () => void }) {
+  const timeframes = useTimeframes()
   const candidates = fields.filter(f => f.id !== field.id && f.type === 'select' && f.options.length > 0)
   const [source, setSource] = useState(() => guessSource(field, candidates))
   const src = candidates.find(f => f.id === source)
-  const tfChoices = [...new Set([...TIMEFRAMES, ...(src?.options ?? []).filter(o => !NOT_A_TF.test(o))])]
+  // Par défaut : les timeframes de la colonne source qui sont dans la liste commune, sinon toute la liste.
+  const fromSource = (s?: Field) => (s ? timeframes.filter(t => s.options.includes(t)) : [])
   const [rows, setRows] = useState<string[]>(() => {
-    const s = candidates.find(f => f.id === source)
-    return s ? s.options.filter(o => !NOT_A_TF.test(o)) : TIMEFRAMES.filter(t => t !== 'M1')
+    const picked = fromSource(candidates.find(f => f.id === source))
+    return picked.length ? picked : timeframes
   })
   const [types, setTypes] = useState<string[]>(() => field.options.filter(o => !field.exclusive.includes(o) && !NOT_A_TYPE.test(o)))
   const [hideSource, setHideSource] = useState(true)
   const [customs, setCustoms] = useState<Record<string, CustomValue>[] | null>(null)
-  const [extra, setExtra] = useState('')
 
   useEffect(() => { listAllCustom().then(setCustoms).catch(() => setCustoms([])) }, [])
 
   function pickSource(id: string) {
     setSource(id)
-    const s = candidates.find(f => f.id === id)
-    if (s) setRows(s.options.filter(o => !NOT_A_TF.test(o)))
+    const picked = fromSource(candidates.find(f => f.id === id))
+    if (picked.length) setRows(picked)
   }
-  const orderedRows = tfChoices.filter(t => rows.includes(t)).concat(rows.filter(r => !tfChoices.includes(r)))
+  const orderedRows = timeframes.filter(t => rows.includes(t))
+  const unknownInSource = src ? src.options.filter(o => !timeframes.includes(o) && !NOT_A_TF.test(o)) : []
   const tfOf = (c: Record<string, CustomValue>) => {
     const v = source ? c[source] : null
     return typeof v === 'string' && orderedRows.includes(v) ? v : null
@@ -413,13 +451,14 @@ function GridConvert({ field, fields, run, onCancel }: { field: Field; fields: F
       <fieldset>
         <legend className="muted small">Timeframes (lignes)</legend>
         <div className="chips">
-          {orderedRows.concat(tfChoices.filter(t => !orderedRows.includes(t))).map(t => (
+          {timeframes.map(t => (
             <button type="button" key={t} className={'chip' + (rows.includes(t) ? ' on' : '')} aria-pressed={rows.includes(t)} onClick={() => setRows(toggleIn(rows, t))}>{t}</button>
           ))}
-          <form onSubmit={e => { e.preventDefault(); const v = extra.trim(); if (v && !v.includes(SEP.trim()) && !rows.includes(v)) setRows([...rows, v]); setExtra('') }}>
-            <input className="grid-name" aria-label="Autre timeframe" placeholder="+ autre" value={extra} onChange={e => setExtra(e.target.value)} />
-          </form>
         </div>
+        <span className="muted small">Un timeframe manque ? Ajoute-le dans la liste commune, en bas de page.</span>
+        {unknownInSource.length > 0 && (
+          <span className="muted small">Pas dans la liste : {unknownInSource.join(', ')}. Les trades qui les utilisent garderont leur valeur seule.</span>
+        )}
       </fieldset>
 
       <fieldset>
