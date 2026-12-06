@@ -116,8 +116,8 @@ export function FieldsPage() {
                 <span className="badge">{FIELD_TYPE_LABELS[f.type]}</span>
                 {hasOptions(f.type) && <span className="muted small">{f.options.length} valeur{f.options.length > 1 ? 's' : ''}</span>}
                 {listsOf(f, lists).map(k => <span key={k} className="badge list-badge" title={`Valeurs reliées à la liste commune « ${listLabel(k)} »`}>{listLabel(k)}</span>)}
-                {f.required && <span className="badge">obligatoire</span>}
-                {!f.active && <span className="badge muted-badge">masquée</span>}
+                {f.required && <span className="badge req-badge">obligatoire</span>}
+                {!f.active && <span className="badge be-badge">masquée</span>}
                 <span className={'chev' + (openId === f.id ? ' open' : '')} aria-hidden="true"><DownIcon /></span>
               </button>
               <div className="actions">
@@ -576,7 +576,7 @@ function GridEditor({ field, run, linked, linkLabel, customs, count }: {
               <th scope="col"><span className="sr-only">Timeframe</span></th>
               {g.cols.map((c, j) => (
                 <th key={c} scope="col">
-                  {linked ? <span className="grid-col-name">{c}{!linked.includes(c) && <span className="badge muted-badge" title="Pas dans la liste commune">hors liste</span>}</span>
+                  {linked ? <span className="grid-col-name">{c}{!linked.includes(c) && <span className="badge be-badge" title="Pas dans la liste commune">hors liste</span>}</span>
                     : <OptionInput className="grid-name" value={c} label={`Type ${c}`} onRename={v => renameCol(c, v)} />}
                   <span className="grid-tools">
                     {!linked && <><button className="icon" disabled={j === 0} onClick={() => commit({ ...g, cols: swap(g.cols, j, j - 1) })} title="Vers la gauche" aria-label={`Déplacer ${c} vers la gauche`}><LeftIcon /></button>
@@ -600,7 +600,7 @@ function GridEditor({ field, run, linked, linkLabel, customs, count }: {
               <tr key={r}>
                 <th scope="row">
                   <span className="grid-row-name">{r}</span>
-                  {!timeframes.includes(r) && <span className="badge muted-badge" title="Ce timeframe n'est pas dans la liste commune : ajoute-le dans Listes communes ou retire cette ligne.">hors liste</span>}
+                  {!timeframes.includes(r) && <span className="badge be-badge" title="Ce timeframe n'est pas dans la liste commune : ajoute-le dans Listes communes ou retire cette ligne.">hors liste</span>}
                   <button className="icon danger" disabled={g.rows.length < 2} onClick={() => dropRow(r)} title="Retirer de cette grille" aria-label={`Retirer le timeframe ${r} de cette grille`}><XIcon /></button>
                 </th>
                 {g.cols.map(c => (
