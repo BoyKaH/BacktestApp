@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { createField, deleteField, listAllCustom, listFields, loadTemplate, renameOptionsInTrades, rewriteTrades, updateField } from '../lib/api'
 import { DownIcon, GripIcon, LeftIcon, RightIcon, UpIcon, XIcon } from '../components/Icons'
 import { PageHead } from '../components/PageHead'
 import { explain } from '../lib/errors'
-import { cell, colOf, gridOptions, isGrouped, parseGrid, plain, rowOf, SEP, type Grid } from '../lib/grid'
+import { cell, colOf, gridOptions, inGrid, isGrouped, parseGrid, plain, rowOf, SEP, type Grid } from '../lib/grid'
+import { nTrades } from '../lib/format'
 import { LINKABLE, LISTS, linkedTo, saveList, setLink, sortByList, usedIn, useLists, useTimeframes, type LinkKey, type ListKey, type Store } from '../lib/lists'
 import { FIELD_TYPE_LABELS, type CustomValue, type Field, type FieldType } from '../lib/types'
 
@@ -17,16 +18,45 @@ export function FieldsPage() {
   // Liste survolée dans le panneau : ses colonnes s'éclairent dans la liste de gauche.
   const [hlList, setHlList] = useState<ListKey | null>(null)
   const lists = useLists()
+  // Valeurs saisies dans tous les trades : de quoi dire, avant de retirer ou de convertir, combien de trades sont touchés.
+  const [customs, setCustoms] = useState<Custom[] | null>(null)
+  const [failure, setFailure] = useState<{ msg: string; retry: () => void } | null>(null)
+  const [pending, setPending] = useState(0)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
+  const queue = useRef<Promise<void>>(Promise.resolve())
+  const inFlight = useRef(0)
 
   const reload = useCallback(async () => {
-    setFields(await listFields())
+    const [f, c] = await Promise.all([listFields(), listAllCustom()])
+    setFields(f)
+    setCustoms(c)
     setLoading(false)
   }, [])
   useEffect(() => { reload().catch(e => setError(explain('charger les colonnes', e))) }, [reload])
+  const usage = useMemo(() => countUsage(customs), [customs])
 
-  async function run(fn: () => Promise<unknown>) {
-    setError(null)
-    try { await fn(); await reload() } catch (e) { setError(explain('enregistrer ce changement', e)) }
+  // Toutes les écritures passent par une file : la suivante part quand la précédente a fini,
+  // l'écran change tout de suite (optimistic), et la relecture n'a lieu qu'une fois la file vide.
+  const run: Run = (fn, opts = {}) => {
+    setFailure(null)
+    const opt = opts.optimistic
+    if (opt) setFields(prev => prev.map(f => (f.id === opt.id ? { ...f, ...opt.patch } : f)))
+    inFlight.current++
+    setPending(inFlight.current)
+    const p = queue.current.then(async () => {
+      try {
+        await fn()
+        setSavedAt(Date.now())
+      } catch (e) {
+        setFailure({ msg: explain(opts.what ?? 'enregistrer ce changement', e), retry: () => { void run(fn, opts) } })
+      } finally {
+        inFlight.current--
+        setPending(inFlight.current)
+        if (inFlight.current === 0) await reload().catch(e => setError(explain('recharger les colonnes', e)))
+      }
+    })
+    queue.current = p
+    return p
   }
 
   const [dragId, setDragId] = useState<string | null>(null)
@@ -40,7 +70,7 @@ export function FieldsPage() {
     const [it] = next.splice(from, 1)
     next.splice(to, 0, it)
     setFields(next.map((f, i) => ({ ...f, position: i })))
-    await run(() => Promise.all(next.map((f, i) => (f.position !== i ? updateField(f.id, { position: i }) : null))))
+    await run(() => Promise.all(next.map((f, i) => (f.position !== i ? updateField(f.id, { position: i }) : null))), { what: 'réordonner les colonnes' })
   }
 
   const nextPosition = fields.reduce((m, f) => Math.max(m, f.position), -1) + 1
@@ -48,16 +78,19 @@ export function FieldsPage() {
   return (
     <div className="page fields-page">
       <PageHead title="Colonnes" figure={loading ? '…' : fields.length}
-        note={loading ? 'Chargement…' : `colonne${fields.length > 1 ? 's' : ''} · ${fields.filter(f => f.active).length} dans le formulaire, dans cet ordre`} />
+        note={loading ? 'Chargement…' : `colonne${fields.length > 1 ? 's' : ''} · ${fields.filter(f => f.active).length} dans le formulaire, dans cet ordre`}>
+        <p className="save-status" role="status">{pending > 0 ? 'Enregistrement…' : savedAt ? `Enregistré à ${heure(savedAt)}` : ''}</p>
+      </PageHead>
       <p className="muted lede">
         Ces colonnes forment le formulaire de saisie et les colonnes du tableau. Les champs de base (date, heure, sens, liens TradingView, R target, issue, issue sans BE, R max, commentaire) sont toujours présents, car ils servent aux stats.
       </p>
       {error && <p className="error" role="alert">{error}</p>}
+      {failure && <p className="error" role="alert">{failure.msg} <button className="link" onClick={failure.retry}>Réessayer</button></p>}
 
       {!loading && fields.length === 0 && (
         <div className="card empty">
           <p>Aucune colonne personnalisée.</p>
-          <button className="primary" onClick={() => run(() => loadTemplate(0))}>Charger le modèle ICT de mon Excel</button>
+          <button className="primary" onClick={() => run(() => loadTemplate(0), { what: 'charger le modèle ICT' })}>Charger le modèle ICT de mon Excel</button>
           <span className="muted small"> ou crée tes colonnes une par une ci-dessous.</span>
         </div>
       )}
@@ -77,24 +110,26 @@ export function FieldsPage() {
                 <button className="icon" disabled={i === 0} onClick={() => reorder(f.id, i - 1)} title="Monter" aria-label={`Monter la colonne ${f.label}`}><UpIcon /></button>
                 <button className="icon" disabled={i === fields.length - 1} onClick={() => reorder(f.id, i + 1)} title="Descendre" aria-label={`Descendre la colonne ${f.label}`}><DownIcon /></button>
               </div>
-              <button className="field-title" onClick={() => setOpenId(openId === f.id ? null : f.id)}>
+              <button className="field-title" aria-expanded={openId === f.id} onClick={() => setOpenId(openId === f.id ? null : f.id)}
+                title={openId === f.id ? 'Fermer' : 'Modifier la colonne'}>
                 <span className="item-title">{f.label}</span>
                 <span className="badge">{FIELD_TYPE_LABELS[f.type]}</span>
                 {hasOptions(f.type) && <span className="muted small">{f.options.length} valeur{f.options.length > 1 ? 's' : ''}</span>}
                 {listsOf(f, lists).map(k => <span key={k} className="badge list-badge" title={`Valeurs reliées à la liste commune « ${listLabel(k)} »`}>{listLabel(k)}</span>)}
                 {f.required && <span className="badge">obligatoire</span>}
                 {!f.active && <span className="badge muted-badge">masquée</span>}
+                <span className={'chev' + (openId === f.id ? ' open' : '')} aria-hidden="true"><DownIcon /></span>
               </button>
               <div className="actions">
-                <button onClick={() => setOpenId(openId === f.id ? null : f.id)}>{openId === f.id ? 'Fermer' : 'Modifier'}</button>
-                <button onClick={() => run(() => updateField(f.id, { active: !f.active }))}>{f.active ? 'Masquer' : 'Afficher'}</button>
-                <button className="danger" onClick={() => {
-                  if (window.confirm(`Supprimer la colonne « ${f.label} » ? Les valeurs déjà saisies pour cette colonne ne seront plus visibles. Pour la retirer du formulaire en gardant l'historique, utilise plutôt « Masquer ».`))
-                    run(() => deleteField(f.id))
-                }}>Supprimer</button>
+                <button onClick={() => run(() => updateField(f.id, { active: !f.active }), { what: `${f.active ? 'masquer' : 'afficher'} « ${f.label} »`, optimistic: { id: f.id, patch: { active: !f.active } } })}>{f.active ? 'Masquer' : 'Afficher'}</button>
               </div>
             </div>
-            {openId === f.id && <FieldEditor field={f} fields={fields} run={run} />}
+            {openId === f.id && <FieldEditor field={f} fields={fields} run={run} customs={customs} usage={usage?.get(f.id)}
+              onDelete={() => {
+                const n = usage?.get(f.id)?.filled ?? 0
+                if (window.confirm(`Supprimer la colonne « ${f.label} » ?${n ? ` ${nTrades(n)} y ${n > 1 ? 'ont' : 'a'} une valeur : elle ne sera plus visible nulle part.` : ''} Pour la retirer du formulaire en gardant l'historique, utilise plutôt « Masquer ».`))
+                  run(() => deleteField(f.id), { what: `supprimer la colonne « ${f.label} »` })
+              }} />}
           </div>
         ))}
       </div>
@@ -156,7 +191,7 @@ function SharedListCard({ list, fields, run, onHighlight }: { list: (typeof LIST
       const using = usedIn(fields, s, list.key, t)
       if (using.length && !window.confirm(`Retirer « ${t} » de la liste ? Il ne sera plus proposé dans ${using.map(f => `« ${f.label} »`).join(', ')}. Les trades déjà saisis gardent leur valeur.`)) return
     }
-    run(() => saveList(list.key, next, renames, removed))
+    run(() => saveList(list.key, next, renames, removed), { what: `enregistrer la liste « ${list.label} »` })
   }
 
   return (
@@ -180,7 +215,7 @@ function SharedListCard({ list, fields, run, onHighlight }: { list: (typeof LIST
         <div className="link-suggest">
           <span className="muted small">Contiennent déjà ces valeurs :</span>
           {candidates.map(({ f, n }) => (
-            <button key={f.id} className="chip" onClick={() => run(() => setLink(f, list.key as LinkKey))}
+            <button key={f.id} className="chip" onClick={() => run(() => setLink(f, list.key as LinkKey), { what: `relier « ${f.label} » à « ${list.label} »` })}
               title={`${n} valeurs de « ${list.label} » dans « ${f.label} ». Relier la colonne à la liste.`}>Relier « {f.label} »</button>
           ))}
         </div>
@@ -202,7 +237,7 @@ function SharedListCard({ list, fields, run, onHighlight }: { list: (typeof LIST
   )
 }
 
-function NewField({ position, run, onCreated }: { position: number; run: (fn: () => Promise<unknown>) => Promise<void>; onCreated: (id: string) => void }) {
+function NewField({ position, run, onCreated }: { position: number; run: Run; onCreated: (id: string) => void }) {
   const [label, setLabel] = useState('')
   const [type, setType] = useState<FieldType>('select')
   async function submit(e: FormEvent) {
@@ -212,7 +247,7 @@ function NewField({ position, run, onCreated }: { position: number; run: (fn: ()
       const f = await createField({ label: label.trim(), type, options: [], exclusive: [], required: false, active: true, position })
       onCreated(f.id)
       setLabel('')
-    })
+    }, { what: 'créer la colonne' })
   }
   return (
     <form className="card row-form" onSubmit={submit}>
@@ -225,44 +260,139 @@ function NewField({ position, run, onCreated }: { position: number; run: (fn: ()
   )
 }
 
-type Run = (fn: () => Promise<unknown>) => Promise<void>
+type Custom = Record<string, CustomValue>
+type RunOpts = { what?: string; optimistic?: { id: string; patch: Partial<Field> } }
+type Run = (fn: () => Promise<unknown>, opts?: RunOpts) => Promise<void>
+type Usage = { filled: number; byValue: Map<string, number> }
+
+const heure = (t: number) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+
+/** Une valeur saisie, sous forme de liste de textes (case à cocher : Oui / Non). */
+const strs = (v: CustomValue | undefined): string[] =>
+  v === null || v === undefined || v === '' ? [] : Array.isArray(v) ? v : typeof v === 'boolean' ? [v ? 'Oui' : 'Non'] : [String(v)]
+
+/** Par colonne : combien de trades ont une valeur, et combien utilisent chaque valeur. */
+function countUsage(customs: Custom[] | null): Map<string, Usage> | null {
+  if (!customs) return null
+  const out = new Map<string, Usage>()
+  for (const c of customs) for (const [k, v] of Object.entries(c)) {
+    const vals = strs(v)
+    if (!vals.length) continue
+    let u = out.get(k)
+    if (!u) { u = { filled: 0, byValue: new Map() }; out.set(k, u) }
+    u.filled++
+    for (const x of new Set(vals)) u.byValue.set(x, (u.byValue.get(x) ?? 0) + 1)
+  }
+  return out
+}
+
+const used = (n: number) => `${nTrades(n)} l'utilise${n > 1 ? 'nt' : ''} et la garde${n > 1 ? 'nt' : ''}`
+
+interface TypePlan { ok: boolean; text: string; convert?: (v: CustomValue) => CustomValue; options?: string[] }
+
+/** Ce que devient chaque trade si la colonne change de type ; refusé quand une valeur serait perdue. */
+function typePlan(field: Field, to: FieldType, customs: Custom[]): TypePlan {
+  const filled = customs.map(c => strs(c[field.id])).filter(s => s.length)
+  const n = filled.length
+  const from = FIELD_TYPE_LABELS[field.type]
+  const keepOptions = (vals: string[]) => [...new Set([...(hasOptions(field.type) ? field.options : []), ...vals])]
+  const distinct = [...new Set(filled.flat())]
+  if (!n) return { ok: true, text: `Aucun trade n'a encore de valeur dans « ${field.label} » : rien à convertir.`, options: hasOptions(to) ? keepOptions([]) : undefined }
+  const them = `${nTrades(n)} ${n > 1 ? 'ont' : 'a'} une valeur`
+  switch (to) {
+    case 'text':
+      return { ok: true, text: `${them} : elle devient du texte libre (« a, b » pour plusieurs choix). Rien n'est perdu, mais ce ne sont plus des choix à cocher.`, convert: v => strs(v).join(', ') }
+    case 'select': {
+      const multi = filled.filter(s => s.length > 1).length
+      if (multi) return { ok: false, text: `Impossible : ${nTrades(multi)} ${multi > 1 ? 'ont' : 'a'} plusieurs valeurs cochées, et un choix unique n'en garde qu'une. Garde « ${from} », ou crée une autre colonne.` }
+      return { ok: true, text: `${them} : elle est reprise telle quelle et devient un des choix proposés.`, convert: v => strs(v)[0], options: keepOptions(distinct) }
+    }
+    case 'multiselect':
+      return { ok: true, text: `${them} : elle devient un choix parmi d'autres. Rien n'est perdu.`, convert: v => strs(v), options: keepOptions(distinct) }
+    case 'number': {
+      const bad = filled.filter(s => s.length !== 1 || !Number.isFinite(Number(s[0].replace(',', '.')))).length
+      if (bad) return { ok: false, text: `Impossible : ${nTrades(bad)} ${bad > 1 ? 'ont' : 'a'} une valeur qui n'est pas un nombre. Garde « ${from} », ou crée une autre colonne.` }
+      return { ok: true, text: `${them}, toujours un nombre : elle est reprise telle quelle.`, convert: v => Number(strs(v)[0].replace(',', '.')) }
+    }
+    case 'checkbox': {
+      const bad = filled.filter(s => s.length !== 1 || !/^(oui|non)$/i.test(s[0])).length
+      if (bad) return { ok: false, text: `Impossible : ${nTrades(bad)} ${bad > 1 ? 'ont' : 'a'} une valeur autre que Oui ou Non. Garde « ${from} », ou crée une autre colonne.` }
+      return { ok: true, text: `${them}, Oui ou Non : elle devient la case cochée ou non.`, convert: v => /^oui$/i.test(strs(v)[0]) }
+    }
+  }
+}
 type OnValues = (values: string[], exclusive: string[], renames?: Record<string, string>) => void
 
-function FieldEditor({ field, fields, run }: { field: Field; fields: Field[]; run: Run }) {
+function FieldEditor({ field, fields, run, customs, usage, onDelete }: {
+  field: Field; fields: Field[]; run: Run; customs: Custom[] | null; usage: Usage | undefined; onDelete: () => void
+}) {
   const [label, setLabel] = useState(field.label)
   const [converting, setConverting] = useState(false)
-  const save = (patch: Partial<Omit<Field, 'id'>>) => run(() => updateField(field.id, patch))
+  // Le type ne change qu'après confirmation : on montre d'abord ce que deviennent les trades.
+  const [pendingType, setPendingType] = useState<FieldType | null>(null)
+  const plan = pendingType && customs ? typePlan(field, pendingType, customs) : null
+  const save = (patch: Partial<Omit<Field, 'id'>>, what: string) => run(() => updateField(field.id, patch), { what, optimistic: { id: field.id, patch } })
+  const count = (v: string) => usage?.byValue.get(v) ?? 0
+
+  function applyType() {
+    if (!pendingType || !plan?.ok) return
+    const to = pendingType, convert = plan.convert, options = plan.options
+    setPendingType(null)
+    run(async () => {
+      if (convert) await rewriteTrades(c => {
+        const v = c[field.id]
+        if (!strs(v).length) return null
+        const nv = convert(v as CustomValue)
+        return JSON.stringify(nv) === JSON.stringify(v) ? null : { ...c, [field.id]: nv }
+      })
+      await updateField(field.id, { type: to, ...(options ? { options } : {}) })
+    }, { what: `changer le type de « ${field.label} »` })
+  }
   const grouped = hasOptions(field.type) && isGrouped(field.options)
   const s = useLists()
   const link = s.links[field.id] ?? null
   const linked = link ? s.lists[link] : null
 
-  const setValues: OnValues = (values, exclusive, renames) => run(async () => {
-    if (renames && Object.keys(renames).length) await renameOptionsInTrades(field.id, renames)
-    await updateField(field.id, { options: values, exclusive: exclusive.filter(x => values.includes(x)) })
-  })
+  const setValues: OnValues = (values, exclusive, renames) => {
+    const patch = { options: values, exclusive: exclusive.filter(x => values.includes(x)) }
+    return run(async () => {
+      if (renames && Object.keys(renames).length) await renameOptionsInTrades(field.id, renames)
+      await updateField(field.id, patch)
+    }, { what: `enregistrer les valeurs de « ${field.label} »`, optimistic: { id: field.id, patch } })
+  }
 
   return (
     <div className="field-editor">
       <div className="row-form">
-        <label className="grow">Nom<input value={label} onChange={e => setLabel(e.target.value)} onBlur={() => label.trim() && label !== field.label && save({ label: label.trim() })} /></label>
+        <label className="grow">Nom<input value={label} onChange={e => setLabel(e.target.value)} onBlur={() => label.trim() && label !== field.label && save({ label: label.trim() }, 'renommer la colonne')} /></label>
         <label>Type
-          <select value={field.type} onChange={e => save({ type: e.target.value as FieldType })}>
+          <select value={pendingType ?? field.type} onChange={e => { const t = e.target.value as FieldType; setPendingType(t === field.type ? null : t) }}>
             {(Object.keys(FIELD_TYPE_LABELS) as FieldType[]).map(t => <option key={t} value={t}>{FIELD_TYPE_LABELS[t]}</option>)}
           </select>
         </label>
         {hasOptions(field.type) && (
           <label>Liste commune
-            <select value={link ?? ''} onChange={e => run(() => setLink(field, (e.target.value || null) as LinkKey | null))}>
+            <select value={link ?? ''} onChange={e => run(() => setLink(field, (e.target.value || null) as LinkKey | null), { what: `relier « ${field.label} » à une liste commune` })}>
               <option value="">Aucune (valeurs propres)</option>
               {LINKABLE.map(l => <option key={l.key} value={l.key}>{l.label}</option>)}
             </select>
           </label>
         )}
-        <label className="inline"><input type="checkbox" checked={field.required} onChange={e => save({ required: e.target.checked })} /> Obligatoire</label>
+        <label className="inline"><input type="checkbox" checked={field.required} onChange={e => save({ required: e.target.checked }, `rendre « ${field.label} » ${e.target.checked ? 'obligatoire' : 'facultative'}`)} /> Obligatoire</label>
       </div>
 
-      {grouped && <GridEditor field={field} run={run} linked={linked} linkLabel={LINKABLE.find(l => l.key === link)?.label} />}
+      {pendingType && (
+        <div className="warn type-confirm" role="group" aria-label="Changement de type">
+          <p><b>Passer « {field.label} » de {FIELD_TYPE_LABELS[field.type]} à {FIELD_TYPE_LABELS[pendingType]} ?</b>{' '}
+            {plan ? plan.text : 'Lecture des trades…'}</p>
+          <div className="row-form">
+            <button className="primary" disabled={!plan?.ok} onClick={applyType}>Changer le type</button>
+            <button onClick={() => setPendingType(null)}>Annuler</button>
+          </div>
+        </div>
+      )}
+
+      {grouped && <GridEditor field={field} run={run} linked={linked} linkLabel={LINKABLE.find(l => l.key === link)?.label} customs={customs} count={count} />}
 
       {hasOptions(field.type) && !grouped && !converting && (
         <div className="options">
@@ -279,15 +409,19 @@ function FieldEditor({ field, fields, run }: { field: Field; fields: Field[]; ru
                 {linked.map(v => {
                   const on = field.options.includes(v)
                   return <button type="button" key={v} className={'chip' + (on ? ' on' : '')} aria-pressed={on}
-                    onClick={() => setValues(on ? field.options.filter(x => x !== v) : sortByList([...field.options, v], linked), field.exclusive)}>{v}</button>
+                    onClick={() => {
+                      const n = on ? count(v) : 0
+                      if (n && !window.confirm(`Ne plus proposer « ${v} » dans « ${field.label} » ? ${used(n)}.`)) return
+                      setValues(on ? field.options.filter(x => x !== v) : sortByList([...field.options, v], linked), field.exclusive)
+                    }}>{v}</button>
                 })}
               </div>
               <div className="muted small grid-rest-head">Valeurs hors liste{field.type === 'multiselect' && ' · « exclusive » = ne peut pas être combinée avec une autre (ex. Aucune)'}</div>
-              <OptionList values={field.options.filter(v => !linked.includes(v))} exclusive={field.exclusive} multiple={field.type === 'multiselect'}
+              <OptionList values={field.options.filter(v => !linked.includes(v))} exclusive={field.exclusive} multiple={field.type === 'multiselect'} count={count}
                 onChange={(rest, exclusive, renames) => setValues([...field.options.filter(v => linked.includes(v)), ...rest], exclusive, renames)} />
             </>
           ) : (
-            <OptionList values={field.options} exclusive={field.exclusive} multiple={field.type === 'multiselect'} onChange={setValues} />
+            <OptionList values={field.options} exclusive={field.exclusive} multiple={field.type === 'multiselect'} count={count} onChange={setValues} />
           )}
         </div>
       )}
@@ -295,13 +429,19 @@ function FieldEditor({ field, fields, run }: { field: Field; fields: Field[]; ru
       {hasOptions(field.type) && !grouped && converting && (
         <GridConvert field={field} fields={fields} run={run} onCancel={() => setConverting(false)} />
       )}
+
+      <div className="editor-foot">
+        <button className="danger" onClick={onDelete}>Supprimer la colonne</button>
+      </div>
     </div>
   )
 }
 
 // Liste de valeurs : renommer (les trades suivent), réordonner, retirer, ajouter, marquer « exclusive ».
-function OptionList({ values, exclusive, multiple, onChange, clean = v => v, addLabel = 'Ajouter une valeur' }: {
+function OptionList({ values, exclusive, multiple, onChange, clean = v => v, addLabel = 'Ajouter une valeur', count }: {
   values: string[]; exclusive: string[]; multiple: boolean; onChange: OnValues; clean?: (v: string) => string; addLabel?: string
+  /** Trades qui utilisent une valeur : au-delà de zéro, le retrait demande confirmation. */
+  count?: (v: string) => number
 }) {
   const [newOption, setNewOption] = useState('')
   function move(i: number, dir: -1 | 1) {
@@ -326,7 +466,11 @@ function OptionList({ values, exclusive, multiple, onChange, clean = v => v, add
             <label className="inline small"><input type="checkbox" checked={exclusive.includes(o)}
               onChange={e => onChange(values, e.target.checked ? [...exclusive, o] : exclusive.filter(x => x !== o))} /> exclusive</label>
           )}
-          <button className="icon danger" title="Retirer" aria-label={`Retirer la valeur ${o}`} onClick={() => onChange(values.filter(x => x !== o), exclusive)}><XIcon /></button>
+          <button className="icon danger" title="Retirer" aria-label={`Retirer la valeur ${o}`} onClick={() => {
+            const n = count?.(o) ?? 0
+            if (n && !window.confirm(`Retirer « ${o} » ? Elle ne sera plus proposée à la saisie. ${used(n)}.`)) return
+            onChange(values.filter(x => x !== o), exclusive)
+          }}><XIcon /></button>
         </div>
       ))}
       <form className="option-row" onSubmit={e => {
@@ -352,21 +496,33 @@ function OptionInput({ value, label, onRename, className = 'grow' }: { value: st
 
 // Grille timeframe × type : les lignes viennent de la liste commune des timeframes (dans son ordre),
 // les colonnes (types) se renomment ici (les trades suivent), chaque case se coche ou non.
-function GridEditor({ field, run, linked, linkLabel }: { field: Field; run: Run; linked: string[] | null; linkLabel?: string }) {
+function GridEditor({ field, run, linked, linkLabel, customs, count }: {
+  field: Field; run: Run; linked: string[] | null; linkLabel?: string; customs: Custom[] | null; count: (v: string) => number
+}) {
   const timeframes = useTimeframes()
   const parsed = parseGrid(field.options)
-  const g = { ...parsed, rows: sortByList(parsed.rows, timeframes), cols: linked ? sortByList(parsed.cols, linked) : parsed.cols }
+  // L'ordre des types se déduit des cases cochées : décocher la première case d'un type le ferait sauter
+  // plus loin. On garde donc l'ordre vu à l'écran tant que l'éditeur est ouvert.
+  const colOrder = useRef<string[]>(parsed.cols)
+  const stableCols = sortByList(parsed.cols, colOrder.current)
+  colOrder.current = stableCols
+  const g = { ...parsed, rows: sortByList(parsed.rows, timeframes), cols: linked ? sortByList(parsed.cols, linked) : stableCols }
   const [newCol, setNewCol] = useState('')
   const addable = timeframes.filter(t => !g.rows.includes(t))
   const addableCols = linked ? linked.filter(c => !g.cols.includes(c)) : []
 
+  // La case change à l'écran tout de suite ; l'écriture suit dans la file.
   function commit(next: Grid, exclusive = field.exclusive, renames: Record<string, string> = {}) {
+    if (!linked) colOrder.current = next.cols // déplacer, renommer, ajouter : le nouvel ordre devient la référence
+    const options = gridOptions({ ...next, rows: sortByList(next.rows, timeframes), cols: linked ? sortByList(next.cols, linked) : next.cols })
+    const patch = { options, exclusive: exclusive.filter(x => options.includes(x)) }
     return run(async () => {
       if (Object.keys(renames).length) await renameOptionsInTrades(field.id, renames)
-      const options = gridOptions({ ...next, rows: sortByList(next.rows, timeframes), cols: linked ? sortByList(next.cols, linked) : next.cols })
-      await updateField(field.id, { options, exclusive: exclusive.filter(x => options.includes(x)) })
-    })
+      await updateField(field.id, patch)
+    }, { what: `enregistrer la grille de « ${field.label} »`, optimistic: { id: field.id, patch } })
   }
+  // Trades dont au moins une case cochée vérifie `pred`.
+  const tradesWith = (pred: (v: string) => boolean) => (customs ?? []).filter(c => strs(c[field.id]).some(v => inGrid(v) && pred(v))).length
   const swap = (list: string[], i: number, j: number) => { const o = [...list]; [o[i], o[j]] = [o[j], o[i]]; return o }
   const okName = (v: string, list: string[]) => !!v && !v.includes(SEP.trim()) && !list.includes(v)
 
@@ -379,7 +535,10 @@ function GridEditor({ field, run, linked, linkLabel }: { field: Field; run: Run;
   }
   function toggle(r: string, c: string) {
     const cells = new Set(g.cells)
-    if (cells.has(cell(r, c))) cells.delete(cell(r, c)); else cells.add(cell(r, c))
+    const on = cells.has(cell(r, c))
+    const n = on ? count(cell(r, c)) : 0
+    if (n && !window.confirm(`Ne plus proposer « ${cell(r, c)} » ? ${used(n)}.`)) return
+    if (on) cells.delete(cell(r, c)); else cells.add(cell(r, c))
     // La grille se déduit des valeurs : une ligne dont on décoche la dernière case disparaît, on garde donc au moins une case.
     if (!cells.size) return
     commit({ ...g, cells })
@@ -395,8 +554,17 @@ function GridEditor({ field, run, linked, linkLabel }: { field: Field; run: Run;
     commit({ ...g, cols: [...g.cols, v], cells: new Set([...g.cells, ...g.rows.map(r => cell(r, v))]) })
     setNewCol('')
   }
-  const dropRow = (r: string) => commit({ ...g, rows: g.rows.filter(x => x !== r), cells: new Set([...g.cells].filter(c => rowOf(c) !== r)) })
-  const dropCol = (c0: string) => commit({ ...g, cols: g.cols.filter(x => x !== c0), cells: new Set([...g.cells].filter(c => colOf(c) !== c0)) })
+  function confirmDrop(what: string, cells: number, n: number) {
+    return window.confirm(`Retirer ${what} de « ${field.label} » ? ${cells} case${cells > 1 ? 's' : ''} ne ser${cells > 1 ? 'ont' : 'a'} plus proposée${cells > 1 ? 's' : ''} à la saisie.${n ? ` ${nTrades(n)} en utilise${n > 1 ? 'nt' : ''} et les garde${n > 1 ? 'nt' : ''}.` : ''}`)
+  }
+  function dropRow(r: string) {
+    if (!confirmDrop(`le timeframe « ${r} »`, [...g.cells].filter(c => rowOf(c) === r).length, tradesWith(v => rowOf(v) === r))) return
+    commit({ ...g, rows: g.rows.filter(x => x !== r), cells: new Set([...g.cells].filter(c => rowOf(c) !== r)) })
+  }
+  function dropCol(c0: string) {
+    if (!confirmDrop(`le type « ${c0} »`, [...g.cells].filter(c => colOf(c) === c0).length, tradesWith(v => colOf(v) === c0))) return
+    commit({ ...g, cols: g.cols.filter(x => x !== c0), cells: new Set([...g.cells].filter(c => colOf(c) !== c0)) })
+  }
 
   return (
     <div className="options">
@@ -458,7 +626,7 @@ function GridEditor({ field, run, linked, linkLabel }: { field: Field; run: Run;
       </div>
 
       <div className="muted small grid-rest-head">Valeurs hors grille{field.type === 'multiselect' && ' · « exclusive » = ne peut pas être combinée avec une autre'}</div>
-      <OptionList values={g.rest} exclusive={field.exclusive} multiple={field.type === 'multiselect'} clean={plain}
+      <OptionList values={g.rest} exclusive={field.exclusive} multiple={field.type === 'multiselect'} clean={plain} count={count}
         onChange={(rest, exclusive, renames) => commit({ ...g, rest }, exclusive, renames)} />
     </div>
   )
@@ -531,7 +699,7 @@ function GridConvert({ field, fields, run, onCancel }: { field: Field; fields: F
       const options = gridOptions(g)
       await updateField(field.id, { options, exclusive: field.exclusive.map(plain).filter(x => options.includes(x)) })
       if (src && hideSource && src.active) await updateField(src.id, { active: false })
-    })
+    }, { what: `transformer « ${field.label} » en grille` })
   }
 
   const toggleIn = (list: string[], v: string) => list.includes(v) ? list.filter(x => x !== v) : [...list, v]

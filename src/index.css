@@ -241,6 +241,15 @@ input.grid-name { width: 12ch; padding: 4px 6px; font-size: 13px; }
 .badge.list-badge { background: none; color: var(--muted); box-shadow: inset 0 0 0 1px var(--rule); }
 .list > .card.field.linked-hl { background: var(--accent-soft); }
 .list > .card.field { transition: background-color .18s ease-out; }
+/* Ligne de colonne : le titre ouvre l'éditeur ; le chevron le dit. */
+.field-title .chev { display: inline-flex; margin-left: 4px; color: var(--faint); transition: transform .18s ease-out; }
+.field-title .chev.open { transform: rotate(180deg); }
+.field-title:hover .item-title { color: var(--accent); }
+.editor-foot { display: flex; justify-content: flex-end; padding-top: 12px; border-top: 1px solid var(--rule-soft); }
+.type-confirm p { margin: 0 0 10px; }
+/* Statut d'enregistrement de Colonnes : discret, à droite de l'en-tête. */
+.save-status { margin: 0; font-size: 13px; color: var(--muted); font-family: var(--num); align-self: flex-end; }
+.save-status:empty { display: none; }
 .grid-col-name { display: block; font-weight: 600; white-space: nowrap; padding: 0 4px; }
 .grid-col-name .badge { margin-left: 4px; }
 .grid-row-name { display: inline-block; min-width: 7ch; font-weight: 600; color: var(--muted); }

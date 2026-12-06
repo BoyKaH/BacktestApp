@@ -16,7 +16,8 @@ function cause(raw: string): string {
 
 export function explain(action: string, err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err)
-  return `Impossible de ${action}. ${cause(raw)}`
+  // « d'enregistrer », « de charger » : élision devant une voyelle ou un h muet.
+  return `Impossible ${/^[aeéèêiîoôuh]/i.test(action) ? "d'" : 'de '}${action}. ${cause(raw)}`
 }
 
 // Erreurs de connexion Supabase Auth, traduites.
