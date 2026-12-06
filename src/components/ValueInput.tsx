@@ -1,74 +1,104 @@
+import { useRef, useState, type KeyboardEvent } from 'react'
 import type { CustomValue, Field } from '../lib/types'
 
-const CHIP_LIMIT = 16
 const SEP = ' — '
 
+// Options du type « Daily — FVG » : affichées en grille, une ligne par préfixe.
+export const isGrouped = (options: string[]) => options.filter(o => o.includes(SEP)).length >= 6
+
 // Boutons « pastilles » : un clic suffit, plus rapide qu'une liste déroulante.
-export function Chips({ options, value, onChange, multiple, exclusive = [] }: {
+// Clavier : Tab entre les groupes, flèches entre les pastilles, Espace pour cocher,
+// et des touches directes (shortcuts) quand le groupe a le focus.
+export function Chips({ options, value, onChange, multiple, exclusive = [], shortcuts }: {
   options: string[]
   value: string | string[] | null
   onChange: (v: string | string[] | null) => void
   multiple?: boolean
   exclusive?: string[]
+  shortcuts?: Record<string, string>   // touche → option
 }) {
   const selected = Array.isArray(value) ? value : value ? [value] : []
+  const [focused, setFocused] = useState<string | null>(null)
+  const ref = useRef<HTMLDivElement>(null)
+  const tabStop = focused && options.includes(focused) ? focused : selected.find(o => options.includes(o)) ?? options[0]
+  const keyOf = (o: string) => shortcuts && Object.keys(shortcuts).find(k => shortcuts[k] === o)
+
   function toggle(o: string) {
     if (!multiple) return onChange(selected.includes(o) ? null : o)
     if (selected.includes(o)) return onChange(selected.filter(x => x !== o))
     if (exclusive.includes(o)) return onChange([o])
     onChange([...selected.filter(x => !exclusive.includes(x)), o])
   }
-  const chip = (o: string, text = o) => (
-    <button type="button" key={o} className={'chip' + (selected.includes(o) ? ' on' : '')} aria-pressed={selected.includes(o)} onClick={() => toggle(o)}>{text}</button>
-  )
 
-  // Valeurs du type « Daily — FVG » : affichées en grille, une ligne par préfixe.
-  const grouped = options.filter(o => o.includes(SEP))
-  if (grouped.length >= 6) {
+  function focusAt(i: number) {
+    const buttons = [...(ref.current?.querySelectorAll<HTMLButtonElement>('button.chip') ?? [])]
+    if (!buttons.length) return
+    buttons[(i + buttons.length) % buttons.length].focus()
+  }
+
+  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    const buttons = [...(ref.current?.querySelectorAll<HTMLButtonElement>('button.chip') ?? [])]
+    const i = buttons.indexOf(document.activeElement as HTMLButtonElement)
+    if (i < 0) return
+    const move: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
+    if (e.key in move) { e.preventDefault(); focusAt(i + move[e.key]) }
+    else if (e.key === 'Home') { e.preventDefault(); focusAt(0) }
+    else if (e.key === 'End') { e.preventDefault(); focusAt(buttons.length - 1) }
+    else if (shortcuts && e.key.length === 1) {
+      const o = shortcuts[e.key.toLowerCase()]
+      if (!o) return
+      e.preventDefault()
+      toggle(o)
+      focusAt(options.indexOf(o))
+    }
+  }
+
+  const chip = (o: string, text = o) => {
+    const k = keyOf(o)
+    return (
+      <button type="button" key={o} className={'chip' + (selected.includes(o) ? ' on' : '')} aria-pressed={selected.includes(o)}
+        tabIndex={o === tabStop ? 0 : -1} aria-label={text === o ? undefined : o} aria-keyshortcuts={k ? k.toUpperCase() : undefined}
+        onFocus={() => setFocused(o)} onClick={() => toggle(o)}>
+        {text}{k && <kbd aria-hidden="true">{k.toUpperCase()}</kbd>}
+      </button>
+    )
+  }
+
+  if (isGrouped(options)) {
     const groups = new Map<string, string[]>()
-    for (const o of grouped) {
+    for (const o of options.filter(o => o.includes(SEP))) {
       const g = o.slice(0, o.indexOf(SEP))
       groups.set(g, [...(groups.get(g) ?? []), o])
     }
     const rest = options.filter(o => !o.includes(SEP))
+    // ordre de focus = ordre d'affichage
     return (
-      <div className="chip-grid">
+      <div className="chip-grid" ref={ref} onKeyDown={onKeyDown}>
         {[...groups].map(([g, opts]) => (
           <div key={g} className="chip-row">
-            <span className="chip-row-label">{g}</span>
+            <span className="chip-row-label" aria-hidden="true">{g}</span>
             <div className="chips">{opts.map(o => chip(o, o.slice(o.indexOf(SEP) + SEP.length)))}</div>
           </div>
         ))}
-        {rest.length > 0 && <div className="chip-row"><span className="chip-row-label">Autres</span><div className="chips">{rest.map(o => chip(o))}</div></div>}
+        {rest.length > 0 && <div className="chip-row"><span className="chip-row-label" aria-hidden="true">Autres</span><div className="chips">{rest.map(o => chip(o))}</div></div>}
       </div>
     )
   }
 
-  return <div className="chips">{options.map(o => chip(o))}</div>
+  return <div className="chips" ref={ref} onKeyDown={onKeyDown}>{options.map(o => chip(o))}</div>
 }
 
 export function ValueInput({ field, value, onChange, labelId }: { field: Field; value: CustomValue | undefined; onChange: (v: CustomValue) => void; labelId?: string }) {
   switch (field.type) {
     case 'checkbox':
-      return (
-        <div className="chips">
-          <button type="button" className={'chip' + (value === true ? ' on' : '')} aria-pressed={value === true} onClick={() => onChange(value === true ? null : true)}>Oui</button>
-          <button type="button" className={'chip' + (value === false ? ' on' : '')} aria-pressed={value === false} onClick={() => onChange(value === false ? null : false)}>Non</button>
-        </div>
-      )
+      return <Chips options={['Oui', 'Non']} value={value === true ? 'Oui' : value === false ? 'Non' : null}
+        onChange={v => onChange(v === 'Oui' ? true : v === 'Non' ? false : null)} />
     case 'number':
       return <input type="number" step="any" aria-labelledby={labelId} value={typeof value === 'number' ? value : ''} onChange={e => onChange(e.target.value === '' ? null : Number(e.target.value))} />
     case 'text':
       return <input aria-labelledby={labelId} value={typeof value === 'string' ? value : ''} onChange={e => onChange(e.target.value || null)} />
     case 'select':
-      if (field.options.length > CHIP_LIMIT) {
-        return (
-          <select aria-labelledby={labelId} value={typeof value === 'string' ? value : ''} onChange={e => onChange(e.target.value || null)}>
-            <option value="">—</option>
-            {field.options.map(o => <option key={o} value={o}>{o}</option>)}
-          </select>
-        )
-      }
       return <Chips options={field.options} value={typeof value === 'string' ? value : null} onChange={v => onChange(v as string | null)} />
     case 'multiselect':
       return <Chips multiple options={field.options} exclusive={field.exclusive}

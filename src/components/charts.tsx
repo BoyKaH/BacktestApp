@@ -235,8 +235,8 @@ export function CalendarHeatmap({ days }: { days: Map<string, { r: number; n: nu
               {Array.from({ length: nDays }, (_, i) => {
                 const key = `${mk}-${String(i + 1).padStart(2, '0')}`
                 const d = days.get(key)
-                const a = d ? 0.25 + 0.75 * Math.min(1, Math.abs(d.r) / maxAbs) : 0
-                const bg = !d ? undefined : d.r > 0 ? `rgba(69,211,155,${a})` : d.r < 0 ? `rgba(239,107,107,${a})` : '#3a3a3a'
+                const a = d ? 0.15 + 0.3 * Math.min(1, Math.abs(d.r) / maxAbs) : 0
+                const bg = !d ? undefined : d.r > 0 ? `color-mix(in srgb, var(--pos) ${Math.round(a * 100)}%, var(--surface))` : d.r < 0 ? `color-mix(in srgb, var(--neg) ${Math.round(a * 100)}%, var(--surface))` : 'var(--rule)'
                 return <span key={key} className={'cal-day' + (d ? ' has' : '')} style={{ background: bg }}
                   title={d ? `${i + 1}/${m} : ${fmt(d.r)} R · ${d.n} trade(s)` : undefined}>{i + 1}</span>
               })}

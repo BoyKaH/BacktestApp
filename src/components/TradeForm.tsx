@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import type { TradeInput } from '../lib/api'
 import { rObtenu, rSansBe } from '../lib/r'
 import type { CustomValue, Field, Outcome, OutcomeNoBe, Trade } from '../lib/types'
@@ -35,45 +36,117 @@ function fromTrade(t: Trade): Draft {
   }
 }
 
-const fmtR = (r: number | null) => (r === null ? '—' : (r > 0 ? '+' : '') + r.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' R')
+// Brouillon : un seul par session, gardé dans le navigateur jusqu'à l'enregistrement.
+interface StoredDraft { d: Draft; at: number }
+const draftKey = (sessionId: string) => `backtest:draft:${sessionId}`
 
-export function TradeForm({ fields, sessionId, editing, onSubmit, onCancelEdit }: {
+function isDirty(d: Draft) {
+  return Boolean(d.direction || d.trade_time || d.tv_links.trim() || d.outcome || d.r_max.trim() || d.end_time || d.comment.trim()
+    || Object.values(d.custom).some(v => !isEmpty(v)))
+}
+
+function readDraft(sessionId: string): StoredDraft | null {
+  try {
+    const raw = localStorage.getItem(draftKey(sessionId))
+    return raw ? JSON.parse(raw) as StoredDraft : null
+  } catch { return null }
+}
+
+function writeDraft(sessionId: string, value: StoredDraft | null) {
+  try {
+    if (value) localStorage.setItem(draftKey(sessionId), JSON.stringify(value))
+    else localStorage.removeItem(draftKey(sessionId))
+  } catch { /* stockage indisponible : le brouillon vit seulement dans la page */ }
+}
+
+const fmtR = (r: number | null) => (r === null ? '—' : (r > 0 ? '+' : '') + r.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' R')
+const heure = (ts: number) => new Date(ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+
+interface Missing { key: string; label: string }
+
+export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, onSubmit, onCancelEdit }: {
   fields: Field[]
   sessionId: string
+  sessionName: string
+  lastTrade: Trade | null
   editing: Trade | null
   onSubmit: (t: TradeInput, id: string | null) => Promise<void>
   onCancelEdit: () => void
 }) {
   const [d, setD] = useState<Draft>(() => emptyDraft())
   const [busy, setBusy] = useState(false)
-  const [errors, setErrors] = useState<string[]>([])
+  const [missing, setMissing] = useState<Missing[]>([])
+  const [failure, setFailure] = useState<string | null>(null)
+  const [restoredAt, setRestoredAt] = useState<number | null>(null)
+  const [hydratedFor, setHydratedFor] = useState<string | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
 
+  // Chargement : le trade modifié, sinon le brouillon de la session.
   useEffect(() => {
-    setD(editing ? fromTrade(editing) : emptyDraft())
-    setErrors([])
+    setMissing([])
+    setFailure(null)
     if (editing) {
-      formRef.current?.parentElement?.scrollTo({ top: 0, behavior: 'smooth' })
+      setD(fromTrade(editing))
+      setRestoredAt(null)
+      setHydratedFor(null)
       formRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+      return
     }
-  }, [editing])
+    const stored = readDraft(sessionId)
+    if (stored && isDirty(stored.d)) {
+      setD({ ...emptyDraft(), ...stored.d })
+      setRestoredAt(stored.at)
+    } else {
+      setD(emptyDraft())
+      setRestoredAt(null)
+    }
+    setHydratedFor(sessionId)
+  }, [editing, sessionId])
+
+  // Sauvegarde du brouillon à chaque changement (jamais pendant une modification).
+  useEffect(() => {
+    if (editing || hydratedFor !== sessionId) return
+    if (!isDirty(d)) return writeDraft(sessionId, null)
+    writeDraft(sessionId, { d, at: readDraft(sessionId)?.at ?? Date.now() })
+  }, [d, editing, hydratedFor, sessionId])
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD(p => ({ ...p, [k]: v }))
   const setCustom = (id: string, v: CustomValue) => setD(p => ({ ...p, custom: { ...p.custom, [id]: v } }))
 
   const rTarget = Number(d.r_target.replace(',', '.'))
   const preview = d.outcome && rTarget > 0 ? { outcome: d.outcome, r_target: rTarget, outcome_no_be: d.outcome_no_be } : null
+  const invalid = new Set(missing.map(m => m.key))
+
+  function focusField(key: string) {
+    const box = formRef.current?.querySelector(`[data-field="${key}"]`)
+    const target = box?.querySelector<HTMLElement>('button[tabindex="0"], input, select, textarea')
+    target?.focus()
+  }
+
+  function clearDraft() {
+    writeDraft(sessionId, null)
+    setD(p => emptyDraft({ trade_date: p.trade_date, r_target: p.r_target }))
+    setRestoredAt(null)
+    setMissing([])
+  }
+
+  function reuseContext() {
+    if (!lastTrade) return
+    setD(p => ({ ...p, custom: { ...lastTrade.custom } }))
+  }
 
   async function submit(e?: FormEvent) {
     e?.preventDefault()
-    const errs: string[] = []
-    if (!d.trade_date) errs.push('Date')
-    if (!d.direction) errs.push('Sens')
-    if (!(rTarget > 0)) errs.push('R target (> 0)')
-    if (!d.outcome) errs.push('Issue du trade')
-    for (const f of fields) if (f.required && isEmpty(d.custom[f.id])) errs.push(f.label)
-    setErrors(errs)
-    if (errs.length) return
+    if (busy) return
+    const miss: Missing[] = []
+    if (!d.trade_date) miss.push({ key: 'trade_date', label: 'Date' })
+    if (!d.direction) miss.push({ key: 'direction', label: 'Sens' })
+    for (const f of fields) if (f.required && isEmpty(d.custom[f.id])) miss.push({ key: f.id, label: f.label })
+    if (!(rTarget > 0)) miss.push({ key: 'r_target', label: 'R target (> 0)' })
+    if (!d.outcome) miss.push({ key: 'outcome', label: 'Issue du trade' })
+    setMissing(miss)
+    setFailure(null)
+    if (miss.length) { focusField(miss[0].key); return }
 
     const custom: Record<string, CustomValue> = {}
     for (const [k, v] of Object.entries(d.custom)) if (!isEmpty(v)) custom[k] = v
@@ -95,83 +168,128 @@ export function TradeForm({ fields, sessionId, editing, onSubmit, onCancelEdit }
         comment: d.comment.trim() || null,
         custom,
       }, editing?.id ?? null)
-      if (!editing) setD(emptyDraft({ trade_date: d.trade_date, r_target: d.r_target }))
+      if (!editing) {
+        writeDraft(sessionId, null)
+        setRestoredAt(null)
+        setD(emptyDraft({ trade_date: d.trade_date, r_target: d.r_target }))
+        requestAnimationFrame(() => focusField('direction'))
+      }
     } catch (err) {
-      setErrors([(err as Error).message])
+      setFailure(`L'enregistrement a échoué, ton brouillon est gardé. ${(err as Error).message}`)
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <form ref={formRef} className="card trade-form" onSubmit={submit}
-      onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submit() }}>
-      <div className="form-title">
-        <h3>{editing ? 'Modifier le trade' : 'Nouveau trade'}</h3>
-        {editing && <button type="button" className="link" onClick={onCancelEdit}>Annuler</button>}
-      </div>
+    <form ref={formRef} className="saisie-body" onSubmit={submit} noValidate
+      onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit() } }}>
+      <section className="contexte" aria-labelledby="ctx-title">
+        <div className="sec-head">
+          <h2 id="ctx-title" className="sec-title">Contexte</h2>
+          {!editing && (
+            <button type="button" className="quiet" disabled={!lastTrade} onClick={reuseContext}>
+              Reprendre le contexte du trade précédent
+            </button>
+          )}
+        </div>
 
-      <div className="two">
-        <label>Date *<input type="date" value={d.trade_date} onChange={e => set('trade_date', e.target.value)} /></label>
-        <label>Heure<input type="time" value={d.trade_time} onChange={e => set('trade_time', e.target.value)} /></label>
-      </div>
+        {restoredAt !== null && (
+          <p className="draft-note">
+            Brouillon restauré · noté à {heure(restoredAt)}
+            <button type="button" className="link" onClick={clearDraft}>Effacer le brouillon</button>
+          </p>
+        )}
 
-      <Group label="Sens *">
-        <Chips options={['Long', 'Short']} value={d.direction} onChange={v => set('direction', v as Draft['direction'])} />
-      </Group>
+        <div className="base-row">
+          <label data-field="trade_date">Date *
+            <input type="date" value={d.trade_date} aria-invalid={invalid.has('trade_date') || undefined} onChange={e => set('trade_date', e.target.value)} />
+          </label>
+          <label>Heure<input type="time" value={d.trade_time} onChange={e => set('trade_time', e.target.value)} /></label>
+          <Group label="Sens *" fieldKey="direction" invalid={invalid.has('direction')}>
+            <Chips options={['Long', 'Short']} shortcuts={{ l: 'Long', s: 'Short' }} value={d.direction} onChange={v => set('direction', v as Draft['direction'])} />
+          </Group>
+          <label className="links-fld">Screenshots TradingView
+            <textarea rows={2} placeholder={'H1 : https://www.tradingview.com/x/...\nm1 : https://...'} value={d.tv_links} onChange={e => set('tv_links', e.target.value)} />
+          </label>
+        </div>
 
-      <label>Screenshots TradingView
-        <textarea rows={2} placeholder={'H1 : https://www.tradingview.com/x/...\nm1 : https://...'} value={d.tv_links} onChange={e => set('tv_links', e.target.value)} />
-      </label>
+        {fields.length === 0
+          ? <p className="muted empty-criteria">Aucun critère pour l'instant. Crée tes colonnes dans <Link to="/colonnes">Colonnes</Link>, elles apparaîtront ici.</p>
+          : (
+            <div className="criteria">
+              {fields.map(f => (
+                <Group key={f.id} fieldKey={f.id} label={f.label + (f.required ? ' *' : '')} invalid={invalid.has(f.id)}>
+                  {labelId => <ValueInput field={f} labelId={labelId} value={d.custom[f.id]} onChange={v => setCustom(f.id, v)} />}
+                </Group>
+              ))}
+            </div>
+          )}
+      </section>
 
-      {fields.map(f => (
-        <Group key={f.id} label={f.label + (f.required ? ' *' : '')}>
-          {labelId => <ValueInput field={f} labelId={labelId} value={d.custom[f.id]} onChange={v => setCustom(f.id, v)} />}
+      <aside className="resultat" aria-labelledby="res-title">
+        <h2 id="res-title" className="sec-title">Résultat</h2>
+
+        <div className="two">
+          <label data-field="r_target">R target *
+            <input inputMode="decimal" value={d.r_target} placeholder="ex. 2" aria-invalid={invalid.has('r_target') || undefined} onChange={e => set('r_target', e.target.value)} />
+          </label>
+          <label>R max observé<input inputMode="decimal" value={d.r_max} onChange={e => set('r_max', e.target.value)} /></label>
+        </div>
+
+        <Group label="Issue du trade *" fieldKey="outcome" invalid={invalid.has('outcome')}>
+          <Chips options={['TP', 'SL', 'BE', 'Non résolu']} shortcuts={{ t: 'TP', s: 'SL', b: 'BE', n: 'Non résolu' }}
+            value={d.outcome} onChange={v => set('outcome', v as Outcome | null)} />
         </Group>
-      ))}
 
-      <div className="sep" />
+        {d.outcome === 'BE' && (
+          <Group label="Issue sans BE" fieldKey="outcome_no_be">
+            <Chips options={['TP', 'SL', 'Non résolu']} shortcuts={{ t: 'TP', s: 'SL', n: 'Non résolu' }}
+              value={d.outcome_no_be} onChange={v => set('outcome_no_be', v as OutcomeNoBe | null)} />
+          </Group>
+        )}
+        {d.outcome === 'Non résolu' && (
+          <label>Fin d'observation<input type="time" value={d.end_time} onChange={e => set('end_time', e.target.value)} /></label>
+        )}
 
-      <div className="two">
-        <label>R target *<input inputMode="decimal" value={d.r_target} onChange={e => set('r_target', e.target.value)} placeholder="2" /></label>
-        <label>R max observé<input inputMode="decimal" value={d.r_max} onChange={e => set('r_max', e.target.value)} /></label>
-      </div>
+        <label>Commentaire<textarea rows={3} value={d.comment} onChange={e => set('comment', e.target.value)} /></label>
 
-      <Group label="Issue du trade *">
-        <Chips options={['TP', 'SL', 'BE', 'Non résolu']} value={d.outcome} onChange={v => set('outcome', v as Outcome | null)} />
-      </Group>
+        <div className="r-preview">
+          <span>R obtenu <b className={preview && (rObtenu(preview) ?? 0) < 0 ? 'neg' : preview ? 'pos' : ''}>{fmtR(preview && rObtenu(preview))}</b></span>
+          <span>R sans BE <b className={preview && (rSansBe(preview) ?? 0) < 0 ? 'neg' : preview ? 'pos' : ''}>{fmtR(preview && rSansBe(preview))}</b></span>
+        </div>
 
-      {d.outcome === 'BE' && (
-        <Group label="Issue sans BE">
-          <Chips options={['TP', 'SL', 'Non résolu']} value={d.outcome_no_be} onChange={v => set('outcome_no_be', v as OutcomeNoBe | null)} />
-        </Group>
-      )}
-      {d.outcome === 'Non résolu' && (
-        <label>Fin d'observation<input type="time" value={d.end_time} onChange={e => set('end_time', e.target.value)} /></label>
-      )}
+        {missing.length > 0 && (
+          <p className="error" role="alert">
+            À compléter :{' '}
+            {missing.map((m, i) => (
+              <span key={m.key}>{i > 0 && ', '}<button type="button" className="link err-link" onClick={() => focusField(m.key)}>{m.label}</button></span>
+            ))}
+          </p>
+        )}
+        {failure && <p className="error" role="alert">{failure}</p>}
 
-      <label>Commentaire<textarea rows={2} value={d.comment} onChange={e => set('comment', e.target.value)} /></label>
-
-      <div className="form-footer">
-      <div className="r-preview">
-        <span>R obtenu <b className={preview && (rObtenu(preview) ?? 0) < 0 ? 'neg' : 'pos'}>{fmtR(preview && rObtenu(preview))}</b></span>
-        <span>R sans BE <b className={preview && (rSansBe(preview) ?? 0) < 0 ? 'neg' : 'pos'}>{fmtR(preview && rSansBe(preview))}</b></span>
-      </div>
-
-      {errors.length > 0 && <p className="error" role="alert">À compléter : {errors.join(', ')}</p>}
-      <button className="primary" disabled={busy}>{editing ? 'Enregistrer les modifications' : 'Ajouter le trade'}</button>
-      <span className="muted small center">Ctrl + Entrée pour valider</span>
-      </div>
+        <button className="primary submit" disabled={busy}>
+          {busy ? 'Enregistrement…' : editing ? 'Enregistrer les modifications' : `Ajouter à « ${sessionName} »`}
+        </button>
+        {editing && <button type="button" className="link" onClick={onCancelEdit}>Annuler la modification</button>}
+        <p className="hint">Ctrl + Entrée pour valider · flèches pour parcourir les options</p>
+      </aside>
     </form>
   )
 }
 
 // Intitulé relié à son groupe de pastilles ou à son champ, pour les lecteurs d'écran.
-function Group({ label, children }: { label: string; children: ReactNode | ((labelId: string) => ReactNode) }) {
+function Group({ label, fieldKey, invalid, children }: {
+  label: string
+  fieldKey: string
+  invalid?: boolean
+  children: ReactNode | ((labelId: string) => ReactNode)
+}) {
   const id = useId()
   return (
-    <div className="fld" role="group" aria-labelledby={id}>
-      <span id={id}>{label}</span>
+    <div className={'fld' + (invalid ? ' invalid' : '')} role="group" aria-labelledby={id} data-field={fieldKey}>
+      <span id={id}>{label}{invalid && <span className="fld-flag"> · à compléter</span>}</span>
       {typeof children === 'function' ? children(id) : children}
     </div>
   )

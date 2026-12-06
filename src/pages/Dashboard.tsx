@@ -188,7 +188,7 @@ function histogram(s: Stats) {
   for (const p of s.points) { const b = Math.round(p.r * 2) / 2; counts.set(b, (counts.get(b) ?? 0) + 1) }
   return [...counts.entries()].sort((a, b) => a[0] - b[0]).map(([b, n]) => ({
     label: (b > 0 ? '+' : '') + nf(b) + 'R', value: n,
-    color: b > 0 ? 'var(--green)' : b < 0 ? 'var(--red)' : '#6a6a6a',
+    color: b > 0 ? 'var(--green)' : b < 0 ? 'var(--red)' : 'var(--faint)',
     tip: <><b>{n} trade{n > 1 ? 's' : ''}</b><span>Résultat {(b > 0 ? '+' : '') + nf(b)} R</span><span>{pct(n / s.counted)} des trades</span></>,
   }))
 }

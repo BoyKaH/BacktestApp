@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { createTrade, deleteTrade, listFields, listTrades, updateTrade, type TradeInput } from '../lib/api'
 import { useSessions } from '../lib/activeSession'
@@ -6,41 +6,69 @@ import type { Field, Trade } from '../lib/types'
 import { TradeForm } from '../components/TradeForm'
 import { TradesTable } from '../components/TradesTable'
 import { rObtenu } from '../lib/r'
+import { computeStats } from '../lib/stats'
+import { pct, rf, tone } from '../lib/format'
 
 export function SaisiePage() {
   const { sessions, activeId } = useSessions()
   const [fields, setFields] = useState<Field[]>([])
   const [trades, setTrades] = useState<Trade[]>([])
+  const [loaded, setLoaded] = useState(false)
   const [editing, setEditing] = useState<Trade | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [status, setStatus] = useState<string | null>(null)
+  const [flashId, setFlashId] = useState<string | null>(null)
+  const flashTimer = useRef<number | undefined>(undefined)
 
   const reload = useCallback(async () => {
     const [f, t] = await Promise.all([listFields(), listTrades(activeId ? [activeId] : [])])
     setFields(f)
     setTrades(t)
+    setLoaded(true)
   }, [activeId])
 
   useEffect(() => {
     setEditing(null)
+    setStatus(null)
+    setLoaded(false)
     reload().catch(e => setError(e.message))
   }, [reload])
 
+  useEffect(() => () => window.clearTimeout(flashTimer.current), [])
+
   const session = sessions.find(s => s.id === activeId)
+  const visibleFields = useMemo(() => fields.filter(f => f.active), [fields])
+
   if (!session) {
     return <div className="page"><div className="card">Crée ou active une session dans l'onglet <Link to="/sessions">Sessions</Link> pour saisir des trades.</div></div>
   }
 
-  const visibleFields = fields.filter(f => f.active)
+  const editIndex = editing ? trades.findIndex(t => t.id === editing.id) : -1
+  const obsNo = editIndex >= 0 ? editIndex + 1 : trades.length + 1
 
   async function submit(t: TradeInput, id: string | null) {
-    if (id) await updateTrade(id, t)
-    else await createTrade(t)
+    let saved: Trade
+    let n: number
+    if (id) {
+      await updateTrade(id, t)
+      saved = { ...editing!, ...t }
+      n = editIndex + 1
+    } else {
+      saved = await createTrade(t)
+      n = trades.length + 1
+    }
     setEditing(null)
+    const r = rObtenu(saved)
+    setStatus(`Observation n° ${n} ${id ? 'modifiée' : 'enregistrée'}${r === null ? '' : ' · ' + rf(r)}`)
+    setFlashId(saved.id)
+    window.clearTimeout(flashTimer.current)
+    flashTimer.current = window.setTimeout(() => setFlashId(null), 2400)
     await reload()
   }
 
   async function remove(t: Trade) {
-    if (!window.confirm('Supprimer ce trade ?')) return
+    const n = trades.findIndex(x => x.id === t.id) + 1
+    if (!window.confirm(`Supprimer l'observation n° ${n} du ${t.trade_date.split('-').reverse().join('/')} (${t.direction}, ${t.outcome}) ? C'est définitif.`)) return
     try {
       await deleteTrade(t.id)
       if (editing?.id === t.id) setEditing(null)
@@ -50,31 +78,61 @@ export function SaisiePage() {
 
   return (
     <div className="saisie">
-      <aside>
-        <TradeForm fields={visibleFields} sessionId={session.id} editing={editing} onSubmit={submit} onCancelEdit={() => setEditing(null)} />
-      </aside>
-      <section>
-        <div className="section-head">
-          <h2>{session.name}</h2>
-          <SessionSummary trades={trades} />
+      <header className="measure">
+        <div className="obs">
+          <h1 className="obs-title">
+            {editing ? 'Modification · ' : ''}Observation <span className="obs-no">n° {loaded ? obsNo : '…'}</span>
+          </h1>
+          <p className="obs-session">{session.name}</p>
+          <p className="status" role="status">{status}</p>
         </div>
-        {error && <p className="error" role="alert">{error}</p>}
-        <TradesTable trades={trades} fields={visibleFields} editingId={editing?.id ?? null} onEdit={setEditing} onDelete={remove} />
+        <SessionMeasures trades={trades} loaded={loaded} />
+      </header>
+
+      {error && <p className="error" role="alert">{error}</p>}
+
+      <TradeForm fields={visibleFields} sessionId={session.id} sessionName={session.name}
+        lastTrade={trades.length ? trades[trades.length - 1] : null}
+        editing={editing} onSubmit={submit} onCancelEdit={() => setEditing(null)} />
+
+      <section className="observations" aria-labelledby="obs-table-title">
+        <h2 id="obs-table-title" className="sec-title">Observations de la séance</h2>
+        <TradesTable trades={trades} fields={visibleFields} editingId={editing?.id ?? null} flashId={flashId}
+          onEdit={t => { setStatus(null); setEditing(t) }} onDelete={remove} />
       </section>
     </div>
   )
 }
 
-function SessionSummary({ trades }: { trades: Trade[] }) {
-  const rs = trades.map(rObtenu).filter((r): r is number => r !== null)
-  const net = rs.reduce((a, b) => a + b, 0)
-  const wins = rs.filter(r => r > 0).length, losses = rs.filter(r => r < 0).length
-  const wr = wins + losses ? Math.round((wins / (wins + losses)) * 100) : null
+// Les chiffres de la séance, chacun avec le n sur lequel il repose.
+function SessionMeasures({ trades, loaded }: { trades: Trade[]; loaded: boolean }) {
+  const s = useMemo(() => computeStats(trades, 'be'), [trades])
+  const unresolved = s.total - s.counted
+  const wl = s.wins + s.losses
+  if (!loaded) return <dl className="measures" aria-busy="true"><div><dt>Trades résolus</dt><dd>…</dd></div></dl>
   return (
-    <div className="summary">
-      <span>{trades.length} trade(s)</span>
-      <span>Net <b className={net < 0 ? 'neg' : net > 0 ? 'pos' : ''}>{(net > 0 ? '+' : '') + net.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} R</b></span>
-      <span>Win rate hors BE <b>{wr === null ? '—' : wr + ' %'}</b></span>
-    </div>
+    <dl className="measures">
+      <div>
+        <dt>Trades résolus</dt>
+        <dd>n = {s.counted}{unresolved > 0 && <span className="meas-ci"> · {unresolved} non résolu{unresolved > 1 ? 's' : ''}</span>}</dd>
+      </div>
+      <div>
+        <dt>Net</dt>
+        <dd className={tone(s.netR)}>{s.counted ? rf(s.netR) : '—'}</dd>
+      </div>
+      <div>
+        <dt>Win rate hors BE</dt>
+        <dd>
+          {pct(s.winRate)}
+          {s.wrLow !== null && s.wrHigh !== null && (
+            <span className="meas-ci"> · n = {wl} · [{Math.round(s.wrLow * 100)}–{Math.round(s.wrHigh * 100)} %]</span>
+          )}
+        </dd>
+      </div>
+      <div>
+        <dt>Expectancy</dt>
+        <dd className={tone(s.expectancy)}>{rf(s.expectancy)}</dd>
+      </div>
+    </dl>
   )
 }

@@ -1,0 +1,667 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-06T11:42:34.960Z",
+  "title": "Design System: BacktestApp",
+  "extensions": {
+    "colorMeta": {
+      "ink-shell": {
+        "role": "primary",
+        "displayName": "Encre bleu nuit",
+        "canonical": "#1f2c4a",
+        "oklch": "oklch(29.7% 0.058 265.3)",
+        "dark": "#1a2440",
+        "tonalRamp": [
+          "#080b12",
+          "#1f2533",
+          "#384257",
+          "#53617f",
+          "#7382a2",
+          "#99a5bf",
+          "#c0c9dc",
+          "#e9eff9"
+        ]
+      },
+      "ink-shell-raised": {
+        "role": "primary",
+        "displayName": "Encre bleu nuit relevée",
+        "canonical": "#2a3a60",
+        "oklch": "oklch(35.4% 0.070 265.7)",
+        "dark": "#26345a",
+        "tonalRamp": [
+          "#080b13",
+          "#1d2536",
+          "#36425c",
+          "#506185",
+          "#7182a9",
+          "#97a5c4",
+          "#bfc9e0",
+          "#e8effc"
+        ]
+      },
+      "on-ink": {
+        "role": "neutral",
+        "displayName": "Blanc sur encre",
+        "canonical": "#eef1f8",
+        "oklch": "oklch(95.8% 0.010 267.4)",
+        "dark": "#eef1f8",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242527",
+          "#404246",
+          "#5f6166",
+          "#808288",
+          "#a3a5a9",
+          "#c8c9cc",
+          "#eeeef0"
+        ]
+      },
+      "on-ink-muted": {
+        "role": "neutral",
+        "displayName": "Encre pâle",
+        "canonical": "#b4bfd6",
+        "oklch": "oklch(80.3% 0.035 265.2)",
+        "dark": "#aab6d0",
+        "tonalRamp": [
+          "#090b0f",
+          "#21252d",
+          "#3c424f",
+          "#596173",
+          "#798296",
+          "#9ea5b5",
+          "#c4c9d4",
+          "#ebeef5"
+        ]
+      },
+      "cobalt": {
+        "role": "primary",
+        "displayName": "Cobalt",
+        "canonical": "#2b55c9",
+        "oklch": "oklch(49.3% 0.187 265.0)",
+        "dark": "#86a2f2",
+        "tonalRamp": [
+          "#030920",
+          "#0f2150",
+          "#1f3b85",
+          "#3158bf",
+          "#507ce5",
+          "#7da3f6",
+          "#adc9ff",
+          "#deefff"
+        ]
+      },
+      "cobalt-wash": {
+        "role": "primary",
+        "displayName": "Lavis cobalt",
+        "canonical": "#e4ebfb",
+        "oklch": "oklch(94.0% 0.023 266.9)",
+        "dark": "#233157",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#23252b",
+          "#3e424b",
+          "#5c616d",
+          "#7d828f",
+          "#a0a5af",
+          "#c6c9d1",
+          "#eceef3"
+        ]
+      },
+      "on-cobalt": {
+        "role": "neutral",
+        "displayName": "Texte sur cobalt",
+        "canonical": "#ffffff",
+        "oklch": "oklch(100.0% 0.000 89.9)",
+        "dark": "#0c1222",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "result-green": {
+        "role": "secondary",
+        "displayName": "Vert résultat (TP)",
+        "canonical": "#1b7a4e",
+        "oklch": "oklch(51.5% 0.111 157.8)",
+        "dark": "#4fc48c",
+        "tonalRamp": [
+          "#020f07",
+          "#082d1b",
+          "#154e32",
+          "#22724b",
+          "#48946b",
+          "#7cb493",
+          "#add4bc",
+          "#dff5e7"
+        ]
+      },
+      "result-green-wash": {
+        "role": "secondary",
+        "displayName": "Lavis vert",
+        "canonical": "#e1f2e9",
+        "oklch": "oklch(94.6% 0.022 163.1)",
+        "dark": "#16301f",
+        "tonalRamp": [
+          "#090c0a",
+          "#212724",
+          "#3b4540",
+          "#58655e",
+          "#78867f",
+          "#9da8a2",
+          "#c3cbc7",
+          "#ebf0ed"
+        ]
+      },
+      "result-vermilion": {
+        "role": "secondary",
+        "displayName": "Vermillon résultat (SL)",
+        "canonical": "#bf3a2b",
+        "oklch": "oklch(54.3% 0.172 30.0)",
+        "dark": "#f0735f",
+        "tonalRamp": [
+          "#1b0302",
+          "#45100a",
+          "#742117",
+          "#a73326",
+          "#ce5747",
+          "#e68778",
+          "#fab5a9",
+          "#ffe4dc"
+        ]
+      },
+      "result-vermilion-wash": {
+        "role": "secondary",
+        "displayName": "Lavis vermillon",
+        "canonical": "#fae5e2",
+        "oklch": "oklch(93.8% 0.023 27.3)",
+        "dark": "#3a1f1b",
+        "tonalRamp": [
+          "#0e0a0a",
+          "#2a2322",
+          "#4a3f3d",
+          "#6d5d5b",
+          "#8f7e7b",
+          "#afa19f",
+          "#d0c6c5",
+          "#f3edec"
+        ]
+      },
+      "result-ochre": {
+        "role": "secondary",
+        "displayName": "Ocre résultat (BE)",
+        "canonical": "#87660f",
+        "oklch": "oklch(53.0% 0.104 85.0)",
+        "dark": "#d8b45a",
+        "tonalRamp": [
+          "#110a01",
+          "#302304",
+          "#533e0a",
+          "#795c14",
+          "#9c7e3b",
+          "#baa271",
+          "#d8c7a5",
+          "#f7eeda"
+        ]
+      },
+      "result-ochre-wash": {
+        "role": "secondary",
+        "displayName": "Lavis ocre",
+        "canonical": "#f5edd5",
+        "oklch": "oklch(94.6% 0.033 91.7)",
+        "dark": "#322914",
+        "tonalRamp": [
+          "#0c0b07",
+          "#28251c",
+          "#464234",
+          "#67614e",
+          "#89826f",
+          "#aaa595",
+          "#cdc9be",
+          "#f0eee8"
+        ]
+      },
+      "paper-ground": {
+        "role": "neutral",
+        "displayName": "Papier froid",
+        "canonical": "#f5f6f8",
+        "oklch": "oklch(97.3% 0.003 264.5)",
+        "dark": "#11151f",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252526",
+          "#414243",
+          "#606163",
+          "#818284",
+          "#a4a5a6",
+          "#c9c9ca",
+          "#eeeeef"
+        ]
+      },
+      "paper-sheet": {
+        "role": "neutral",
+        "displayName": "Feuille",
+        "canonical": "#ffffff",
+        "oklch": "oklch(100.0% 0.000 89.9)",
+        "dark": "#171c28",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "paper-tint": {
+        "role": "neutral",
+        "displayName": "Teinte papier",
+        "canonical": "#eef0f4",
+        "oklch": "oklch(95.5% 0.006 264.5)",
+        "dark": "#1f2534",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242526",
+          "#414244",
+          "#606164",
+          "#818285",
+          "#a4a5a7",
+          "#c8c9cb",
+          "#eeeeef"
+        ]
+      },
+      "row-hover": {
+        "role": "neutral",
+        "displayName": "Survol de ligne",
+        "canonical": "#eef1f6",
+        "oklch": "oklch(95.7% 0.007 260.7)",
+        "dark": "#1d2332",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242527",
+          "#404245",
+          "#5f6165",
+          "#808286",
+          "#a3a5a8",
+          "#c8c9cb",
+          "#eeeef0"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Filet",
+        "canonical": "#d6dae3",
+        "oklch": "oklch(88.8% 0.013 266.7)",
+        "dark": "#2c3346",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#242528",
+          "#404247",
+          "#5e6168",
+          "#7f828a",
+          "#a2a5ab",
+          "#c7c9cd",
+          "#edeef1"
+        ]
+      },
+      "hairline-soft": {
+        "role": "neutral",
+        "displayName": "Filet doux",
+        "canonical": "#e7eaf0",
+        "oklch": "oklch(93.6% 0.009 264.5)",
+        "dark": "#232a3a",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242527",
+          "#404245",
+          "#5f6166",
+          "#808287",
+          "#a3a5a9",
+          "#c8c9cc",
+          "#eeeef0"
+        ]
+      },
+      "rule-strong": {
+        "role": "neutral",
+        "displayName": "Filet fort",
+        "canonical": "#1f2c4a",
+        "oklch": "oklch(29.7% 0.058 265.3)",
+        "dark": "#4a5878",
+        "tonalRamp": [
+          "#080b12",
+          "#1f2533",
+          "#384257",
+          "#53617f",
+          "#7382a2",
+          "#99a5bf",
+          "#c0c9dc",
+          "#e9eff9"
+        ]
+      },
+      "ink-text": {
+        "role": "neutral",
+        "displayName": "Encre texte",
+        "canonical": "#1a2030",
+        "oklch": "oklch(24.6% 0.032 268.2)",
+        "dark": "#e6e9f0",
+        "tonalRamp": [
+          "#0a0b0f",
+          "#22252d",
+          "#3d424e",
+          "#5a6172",
+          "#7b8294",
+          "#9fa5b3",
+          "#c5c9d4",
+          "#eceef5"
+        ]
+      },
+      "graphite": {
+        "role": "neutral",
+        "displayName": "Graphite",
+        "canonical": "#586274",
+        "oklch": "oklch(49.4% 0.031 262.2)",
+        "dark": "#9aa4ba",
+        "tonalRamp": [
+          "#090b0f",
+          "#21252d",
+          "#3c424e",
+          "#596272",
+          "#798394",
+          "#9ea5b3",
+          "#c4c9d3",
+          "#ebeff4"
+        ]
+      },
+      "graphite-faint": {
+        "role": "neutral",
+        "displayName": "Graphite pâle",
+        "canonical": "#687184",
+        "oklch": "oklch(54.8% 0.032 265.3)",
+        "dark": "#8590a8",
+        "tonalRamp": [
+          "#090b0f",
+          "#21252d",
+          "#3c424e",
+          "#596172",
+          "#7a8294",
+          "#9ea5b3",
+          "#c4c9d3",
+          "#eceef4"
+        ]
+      },
+      "caution-wash": {
+        "role": "neutral",
+        "displayName": "Lavis avertissement",
+        "canonical": "#fbf3dc",
+        "oklch": "oklch(96.4% 0.031 91.0)",
+        "dark": "#2d2614",
+        "tonalRamp": [
+          "#0c0b07",
+          "#28251d",
+          "#464235",
+          "#67614f",
+          "#888270",
+          "#aaa596",
+          "#cdc9be",
+          "#f0eee8"
+        ]
+      },
+      "caution-rule": {
+        "role": "neutral",
+        "displayName": "Filet avertissement",
+        "canonical": "#e1c46e",
+        "oklch": "oklch(82.7% 0.111 91.2)",
+        "dark": "#6b5a2a",
+        "tonalRamp": [
+          "#100a00",
+          "#2f2401",
+          "#514002",
+          "#765e04",
+          "#988034",
+          "#b7a46d",
+          "#d6c9a2",
+          "#f6eed8"
+        ]
+      },
+      "caution-text": {
+        "role": "neutral",
+        "displayName": "Texte avertissement",
+        "canonical": "#5f4a0d",
+        "oklch": "oklch(42.0% 0.079 88.1)",
+        "dark": "#f0d58a",
+        "tonalRamp": [
+          "#0f0b03",
+          "#2d240e",
+          "#4e401d",
+          "#725f2e",
+          "#94804f",
+          "#b3a47e",
+          "#d3c8ae",
+          "#f4eedf"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Numéro d'observation",
+        "purpose": "« n° 13 » seul ; 32px sous 900px."
+      },
+      "measure": {
+        "displayName": "Mesure",
+        "purpose": "Mesures de séance dans l'en-tête."
+      },
+      "annotation": {
+        "displayName": "Annotation n et intervalle",
+        "purpose": "« · n = 21 · [41–80 %] » à côté d'une mesure."
+      },
+      "title": {
+        "displayName": "Titre d'observation",
+        "purpose": "« Observation » devant le numéro."
+      },
+      "body": {
+        "displayName": "Corps",
+        "purpose": "Libellés, pastilles, tableau. system-ui, chiffres tabulaires."
+      },
+      "label": {
+        "displayName": "Titre de section",
+        "purpose": "Contexte, Résultat, Observations de la séance ; en majuscules."
+      }
+    },
+    "shadows": [
+      {
+        "name": "floating",
+        "value": "0 8px 24px rgba(20, 30, 55, .14)",
+        "purpose": "Popovers et info-bulles uniquement (clair)."
+      },
+      {
+        "name": "floating-dark",
+        "value": "0 10px 28px rgba(0, 0, 0, .5)",
+        "purpose": "Popovers et info-bulles uniquement (sombre)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "saved-row-flash",
+        "value": "background var(--pos-soft) → transparent, 2.4s ease-out",
+        "purpose": "Ligne tout juste enregistrée ; lavis fixe sous prefers-reduced-motion."
+      },
+      {
+        "name": "dash-loading",
+        "value": "opacity .2s",
+        "purpose": "Atténuation pendant le rechargement du dashboard."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "saisie-narrow-panel",
+        "value": "1100px"
+      },
+      {
+        "name": "saisie-compact",
+        "value": "900px"
+      },
+      {
+        "name": "saisie-stack",
+        "value": "720px"
+      }
+    ],
+    "focus": {
+      "value": "outline: 2px solid var(--accent); outline-offset: 2px",
+      "onInk": "outline-color: var(--on-ink)"
+    },
+    "themes": {
+      "attribute": "data-theme",
+      "values": [
+        "light",
+        "dark"
+      ],
+      "auto": "prefers-color-scheme when data-theme is absent",
+      "toggle": "Auto / Clair / Sombre"
+    },
+    "fonts": [
+      {
+        "family": "IBM Plex Mono",
+        "weights": [
+          500,
+          600
+        ],
+        "source": "src/assets/fonts (self-hosted woff2, latin + latin-ext)"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Barre et onglets",
+      "kind": "nav",
+      "refersTo": "nav-tab-active",
+      "description": "Coque d'encre ; onglet actif = remplissage encre relevée, sans barre.",
+      "html": "<header class=\"ds-topbar\"><span class=\"ds-brand\">BacktestApp</span><nav class=\"ds-nav\"><a href=\"#\" class=\"ds-tab\">Dashboard</a><a href=\"#\" class=\"ds-tab ds-active\" aria-current=\"page\">Saisie</a><a href=\"#\" class=\"ds-tab\">Analyse</a></nav></header>",
+      "css": ".ds-topbar{display:flex;align-items:center;gap:24px;padding:8px 24px;background:var(--ink, #1f2c4a);color:var(--on-ink, #eef1f8);font-family:system-ui,sans-serif}.ds-brand{font-weight:700;letter-spacing:-.01em}.ds-nav{display:flex;gap:2px}.ds-tab{color:var(--on-ink-muted, #b4bfd6);text-decoration:none;padding:6px 12px;border-radius:4px}.ds-tab:hover{color:var(--on-ink, #eef1f8)}.ds-tab:focus-visible{outline:2px solid var(--on-ink, #eef1f8);outline-offset:2px}.ds-tab.ds-active{color:var(--on-ink, #eef1f8);background:var(--ink-2, #2a3a60)}"
+    },
+    {
+      "name": "Pastilles",
+      "kind": "chip",
+      "refersTo": "chip-on",
+      "description": "Options toujours visibles ; cochée en lavis cobalt ; touche de raccourci en kbd.",
+      "html": "<div class=\"ds-chips\" role=\"group\" aria-label=\"Issue du trade\"><button type=\"button\" class=\"ds-chip ds-on\" aria-pressed=\"true\">TP<kbd>T</kbd></button><button type=\"button\" class=\"ds-chip\" aria-pressed=\"false\">SL<kbd>S</kbd></button><button type=\"button\" class=\"ds-chip\" aria-pressed=\"false\">BE<kbd>B</kbd></button><button type=\"button\" class=\"ds-chip\" aria-pressed=\"false\">Non résolu<kbd>N</kbd></button></div>",
+      "css": ".ds-chips{display:flex;flex-wrap:wrap;gap:5px;font-family:system-ui,sans-serif}.ds-chip{padding:4px 10px;font-size:13px;border-radius:4px;background:var(--surface-2, #eef0f4);border:1px solid var(--rule, #d6dae3);color:var(--muted, #586274);cursor:pointer}.ds-chip:hover{color:var(--text, #1a2030);border-color:var(--faint, #687184)}.ds-chip:focus-visible{outline:2px solid var(--accent, #2b55c9);outline-offset:2px}.ds-chip.ds-on{background:var(--accent-soft, #e4ebfb);border-color:var(--accent, #2b55c9);color:var(--accent, #2b55c9);font-weight:600}.ds-chip kbd{font:inherit;font-size:11px;font-weight:600;margin-left:7px;padding:0 4px;border:1px solid var(--rule, #d6dae3);border-radius:3px;color:var(--muted, #586274)}.ds-chip.ds-on kbd{border-color:var(--accent, #2b55c9);color:var(--accent, #2b55c9)}"
+    },
+    {
+      "name": "Bouton d'enregistrement",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Cobalt plein, nomme la session.",
+      "html": "<button class=\"ds-btn-primary\">Ajouter à « Replay EURUSD »</button>",
+      "css": ".ds-btn-primary{background:var(--accent, #2b55c9);border:1px solid var(--accent, #2b55c9);color:var(--on-accent, #ffffff);font:600 15px system-ui,sans-serif;padding:11px 14px;border-radius:8px;cursor:pointer}.ds-btn-primary:hover{border-color:var(--faint, #687184)}.ds-btn-primary:focus-visible{outline:2px solid var(--accent, #2b55c9);outline-offset:2px}.ds-btn-primary:disabled{opacity:.4;cursor:default}"
+    },
+    {
+      "name": "Bouton discret",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Action secondaire d'en-tête de section.",
+      "html": "<button class=\"ds-btn-quiet\">Reprendre le contexte du trade précédent</button>",
+      "css": ".ds-btn-quiet{background:none;border:1px solid var(--rule, #d6dae3);color:var(--accent, #2b55c9);font:13px system-ui,sans-serif;padding:5px 10px;border-radius:8px;cursor:pointer}.ds-btn-quiet:hover{border-color:var(--faint, #687184)}.ds-btn-quiet:focus-visible{outline:2px solid var(--accent, #2b55c9);outline-offset:2px}"
+    },
+    {
+      "name": "Champ",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Libellé 600 au-dessus, fond teinte papier, focus cobalt.",
+      "html": "<label class=\"ds-fld\"><span>R target *</span><input class=\"ds-input\" inputmode=\"decimal\" placeholder=\"ex. 2\"></label>",
+      "css": ".ds-fld{display:flex;flex-direction:column;gap:6px;font:13px system-ui,sans-serif;color:var(--muted, #586274)}.ds-fld>span{font-weight:600;color:var(--text, #1a2030)}.ds-input{font:inherit;color:var(--text, #1a2030);background:var(--surface-2, #eef0f4);border:1px solid var(--rule, #d6dae3);border-radius:8px;padding:8px 10px}.ds-input::placeholder{color:var(--faint, #687184)}.ds-input:focus{outline:2px solid var(--accent, #2b55c9);outline-offset:0;border-color:var(--accent, #2b55c9)}.ds-input[aria-invalid]{border-color:var(--neg, #bf3a2b)}"
+    },
+    {
+      "name": "En-tête de mesure",
+      "kind": "custom",
+      "refersTo": "display",
+      "description": "Signature : n° d'observation en display, mesures avec n et intervalle, filet d'encre de 2px.",
+      "html": "<header class=\"ds-measure\"><div><h1 class=\"ds-obs\">Observation <span class=\"ds-obs-no\">n° 13</span></h1><p class=\"ds-status\" role=\"status\">Observation n° 12 enregistrée · +2,0 R</p></div><dl class=\"ds-measures\"><div><dt>Trades résolus</dt><dd>n = 12</dd></div><div><dt>Net</dt><dd class=\"ds-pos\">+6,4 R</dd></div><div><dt>Win rate hors BE</dt><dd>58 %<span class=\"ds-ci\"> · n = 21 · [41–80 %]</span></dd></div></dl></header>",
+      "css": ".ds-measure{display:flex;align-items:flex-end;justify-content:space-between;gap:24px 40px;flex-wrap:wrap;padding:22px 0 16px;border-bottom:2px solid var(--rule-strong, #1f2c4a);font-family:system-ui,sans-serif;color:var(--text, #1a2030)}.ds-obs{margin:0;font-size:15px;font-weight:600;color:var(--muted, #586274);display:flex;align-items:baseline;gap:10px}.ds-obs-no{font:600 40px/1 'IBM Plex Mono',ui-monospace,monospace;letter-spacing:-.02em;color:var(--text, #1a2030)}.ds-status{margin:8px 0 0;font-size:14px;font-weight:600;color:var(--pos, #1b7a4e)}.ds-measures{display:flex;margin:0}.ds-measures>div{padding:0 22px;border-left:1px solid var(--rule, #d6dae3)}.ds-measures>div:first-child{border-left:none;padding-left:0}.ds-measures dt{font-size:12px;color:var(--muted, #586274);margin-bottom:4px}.ds-measures dd{margin:0;font:600 17px 'IBM Plex Mono',ui-monospace,monospace;white-space:nowrap}.ds-ci{font:400 12px 'IBM Plex Mono',ui-monospace,monospace;color:var(--muted, #586274)}.ds-pos{color:var(--pos, #1b7a4e)}"
+    },
+    {
+      "name": "Panneau Résultat",
+      "kind": "card",
+      "refersTo": "resultat-panel",
+      "description": "Feuille bordée d'encre, aperçu du R entre deux filets.",
+      "html": "<aside class=\"ds-resultat\"><h2 class=\"ds-sec\">Résultat</h2><div class=\"ds-preview\"><span>R obtenu <b class=\"ds-pos\">+2,0 R</b></span><span>R sans BE <b class=\"ds-neg\">−1,0 R</b></span></div></aside>",
+      "css": ".ds-resultat{width:340px;display:flex;flex-direction:column;gap:14px;background:var(--surface, #ffffff);border:1px solid var(--rule-strong, #1f2c4a);border-radius:4px;padding:16px;font-family:system-ui,sans-serif}.ds-sec{margin:0;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted, #586274)}.ds-preview{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--rule, #d6dae3);border-bottom:1px solid var(--rule, #d6dae3);padding:9px 0;font-size:13px;color:var(--muted, #586274)}.ds-preview b{margin-left:6px;font-size:15px}.ds-pos{color:var(--pos, #1b7a4e)}.ds-neg{color:var(--neg, #bf3a2b)}"
+    },
+    {
+      "name": "Étiquettes de résultat",
+      "kind": "chip",
+      "refersTo": "tag-tp",
+      "description": "Seul usage de la triade vert / vermillon / ocre.",
+      "html": "<span class=\"ds-tag ds-tp\">TP</span> <span class=\"ds-tag ds-sl\">SL</span> <span class=\"ds-tag ds-be\">BE</span>",
+      "css": ".ds-tag{padding:1px 8px;border-radius:3px;font:600 12px system-ui,sans-serif}.ds-tp{background:var(--pos-soft, #e1f2e9);color:var(--pos, #1b7a4e)}.ds-sl{background:var(--neg-soft, #fae5e2);color:var(--neg, #bf3a2b)}.ds-be{background:var(--be-soft, #f5edd5);color:var(--be, #87660f)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Le cahier de laboratoire",
+    "overview": "Un backtest est une expérience. Chaque trade est une observation numérotée (« Observation n° 13 »), et chaque chiffre agrégé porte le n sur lequel il repose et, quand il en a un, son intervalle : « 58 % · n = 21 · [41–80 %] ». Le système refuse le défaut de la catégorie, un tableau de bord sombre en tuiles KPI arrondies avec un seul accent néon.\n\nLe monde est une coque d'encre bleu nuit posée sur un papier froid. La structure vient de filets fins et alignés plutôt que de cartes flottantes ; la densité est haute, les chiffres sont tabulaires et parlent dans une voix à chasse fixe. La couleur est rationnée : le cobalt dit « sélectionné, focalisé, action », et seuls les résultats (TP, SL, BE) ont droit au vert, au vermillon et à l'ocre. L'outil sert pendant un replay, à côté du graphique : rien ne doit tirer l'œil du graphique.\n\nLe cahier est un registre de mesure, pas un costume : ni papier millimétré, ni écriture manuscrite, ni verrerie. État actuel : seule la page Saisie est construite dans ce monde. Dashboard, Analyse, Sessions et Colonnes partagent les tokens mais n'ont pas encore été restylés ; le corps de texte reste en system-ui ; le comportement mobile n'est pas tranché (PRODUCT.md).",
+    "keyCharacteristics": [
+      "Coque d'encre bleu nuit, fond papier froid, clair par défaut avec thème sombre (Auto / Clair / Sombre).",
+      "Filets de 1px pour structurer, un seul filet d'encre de 2px sous l'en-tête de mesure.",
+      "Chiffres en IBM Plex Mono, mots en system-ui.",
+      "Chaque mesure écrite avec son n et son intervalle.",
+      "Cobalt pour la sélection, vert / vermillon / ocre pour les résultats seulement.",
+      "Toutes les options visibles en pastilles, pilotables au clavier."
+    ],
+    "rules": [
+      {
+        "name": "The Results-Only Rule",
+        "body": "Le vert, le vermillon et l'ocre sont réservés aux résultats (TP, SL, BE, signe d'un R, net, expectancy) et à l'état qui en découle (enregistré, erreur). Le Sens (Long / Short) et toute donnée de contexte restent en couleur de texte.",
+        "section": "colors"
+      },
+      {
+        "name": "The Cobalt-Is-Choice Rule",
+        "body": "Le cobalt marque ce que l'utilisateur a choisi ou focalisé, jamais un résultat. Même les pastilles TP / SL / BE cochées sont en cobalt : la couleur du résultat appartient à la donnée enregistrée, pas au geste de saisie.",
+        "section": "colors"
+      },
+      {
+        "name": "The Numeral Voice Rule",
+        "body": "IBM Plex Mono ne porte que des chiffres de mesure : numéro d'observation, mesures, annotations n et intervalle, colonne n° du tableau. Les mots restent en system-ui.",
+        "section": "typography"
+      },
+      {
+        "name": "The n-Carried Rule",
+        "body": "Un chiffre agrégé s'écrit avec son n, puis son intervalle s'il existe : « valeur · n = 21 · [41–80 %] ». Un chiffre sans n n'est pas une mesure.",
+        "section": "typography"
+      },
+      {
+        "name": "The Always-In-Reach Rule",
+        "body": "Le panneau Résultat et son bouton d'enregistrement restent visibles à côté du formulaire jusqu'à 720px.",
+        "section": "layout"
+      },
+      {
+        "name": "The Hairline Rule",
+        "body": "Aucun bloc posé dans la page ne porte d'ombre. Si un bloc a besoin de se détacher, il prend un filet.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** écrire chaque chiffre agrégé avec son n et, s'il existe, son intervalle : « valeur · n = 21 · [41–80 %] ».",
+      "**Do** numéroter les trades comme des observations (« Observation n° N ») et garder le numéro comme plus grand élément de la page.",
+      "**Do** composer chaque chiffre de mesure en IBM Plex Mono, avec chiffres tabulaires.",
+      "**Do** proposer chaque option sous forme de pastille visible, avec focus itinérant et touche de raccourci quand elle existe.",
+      "**Do** séparer par des filets de 1px et réserver le filet d'encre de 2px à l'en-tête de mesure.",
+      "**Do** confirmer chaque enregistrement par un message `role=status` qui nomme le numéro d'observation.",
+      "**Do** définir chaque nouvelle couleur pour les trois états de thème (clair, `data-theme=dark`, `prefers-color-scheme: dark` en Auto)."
+    ],
+    "donts": [
+      "**Don't** colorer en vert, vermillon ou ocre autre chose qu'un résultat ; le Sens reste en couleur de texte.",
+      "**Don't** utiliser le cobalt pour signifier un gain ou une perte.",
+      "**Don't** cacher les options d'un critère de saisie dans un menu déroulant, un accordéon ou un `<select>` natif.",
+      "**Don't** poser une ombre sur un bloc de la page ; l'ombre est réservée à ce qui flotte.",
+      "**Don't** construire un tableau de bord de tuiles KPI arrondies avec un accent néon.",
+      "**Don't** costumer le cahier : ni papier millimétré, ni écriture manuscrite, ni verrerie.",
+      "**Don't** poser une ligne de surtitre au-dessus d'un titre ; le libellé de section en majuscules est le titre lui-même.",
+      "**Don't** utiliser un glyphe typographique comme icône ; les icônes sont des SVG au trait."
+    ]
+  }
+}

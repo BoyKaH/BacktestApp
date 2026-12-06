@@ -1,0 +1,290 @@
+---
+name: BacktestApp
+description: Journal de backtest personnel, tenu comme un cahier de laboratoire où chaque trade est une observation numérotée.
+colors:
+  ink-shell: "#1f2c4a"
+  ink-shell-raised: "#2a3a60"
+  on-ink: "#eef1f8"
+  on-ink-muted: "#b4bfd6"
+  cobalt: "#2b55c9"
+  cobalt-wash: "#e4ebfb"
+  on-cobalt: "#ffffff"
+  result-green: "#1b7a4e"
+  result-green-wash: "#e1f2e9"
+  result-vermilion: "#bf3a2b"
+  result-vermilion-wash: "#fae5e2"
+  result-ochre: "#87660f"
+  result-ochre-wash: "#f5edd5"
+  paper-ground: "#f5f6f8"
+  paper-sheet: "#ffffff"
+  paper-tint: "#eef0f4"
+  row-hover: "#eef1f6"
+  hairline: "#d6dae3"
+  hairline-soft: "#e7eaf0"
+  rule-strong: "#1f2c4a"
+  ink-text: "#1a2030"
+  graphite: "#586274"
+  graphite-faint: "#687184"
+  caution-wash: "#fbf3dc"
+  caution-rule: "#e1c46e"
+  caution-text: "#5f4a0d"
+typography:
+  display:
+    fontFamily: "IBM Plex Mono, ui-monospace, Cascadia Mono, monospace"
+    fontSize: "40px"
+    fontWeight: 600
+    lineHeight: 1
+    letterSpacing: "-0.02em"
+  measure:
+    fontFamily: "IBM Plex Mono, ui-monospace, Cascadia Mono, monospace"
+    fontSize: "17px"
+    fontWeight: 600
+    lineHeight: 1.2
+  annotation:
+    fontFamily: "IBM Plex Mono, ui-monospace, Cascadia Mono, monospace"
+    fontSize: "12px"
+    fontWeight: 400
+  title:
+    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    fontSize: "15px"
+    fontWeight: 600
+    letterSpacing: "0.01em"
+  body:
+    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    fontSize: "13px"
+    fontWeight: 400
+    fontFeature: "tnum"
+  label:
+    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    fontSize: "12px"
+    fontWeight: 700
+    letterSpacing: "0.08em"
+rounded:
+  hair: "3px"
+  sm: "4px"
+  md: "6px"
+spacing:
+  hair: "4px"
+  tight: "6px"
+  gap: "10px"
+  field: "14px"
+  panel: "16px"
+  section: "20px"
+  column: "28px"
+components:
+  topbar:
+    backgroundColor: "{colors.ink-shell}"
+    textColor: "{colors.on-ink}"
+    padding: "8px 24px"
+  nav-tab:
+    textColor: "{colors.on-ink-muted}"
+    rounded: "{rounded.sm}"
+    padding: "6px 12px"
+  nav-tab-active:
+    backgroundColor: "{colors.ink-shell-raised}"
+    textColor: "{colors.on-ink}"
+    rounded: "{rounded.sm}"
+    padding: "6px 12px"
+  chip:
+    backgroundColor: "{colors.paper-tint}"
+    textColor: "{colors.graphite}"
+    typography: "{typography.body}"
+    rounded: "{rounded.sm}"
+    padding: "4px 10px"
+  chip-on:
+    backgroundColor: "{colors.cobalt-wash}"
+    textColor: "{colors.cobalt}"
+    rounded: "{rounded.sm}"
+    padding: "4px 10px"
+  button-primary:
+    backgroundColor: "{colors.cobalt}"
+    textColor: "{colors.on-cobalt}"
+    padding: "11px 14px"
+  button-quiet:
+    textColor: "{colors.cobalt}"
+    padding: "5px 10px"
+  input:
+    backgroundColor: "{colors.paper-tint}"
+    textColor: "{colors.ink-text}"
+    padding: "8px 10px"
+  resultat-panel:
+    backgroundColor: "{colors.paper-sheet}"
+    rounded: "{rounded.sm}"
+    padding: "{spacing.panel}"
+    width: "340px"
+  tag-tp:
+    backgroundColor: "{colors.result-green-wash}"
+    textColor: "{colors.result-green}"
+    rounded: "{rounded.hair}"
+    padding: "1px 8px"
+  tag-sl:
+    backgroundColor: "{colors.result-vermilion-wash}"
+    textColor: "{colors.result-vermilion}"
+    rounded: "{rounded.hair}"
+    padding: "1px 8px"
+  tag-be:
+    backgroundColor: "{colors.result-ochre-wash}"
+    textColor: "{colors.result-ochre}"
+    rounded: "{rounded.hair}"
+    padding: "1px 8px"
+---
+
+# Design System: BacktestApp
+
+## Overview
+
+**Creative North Star: "Le cahier de laboratoire"**
+
+Un backtest est une expérience. Chaque trade est une observation numérotée (« Observation n° 13 »), et chaque chiffre agrégé porte le n sur lequel il repose et, quand il en a un, son intervalle : « 58 % · n = 21 · [41–80 %] ». Le système refuse le défaut de la catégorie, un tableau de bord sombre en tuiles KPI arrondies avec un seul accent néon.
+
+Le monde est une coque d'encre bleu nuit posée sur un papier froid. La structure vient de filets fins et alignés plutôt que de cartes flottantes ; la densité est haute, les chiffres sont tabulaires et parlent dans une voix à chasse fixe. La couleur est rationnée : le cobalt dit « sélectionné, focalisé, action », et seuls les résultats (TP, SL, BE) ont droit au vert, au vermillon et à l'ocre. L'outil sert pendant un replay, à côté du graphique : rien ne doit tirer l'œil du graphique.
+
+Le cahier est un registre de mesure, pas un costume : ni papier millimétré, ni écriture manuscrite, ni verrerie. État actuel : seule la page Saisie est construite dans ce monde. Dashboard, Analyse, Sessions et Colonnes partagent les tokens mais n'ont pas encore été restylés ; le corps de texte reste en system-ui ; le comportement mobile n'est pas tranché (PRODUCT.md).
+
+**Key Characteristics:**
+- Coque d'encre bleu nuit, fond papier froid, clair par défaut avec thème sombre (Auto / Clair / Sombre).
+- Filets de 1px pour structurer, un seul filet d'encre de 2px sous l'en-tête de mesure.
+- Chiffres en IBM Plex Mono, mots en system-ui.
+- Chaque mesure écrite avec son n et son intervalle.
+- Cobalt pour la sélection, vert / vermillon / ocre pour les résultats seulement.
+- Toutes les options visibles en pastilles, pilotables au clavier.
+
+## Colors
+
+Une encre bleu nuit et un papier froid, un seul accent cobalt, et une triade de résultats tenue à l'écart de tout le reste.
+
+### Primary
+- **Encre bleu nuit** (ink-shell): la barre supérieure et le filet fort sous l'en-tête de mesure (rule-strong) ainsi que la bordure du panneau Résultat. C'est la reliure du cahier.
+- **Encre bleu nuit relevée** (ink-shell-raised): le remplissage de l'onglet de navigation actif et des contrôles posés sur la coque.
+- **Cobalt** (cobalt): sélection, focus, action principale. Pastille cochée (texte et bordure), anneau de focus de 2px, bouton d'enregistrement, liens, bouton discret « Reprendre le contexte ».
+- **Lavis cobalt** (cobalt-wash): fond de la pastille cochée, de la note de brouillon, de la ligne en cours de modification et de la sélection de texte.
+
+### Secondary
+- **Vert résultat** (result-green) et son lavis: TP, R positif, net et expectancy positifs, confirmation d'enregistrement, flash de la ligne enregistrée.
+- **Vermillon résultat** (result-vermilion) et son lavis: SL, R négatif, erreurs de saisie et champ invalide.
+- **Ocre résultat** (result-ochre) et son lavis: BE uniquement.
+
+### Neutral
+- **Papier froid** (paper-ground): fond de page.
+- **Feuille** (paper-sheet): panneau Résultat, tableau, cartes.
+- **Teinte papier** (paper-tint): fond des champs et des pastilles au repos.
+- **Survol de ligne** (row-hover): survol des lignes du tableau.
+- **Filet** (hairline) et **filet doux** (hairline-soft): séparateurs de sections, de mesures et de lignes du tableau.
+- **Encre texte** (ink-text): texte courant et chiffres.
+- **Graphite** (graphite): libellés, en-têtes de section, annotations n et intervalle.
+- **Graphite pâle** (graphite-faint): placeholders, échantillons trop petits.
+- **Avertissement** (caution-wash, caution-rule, caution-text): bandeaux d'avertissement (pages d'analyse).
+
+### Thème sombre
+Appliqué par `data-theme=dark`, ou par `prefers-color-scheme: dark` quand le thème est Auto. Mêmes rôles, valeurs : papier #11151f, feuille #171c28, teinte #1f2534, survol #1d2332, filet #2c3346, filet doux #232a3a, filet fort #4a5878, texte #e6e9f0, graphite #9aa4ba, graphite pâle #8590a8, coque #1a2440, coque relevée #26345a, cobalt #86a2f2 sur #233157 (texte sur cobalt #0c1222), vert #4fc48c sur #16301f, vermillon #f0735f sur #3a1f1b, ocre #d8b45a sur #322914.
+
+### Named Rules
+**The Results-Only Rule.** Le vert, le vermillon et l'ocre sont réservés aux résultats (TP, SL, BE, signe d'un R, net, expectancy) et à l'état qui en découle (enregistré, erreur). Le Sens (Long / Short) et toute donnée de contexte restent en couleur de texte.
+
+**The Cobalt-Is-Choice Rule.** Le cobalt marque ce que l'utilisateur a choisi ou focalisé, jamais un résultat. Même les pastilles TP / SL / BE cochées sont en cobalt : la couleur du résultat appartient à la donnée enregistrée, pas au geste de saisie.
+
+## Typography
+
+**Display Font:** IBM Plex Mono (avec ui-monospace, Cascadia Mono), auto-hébergée en 500 et 600
+**Body Font:** system-ui (avec -apple-system, Segoe UI, Roboto)
+**Label/Mono Font:** IBM Plex Mono pour tous les chiffres de mesure
+
+**Character:** Une voix de registre à chasse fixe pour les chiffres, posée sur un texte système neutre. Le numéro d'observation est le plus grand élément de la page ; aucun titre en mots ne le dépasse.
+
+### Hierarchy
+- **Display** (600, 40px, interligne 1, -0.02em, Plex Mono; 32px sous 900px): le numéro d'observation « n° 13 », seul.
+- **Measure** (600, 17px, Plex Mono): les mesures de la séance dans l'en-tête (n, net, win rate, expectancy).
+- **Annotation** (400, 12px, Plex Mono, graphite): « · n = 21 · [41–80 %] » à côté d'une mesure.
+- **Title** (600, 15px, graphite): « Observation » devant le numéro, et le titre de modification.
+- **Body** (400, 13px, chiffres tabulaires): libellés de champs (600 en encre texte), pastilles, tableau.
+- **Label** (700, 12px, 0.08em, MAJUSCULES, graphite): les titres de section eux-mêmes (Contexte, Résultat, Observations de la séance).
+
+### Named Rules
+**The Numeral Voice Rule.** IBM Plex Mono ne porte que des chiffres de mesure : numéro d'observation, mesures, annotations n et intervalle, colonne n° du tableau. Les mots restent en system-ui.
+
+**The n-Carried Rule.** Un chiffre agrégé s'écrit avec son n, puis son intervalle s'il existe : « valeur · n = 21 · [41–80 %] ». Un chiffre sans n n'est pas une mesure.
+
+## Layout
+
+En-tête de mesure en pleine largeur : observation à gauche, mesures à droite séparées par des filets verticaux, fermé par le filet d'encre de 2px. Dessous, deux zones de travail : Contexte (fluide) et Résultat (340px, collant à 64px du haut, hauteur limitée à la fenêtre avec défilement interne), espacées de 28px. Le tableau des observations suit en pleine largeur. Gouttière de page 24px (14px sous 900px), écart vertical entre blocs 20px.
+
+Le Contexte commence par une rangée de base en grille (date 150px, heure 110px, sens, liens), puis les critères en colonnes CSS de 280px (écart 28px, chaque critère insécable, 18px entre critères). Toutes les options sont visibles ; rien n'est replié.
+
+Points de rupture de la Saisie : à 1100px le Résultat passe à 300px et les liens descendent sur leur propre ligne ; à 900px la gouttière se resserre, les mesures passent en grille 2 × 2 sans filets, la barre supérieure n'est plus collante et le Résultat colle à 12px ; sous 720px le Résultat s'empile sous le Contexte. Le mobile n'est pas tranché.
+
+### Named Rules
+**The Always-In-Reach Rule.** Le panneau Résultat et son bouton d'enregistrement restent visibles à côté du formulaire jusqu'à 720px.
+
+## Elevation & Depth
+
+Plat. La profondeur vient des filets et de la teinte, pas de l'ombre : filet de 1px pour séparer, filet d'encre de 2px pour l'en-tête de mesure, bordure d'encre pour le panneau Résultat. La seule ombre du système est réservée aux éléments qui flottent réellement au-dessus de la page (bulles d'info, info-bulles de graphique, popover de critères).
+
+### Shadow Vocabulary
+- **Flottant** (`box-shadow: 0 8px 24px rgba(20, 30, 55, .14)`; sombre `0 10px 28px rgba(0, 0, 0, .5)`): popovers et info-bulles uniquement.
+
+### Named Rules
+**The Hairline Rule.** Aucun bloc posé dans la page ne porte d'ombre. Si un bloc a besoin de se détacher, il prend un filet.
+
+## Shapes
+
+Angles presque droits. Pastilles, panneau Résultat, onglets de navigation et note de brouillon à 4px ; étiquettes de résultat et touches de raccourci à 3px ; cartes à 6px. Bordures de 1px partout, une seule bordure de 2px (le filet de mesure). Pas de pilule ronde dans le monde du cahier, hormis les badges hérités.
+
+## Components
+
+### Buttons
+- **Shape:** bordure 1px. Les boutons et champs partagés gardent encore des angles de 8px hérités d'avant le cahier ; les éléments propres au cahier sont à 4px, et c'est la cible.
+- **Primary:** cobalt plein, texte blanc, 600. Le bouton d'enregistrement fait 15px, padding 11px 14px, et nomme la session : « Ajouter à « Nom de la séance » ».
+- **Quiet:** sans fond, filet en bordure, texte cobalt 13px. Pour les actions secondaires d'en-tête de section.
+- **Link:** sans bordure, graphite souligné ; en vermillon pour renvoyer au champ en erreur.
+- **Icon:** icônes SVG au trait 14px (crayon, croix), jamais de glyphe ; la croix de suppression en vermillon.
+- **Hover / Focus:** la bordure fonce vers graphite pâle au survol ; focus par anneau cobalt de 2px décalé de 2px.
+
+### Chips
+- **Style:** fond teinte papier, filet en bordure, texte graphite 13px, padding 4px 10px, angles 4px. Le survol passe le texte en encre.
+- **State:** cochée = lavis cobalt, bordure et texte cobalt, 600. Exposée par `aria-pressed`.
+- **Raccourcis:** une touche (`kbd` 11px, 600, filet de 3px) suit le libellé et agit quand le groupe a le focus ; elle passe en cobalt avec la pastille cochée.
+- **Clavier:** un arrêt de tabulation par groupe, flèches, Début et Fin entre pastilles, Espace pour cocher.
+- **Grille groupée:** quand six options ou plus partagent un préfixe « Groupe — Option », une ligne par préfixe avec un libellé de 62px en graphite 12px.
+
+### Cards / Containers
+- **Panneau Résultat:** feuille, bordure d'encre de 1px, angles 4px, padding 16px, écart interne 14px. Se termine par l'aperçu R obtenu / R sans BE entre deux filets, puis le bouton d'enregistrement.
+- **Carte:** feuille, filet de 1px, angles 6px, padding 14px 16px. Sert d'enveloppe au tableau et aux messages vides.
+- **Note de brouillon:** lavis cobalt, bordure cobalt, angles 4px, 13px.
+
+### Inputs / Fields
+- **Style:** fond teinte papier, filet de 1px, padding 8px 10px.
+- **Libellé:** nom du champ en 600 encre texte au-dessus, groupe de 6px.
+- **Focus:** contour cobalt de 2px et bordure cobalt.
+- **Error:** bordure vermillon, libellé vermillon suivi de « · à compléter », groupe de pastilles cerné d'un pointillé vermillon décalé de 4px.
+
+### Navigation
+- **Barre:** coque d'encre, padding 8px 24px, collante. Nom de l'app en 700. Onglets en encre pâle (on-ink-muted), padding 6px 12px, angles 4px ; survol en on-ink ; actif = remplissage encre relevée, sans barre ni soulignement. À droite : sélecteur de session sur fond encre relevée, bascule de thème Auto / Clair / Sombre.
+
+### Observations table
+- **Style:** 13px, sans retour à la ligne, en-têtes graphite 500 collants, lignes séparées par un filet doux, survol en teinte de survol. Colonnes actions et « n° » collantes à gauche, le numéro en Plex Mono et en graphite.
+- **Résultat:** étiquettes TP / SL / BE en lavis de résultat, 12px 600, angles 3px ; R en vert ou vermillon selon le signe.
+- **Ligne enregistrée:** flash du lavis vert vers transparent en 2,4s ease-out ; sous `prefers-reduced-motion`, lavis fixe sans animation. Ligne en cours de modification en lavis cobalt.
+
+### Measure header (signature)
+L'observation en cours (« Observation n° 13 » en display), le nom de la séance, puis la confirmation d'enregistrement en vert 600 14px (`role=status`, « Observation n° 13 enregistrée · +2,0 R ») ; à droite, la liste de mesures. Fermée par le filet d'encre de 2px.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** écrire chaque chiffre agrégé avec son n et, s'il existe, son intervalle : « valeur · n = 21 · [41–80 %] ».
+- **Do** numéroter les trades comme des observations (« Observation n° N ») et garder le numéro comme plus grand élément de la page.
+- **Do** composer chaque chiffre de mesure en IBM Plex Mono, avec chiffres tabulaires.
+- **Do** proposer chaque option sous forme de pastille visible, avec focus itinérant et touche de raccourci quand elle existe.
+- **Do** séparer par des filets de 1px et réserver le filet d'encre de 2px à l'en-tête de mesure.
+- **Do** confirmer chaque enregistrement par un message `role=status` qui nomme le numéro d'observation.
+- **Do** définir chaque nouvelle couleur pour les trois états de thème (clair, `data-theme=dark`, `prefers-color-scheme: dark` en Auto).
+
+### Don't:
+- **Don't** colorer en vert, vermillon ou ocre autre chose qu'un résultat ; le Sens reste en couleur de texte.
+- **Don't** utiliser le cobalt pour signifier un gain ou une perte.
+- **Don't** cacher les options d'un critère de saisie dans un menu déroulant, un accordéon ou un `<select>` natif.
+- **Don't** poser une ombre sur un bloc de la page ; l'ombre est réservée à ce qui flotte.
+- **Don't** construire un tableau de bord de tuiles KPI arrondies avec un accent néon.
+- **Don't** costumer le cahier : ni papier millimétré, ni écriture manuscrite, ni verrerie.
+- **Don't** poser une ligne de surtitre au-dessus d'un titre ; le libellé de section en majuscules est le titre lui-même.
+- **Don't** utiliser un glyphe typographique comme icône ; les icônes sont des SVG au trait.
