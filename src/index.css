@@ -116,6 +116,9 @@
   }
 }
 ::selection { background: var(--accent-soft); color: var(--text); }
+/* Surfaces du navigateur aux couleurs du cahier : barres de défilement et curseur de saisie. */
+html { scrollbar-color: var(--rule) transparent; }
+input, textarea { caret-color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 ::placeholder { color: var(--faint); opacity: 1; }
 * { box-sizing: border-box; }
@@ -287,6 +290,8 @@ table.trades { border-collapse: collapse; font-size: 13px; white-space: nowrap; 
 .trades tr.editing td { background: var(--accent-soft); }
 .trades td.wrap { white-space: normal; min-width: 110px; max-width: 220px; }
 .trades td.comment { min-width: 180px; }
+/* Choix multiples : deux ou trois valeurs par ligne plutôt qu'une colonne étroite qui étire la ligne. */
+.trades td.multi { min-width: 200px; max-width: 280px; }
 .trades .sticky-col { position: sticky; left: 0; background: var(--card); z-index: 1; }
 .trades .links a { color: var(--accent); margin-right: 6px; text-decoration: none; }
 .row-actions { display: flex; gap: 4px; }
@@ -356,7 +361,7 @@ table.trades { border-collapse: collapse; font-size: 13px; white-space: nowrap; 
 .blocks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .charts .wide { grid-column: 1 / -1; }
-@media (max-width: 900px) { .blocks, .charts { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .blocks, .charts { grid-template-columns: minmax(0, 1fr); } }
 .chart { position: relative; width: 100%; }
 .chart svg { display: block; overflow: visible; }
 .chart .grid { stroke: var(--rule-soft); stroke-width: 1; }
@@ -491,4 +496,4 @@ html { background-image: var(--grain); }
 /* Détail du Dashboard : un seul bloc, trois colonnes de lignes, aucun doublon de la bande. */
 .detail { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 32px; }
 .detail h4 { margin: 4px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-@media (max-width: 900px) { .detail { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .detail { grid-template-columns: minmax(0, 1fr); } }

@@ -59,7 +59,7 @@ export function TradesTable({ trades, fields, editingId, flashId = null, onEdit,
                 <td>{t.trade_time?.slice(0, 5)}</td>
                 <td>{t.direction}</td>
                 <td className="links">{tvLinks(t.tv_links).map((l, i) => <a key={i} href={l.url} target="_blank" rel="noreferrer">{l.label}</a>)}</td>
-                {fields.map(f => <td key={f.id} className="wrap">{formatValue(f, t.custom[f.id])}</td>)}
+                {fields.map(f => <td key={f.id} className={f.type === 'multiselect' ? 'wrap multi' : 'wrap'}>{formatValue(f, t.custom[f.id])}</td>)}
                 <td className="num">{t.r_target}</td>
                 <td><span className={'tag tag-' + t.outcome.replace(' ', '')}>{t.outcome}</span></td>
                 <td>{t.outcome_no_be ?? ''}</td>

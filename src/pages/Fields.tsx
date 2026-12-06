@@ -74,7 +74,7 @@ export function FieldsPage() {
               <button className="field-title" onClick={() => setOpenId(openId === f.id ? null : f.id)}>
                 <span className="item-title">{f.label}</span>
                 <span className="badge">{FIELD_TYPE_LABELS[f.type]}</span>
-                {hasOptions(f.type) && <span className="muted small">{f.options.length} valeur(s)</span>}
+                {hasOptions(f.type) && <span className="muted small">{f.options.length} valeur{f.options.length > 1 ? 's' : ''}</span>}
                 {f.required && <span className="badge">obligatoire</span>}
                 {!f.active && <span className="badge muted-badge">masquée</span>}
               </button>

@@ -98,7 +98,7 @@ function ByCriterion({ dims, trades, mode, minN }: { dims: Dimension[]; trades: 
                 <tr key={g.value} className={small ? 'small-sample' : ''} title={small ? `Moins de ${minN} trades : à interpréter avec prudence` : undefined}>
                   <td className={g.value === NONE ? 'muted' : ''}>{g.value}</td>
                   <td>{s.counted}{s.total > s.counted && <span className="muted"> (+{s.total - s.counted})</span>}</td>
-                  <td>{pct(s.winRate)}<span className="small"> <OutcomeCounts win={s.wins} loss={s.losses} be={s.be} /></span></td>
+                  <td>{pct(s.winRate)}<span className="small"><span className="muted"> · </span><OutcomeCounts win={s.wins} loss={s.losses} be={s.be} /></span></td>
                   <td className={tone(s.netR)}><b>{rf(s.netR)}</b></td>
                   <td className={tone(s.expectancy)}>{rf(s.expectancy)}</td>
                   <td>{nf(s.profitFactor)}</td>
@@ -116,7 +116,7 @@ function ByCriterion({ dims, trades, mode, minN }: { dims: Dimension[]; trades: 
       </div>
       <p className="muted small">
         {dim.multi && 'Choix multiples : un trade compte dans chaque valeur cochée, donc les lignes se recoupent. '}
-        Les lignes grisées ont moins de {minN} trades résolus. Le nombre entre parenthèses compte les trades non résolus.
+        Les lignes grisées ont moins de {minN} trades résolus : trop peu pour tracer leur barre. Le nombre entre parenthèses compte les trades non résolus.
       </p>
     </>
   )

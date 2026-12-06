@@ -92,8 +92,8 @@ export function DashboardPage() {
             </section>
             <section>
               <h4>Gagnants et perdants</h4>
-              <Row label="Gain moyen" value={rf(s.avgWin)} cls="pos" />
-              <Row label="Perte moyenne" value={s.avgLoss === null ? '—' : '-' + nf(s.avgLoss) + ' R'} cls="neg" />
+              <Row label="Gain moyen" value={rf(s.avgWin)} cls={s.avgWin === null ? '' : 'pos'} />
+              <Row label="Perte moyenne" value={s.avgLoss === null ? '—' : '-' + nf(s.avgLoss) + ' R'} cls={s.avgLoss === null ? '' : 'neg'} />
               <Row label="Gain moyen ÷ perte moyenne" value={nf(s.payoff)} />
               <Row label="Série gagnante max" value={String(s.maxWinStreak)} />
               <Row label="Série perdante max" value={String(s.maxLossStreak)} />
