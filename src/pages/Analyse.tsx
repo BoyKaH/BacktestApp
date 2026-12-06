@@ -23,14 +23,14 @@ export function AnalysePage() {
   return (
     <div className="page dash">
       <FiltersBar f={f} setF={setF} sessionIds={sessionIds} dims={dims} trades={trades} totalInPeriod={totalInPeriod} periodTrades={periodTrades} />
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
       <div className="tabs-row">
         <div className="tabs">
-          <button className={tab === 'critere' ? 'on' : ''} onClick={() => setTab('critere')}>Par critère</button>
-          <button className={tab === 'top' ? 'on' : ''} onClick={() => setTab('top')}>Meilleurs / pires</button>
-          <button className={tab === 'gestion' ? 'on' : ''} onClick={() => setTab('gestion')}>R max & BE</button>
-          <button className={tab === 'simulation' ? 'on' : ''} onClick={() => setTab('simulation')}>Simulation</button>
-          <button className={tab === 'sessions' ? 'on' : ''} onClick={() => setTab('sessions')}>Comparer les sessions</button>
+          <button className={tab === 'critere' ? 'on' : ''} aria-pressed={tab === 'critere'} onClick={() => setTab('critere')}>Par critère</button>
+          <button className={tab === 'top' ? 'on' : ''} aria-pressed={tab === 'top'} onClick={() => setTab('top')}>Meilleurs / pires</button>
+          <button className={tab === 'gestion' ? 'on' : ''} aria-pressed={tab === 'gestion'} onClick={() => setTab('gestion')}>R max & BE</button>
+          <button className={tab === 'simulation' ? 'on' : ''} aria-pressed={tab === 'simulation'} onClick={() => setTab('simulation')}>Simulation</button>
+          <button className={tab === 'sessions' ? 'on' : ''} aria-pressed={tab === 'sessions'} onClick={() => setTab('sessions')}>Comparer les sessions</button>
         </div>
         {(tab === 'critere' || tab === 'top') && (
           <label className="inline small muted">Échantillon minimum
@@ -73,7 +73,7 @@ function ByCriterion({ dims, trades, mode, minN }: { dims: Dimension[]; trades: 
   return (
     <>
       <div className="chips dim-chips">
-        {dims.map(d => <button key={d.key} className={'chip' + (d.key === dim.key ? ' on' : '')} onClick={() => { setKey(d.key); setSort({ k: 'value', desc: false }) }}>{d.label}</button>)}
+        {dims.map(d => <button key={d.key} className={'chip' + (d.key === dim.key ? ' on' : '')} aria-pressed={d.key === dim.key} onClick={() => { setKey(d.key); setSort({ k: 'value', desc: false }) }}>{d.label}</button>)}
       </div>
       <div className="card table-wrap">
         <table className="trades breakdown">
@@ -227,8 +227,8 @@ function Gestion({ trades }: { trades: Trade[] }) {
       <div className="charts one">
         <Card title="Et si je sortais ailleurs ?" info="TP fixe : même cible X R pour tous les trades. % de mon R target : chaque trade sort à X % de la cible que tu avais prévue (100 % = ta cible, au-delà = viser plus loin). Un trade est gagnant si son R max atteint la cible, sinon il est compté au SL (-1 R). Seuls les trades avec un R max renseigné comptent." wide>
           <div className="seg">
-            <button className={simMode === 'fixe' ? 'on' : ''} onClick={() => setSimMode('fixe')}>TP fixe</button>
-            <button className={simMode === 'pct' ? 'on' : ''} onClick={() => setSimMode('pct')}>% de mon R target</button>
+            <button className={simMode === 'fixe' ? 'on' : ''} aria-pressed={simMode === 'fixe'} onClick={() => setSimMode('fixe')}>TP fixe</button>
+            <button className={simMode === 'pct' ? 'on' : ''} aria-pressed={simMode === 'pct'} onClick={() => setSimMode('pct')}>% de mon R target</button>
           </div>
           {sims.length === 0
             ? <p className="muted">Renseigne le R max observé de tes trades pour voir la simulation.</p>

@@ -19,7 +19,7 @@ export function Chips({ options, value, onChange, multiple, exclusive = [] }: {
     onChange([...selected.filter(x => !exclusive.includes(x)), o])
   }
   const chip = (o: string, text = o) => (
-    <button type="button" key={o} className={'chip' + (selected.includes(o) ? ' on' : '')} onClick={() => toggle(o)}>{text}</button>
+    <button type="button" key={o} className={'chip' + (selected.includes(o) ? ' on' : '')} aria-pressed={selected.includes(o)} onClick={() => toggle(o)}>{text}</button>
   )
 
   // Valeurs du type « Daily — FVG » : affichées en grille, une ligne par préfixe.
@@ -47,23 +47,23 @@ export function Chips({ options, value, onChange, multiple, exclusive = [] }: {
   return <div className="chips">{options.map(o => chip(o))}</div>
 }
 
-export function ValueInput({ field, value, onChange }: { field: Field; value: CustomValue | undefined; onChange: (v: CustomValue) => void }) {
+export function ValueInput({ field, value, onChange, labelId }: { field: Field; value: CustomValue | undefined; onChange: (v: CustomValue) => void; labelId?: string }) {
   switch (field.type) {
     case 'checkbox':
       return (
         <div className="chips">
-          <button type="button" className={'chip' + (value === true ? ' on' : '')} onClick={() => onChange(value === true ? null : true)}>Oui</button>
-          <button type="button" className={'chip' + (value === false ? ' on' : '')} onClick={() => onChange(value === false ? null : false)}>Non</button>
+          <button type="button" className={'chip' + (value === true ? ' on' : '')} aria-pressed={value === true} onClick={() => onChange(value === true ? null : true)}>Oui</button>
+          <button type="button" className={'chip' + (value === false ? ' on' : '')} aria-pressed={value === false} onClick={() => onChange(value === false ? null : false)}>Non</button>
         </div>
       )
     case 'number':
-      return <input type="number" step="any" value={typeof value === 'number' ? value : ''} onChange={e => onChange(e.target.value === '' ? null : Number(e.target.value))} />
+      return <input type="number" step="any" aria-labelledby={labelId} value={typeof value === 'number' ? value : ''} onChange={e => onChange(e.target.value === '' ? null : Number(e.target.value))} />
     case 'text':
-      return <input value={typeof value === 'string' ? value : ''} onChange={e => onChange(e.target.value || null)} />
+      return <input aria-labelledby={labelId} value={typeof value === 'string' ? value : ''} onChange={e => onChange(e.target.value || null)} />
     case 'select':
       if (field.options.length > CHIP_LIMIT) {
         return (
-          <select value={typeof value === 'string' ? value : ''} onChange={e => onChange(e.target.value || null)}>
+          <select aria-labelledby={labelId} value={typeof value === 'string' ? value : ''} onChange={e => onChange(e.target.value || null)}>
             <option value="">—</option>
             {field.options.map(o => <option key={o} value={o}>{o}</option>)}
           </select>

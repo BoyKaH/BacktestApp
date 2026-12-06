@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { TradeInput } from '../lib/api'
 import { rObtenu, rSansBe } from '../lib/r'
 import type { CustomValue, Field, Outcome, OutcomeNoBe, Trade } from '../lib/types'
@@ -116,19 +116,18 @@ export function TradeForm({ fields, sessionId, editing, onSubmit, onCancelEdit }
         <label>Heure<input type="time" value={d.trade_time} onChange={e => set('trade_time', e.target.value)} /></label>
       </div>
 
-      <div className="fld"><span>Sens *</span>
+      <Group label="Sens *">
         <Chips options={['Long', 'Short']} value={d.direction} onChange={v => set('direction', v as Draft['direction'])} />
-      </div>
+      </Group>
 
       <label>Screenshots TradingView
         <textarea rows={2} placeholder={'H1 : https://www.tradingview.com/x/...\nm1 : https://...'} value={d.tv_links} onChange={e => set('tv_links', e.target.value)} />
       </label>
 
       {fields.map(f => (
-        <div key={f.id} className="fld">
-          <span>{f.label}{f.required && ' *'}</span>
-          <ValueInput field={f} value={d.custom[f.id]} onChange={v => setCustom(f.id, v)} />
-        </div>
+        <Group key={f.id} label={f.label + (f.required ? ' *' : '')}>
+          {labelId => <ValueInput field={f} labelId={labelId} value={d.custom[f.id]} onChange={v => setCustom(f.id, v)} />}
+        </Group>
       ))}
 
       <div className="sep" />
@@ -138,14 +137,14 @@ export function TradeForm({ fields, sessionId, editing, onSubmit, onCancelEdit }
         <label>R max observé<input inputMode="decimal" value={d.r_max} onChange={e => set('r_max', e.target.value)} /></label>
       </div>
 
-      <div className="fld"><span>Issue du trade *</span>
+      <Group label="Issue du trade *">
         <Chips options={['TP', 'SL', 'BE', 'Non résolu']} value={d.outcome} onChange={v => set('outcome', v as Outcome | null)} />
-      </div>
+      </Group>
 
       {d.outcome === 'BE' && (
-        <div className="fld"><span>Issue sans BE</span>
+        <Group label="Issue sans BE">
           <Chips options={['TP', 'SL', 'Non résolu']} value={d.outcome_no_be} onChange={v => set('outcome_no_be', v as OutcomeNoBe | null)} />
-        </div>
+        </Group>
       )}
       {d.outcome === 'Non résolu' && (
         <label>Fin d'observation<input type="time" value={d.end_time} onChange={e => set('end_time', e.target.value)} /></label>
@@ -159,10 +158,21 @@ export function TradeForm({ fields, sessionId, editing, onSubmit, onCancelEdit }
         <span>R sans BE <b className={preview && (rSansBe(preview) ?? 0) < 0 ? 'neg' : 'pos'}>{fmtR(preview && rSansBe(preview))}</b></span>
       </div>
 
-      {errors.length > 0 && <p className="error">À compléter : {errors.join(', ')}</p>}
+      {errors.length > 0 && <p className="error" role="alert">À compléter : {errors.join(', ')}</p>}
       <button className="primary" disabled={busy}>{editing ? 'Enregistrer les modifications' : 'Ajouter le trade'}</button>
       <span className="muted small center">Ctrl + Entrée pour valider</span>
       </div>
     </form>
+  )
+}
+
+// Intitulé relié à son groupe de pastilles ou à son champ, pour les lecteurs d'écran.
+function Group({ label, children }: { label: string; children: ReactNode | ((labelId: string) => ReactNode) }) {
+  const id = useId()
+  return (
+    <div className="fld" role="group" aria-labelledby={id}>
+      <span id={id}>{label}</span>
+      {typeof children === 'function' ? children(id) : children}
+    </div>
   )
 }

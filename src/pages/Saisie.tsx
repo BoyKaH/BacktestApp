@@ -58,7 +58,7 @@ export function SaisiePage() {
           <h2>{session.name}</h2>
           <SessionSummary trades={trades} />
         </div>
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
         <TradesTable trades={trades} fields={visibleFields} editingId={editing?.id ?? null} onEdit={setEditing} onDelete={remove} />
       </section>
     </div>

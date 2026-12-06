@@ -43,11 +43,11 @@ export function SessionsPage() {
       <p className="muted">Nomme une session comme tu veux (période, version de stratégie, instrument…). Les trades saisis vont dans la session active. Le dashboard pourra combiner plusieurs sessions.</p>
 
       <form className="card row-form" onSubmit={add}>
-        <input placeholder="Nom de la session, ex. NQ Janvier 2026" value={name} onChange={e => setName(e.target.value)} />
-        <input placeholder="Description (optionnel)" value={description} onChange={e => setDescription(e.target.value)} />
+        <input aria-label="Nom de la session" placeholder="Nom de la session, ex. NQ Janvier 2026" value={name} onChange={e => setName(e.target.value)} />
+        <input aria-label="Description de la session" placeholder="Description (optionnel)" value={description} onChange={e => setDescription(e.target.value)} />
         <button className="primary" disabled={!name.trim()}>Créer</button>
       </form>
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
 
       <div className="list">
         {sessions.length === 0 && <p className="muted">Aucune session pour l'instant.</p>}
@@ -88,8 +88,8 @@ function EditSession({ session, onDone, run }: { session: Session; onDone: () =>
       await run(() => updateSession(session.id, { name: name.trim() || session.name, description: description.trim() || null }))
       onDone()
     }}>
-      <input value={name} onChange={e => setName(e.target.value)} autoFocus />
-      <input value={description} placeholder="Description" onChange={e => setDescription(e.target.value)} />
+      <input aria-label="Nom de la session" value={name} onChange={e => setName(e.target.value)} autoFocus />
+      <input aria-label="Description de la session" value={description} placeholder="Description" onChange={e => setDescription(e.target.value)} />
       <button className="primary">Enregistrer</button>
       <button type="button" onClick={onDone}>Annuler</button>
     </form>

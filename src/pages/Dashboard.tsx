@@ -12,7 +12,7 @@ export function DashboardPage() {
   return (
     <div className="page dash">
       <FiltersBar f={f} setF={setF} sessionIds={sessionIds} dims={dims} trades={filtered} totalInPeriod={totalInPeriod} periodTrades={periodTrades} />
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
       {!loading && s.counted > 0 && s.counted < 30 && (
         <div className="warn">
           Échantillon de {s.counted} trade{s.counted > 1 ? 's' : ''} : les stats sont encore peu fiables.

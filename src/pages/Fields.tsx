@@ -43,7 +43,7 @@ export function FieldsPage() {
       <p className="muted">
         Ces colonnes forment le formulaire de saisie et les colonnes du tableau. Les champs de base (date, heure, sens, liens TradingView, R target, issue, issue sans BE, R max, commentaire) sont toujours présents, car ils servent aux stats.
       </p>
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
 
       {!loading && fields.length === 0 && (
         <div className="card empty">
@@ -59,12 +59,12 @@ export function FieldsPage() {
             onDragOver={e => { if (dragId) { e.preventDefault(); setOverId(f.id) } }}
             onDrop={e => { e.preventDefault(); if (dragId) reorder(dragId, i); setDragId(null); setOverId(null) }}>
             <div className="field-head">
-              <span className="handle" draggable title="Glisser pour réordonner"
+              <span className="handle" draggable title="Glisser pour réordonner" aria-hidden="true"
                 onDragStart={e => { setDragId(f.id); e.dataTransfer.effectAllowed = 'move' }}
                 onDragEnd={() => { setDragId(null); setOverId(null) }}>⋮⋮</span>
               <div className="order">
-                <button className="icon" disabled={i === 0} onClick={() => reorder(f.id, i - 1)} title="Monter">▲</button>
-                <button className="icon" disabled={i === fields.length - 1} onClick={() => reorder(f.id, i + 1)} title="Descendre">▼</button>
+                <button className="icon" disabled={i === 0} onClick={() => reorder(f.id, i - 1)} title="Monter" aria-label={`Monter la colonne ${f.label}`}>▲</button>
+                <button className="icon" disabled={i === fields.length - 1} onClick={() => reorder(f.id, i + 1)} title="Descendre" aria-label={`Descendre la colonne ${f.label}`}>▼</button>
               </div>
               <button className="field-title" onClick={() => setOpenId(openId === f.id ? null : f.id)}>
                 <span className="item-title">{f.label}</span>
@@ -106,8 +106,8 @@ function NewField({ position, run, onCreated }: { position: number; run: (fn: ()
   }
   return (
     <form className="card row-form" onSubmit={submit}>
-      <input placeholder="Nouvelle colonne, ex. Killzone" value={label} onChange={e => setLabel(e.target.value)} />
-      <select value={type} onChange={e => setType(e.target.value as FieldType)}>
+      <input aria-label="Nom de la nouvelle colonne" placeholder="Nouvelle colonne, ex. Killzone" value={label} onChange={e => setLabel(e.target.value)} />
+      <select aria-label="Type de la nouvelle colonne" value={type} onChange={e => setType(e.target.value as FieldType)}>
         {(Object.keys(FIELD_TYPE_LABELS) as FieldType[]).map(t => <option key={t} value={t}>{FIELD_TYPE_LABELS[t]}</option>)}
       </select>
       <button className="primary" disabled={!label.trim()}>Ajouter la colonne</button>
@@ -148,9 +148,9 @@ function FieldEditor({ field, run }: { field: Field; run: (fn: () => Promise<unk
           <div className="muted small">Valeurs possibles{field.type === 'multiselect' && ' · « exclusive » = ne peut pas être combinée avec une autre (ex. Aucune)'}</div>
           {field.options.map((o, i) => (
             <div key={o + i} className="option-row">
-              <button className="icon" disabled={i === 0} onClick={() => moveOption(i, -1)}>▲</button>
-              <button className="icon" disabled={i === field.options.length - 1} onClick={() => moveOption(i, 1)}>▼</button>
-              <OptionInput value={o} onRename={v => {
+              <button className="icon" disabled={i === 0} onClick={() => moveOption(i, -1)} title="Monter" aria-label={`Monter la valeur ${o}`}>▲</button>
+              <button className="icon" disabled={i === field.options.length - 1} onClick={() => moveOption(i, 1)} title="Descendre" aria-label={`Descendre la valeur ${o}`}>▼</button>
+              <OptionInput value={o} label={`Valeur ${i + 1}`} onRename={v => {
                 if (!v || v === o || field.options.includes(v)) return
                 run(async () => {
                   await renameOptionInTrades(field.id, o, v)
@@ -161,7 +161,7 @@ function FieldEditor({ field, run }: { field: Field; run: (fn: () => Promise<unk
                 <label className="inline small"><input type="checkbox" checked={field.exclusive.includes(o)}
                   onChange={e => save({ exclusive: e.target.checked ? [...field.exclusive, o] : field.exclusive.filter(x => x !== o) })} /> exclusive</label>
               )}
-              <button className="icon danger" title="Retirer" onClick={() => setOptions(field.options.filter(x => x !== o))}>✕</button>
+              <button className="icon danger" title="Retirer" aria-label={`Retirer la valeur ${o}`} onClick={() => setOptions(field.options.filter(x => x !== o))}>✕</button>
             </div>
           ))}
           <form className="option-row" onSubmit={e => {
@@ -171,7 +171,7 @@ function FieldEditor({ field, run }: { field: Field; run: (fn: () => Promise<unk
             setOptions([...field.options, v])
             setNewOption('')
           }}>
-            <input placeholder="Ajouter une valeur" value={newOption} onChange={e => setNewOption(e.target.value)} />
+            <input aria-label="Nouvelle valeur" placeholder="Ajouter une valeur" value={newOption} onChange={e => setNewOption(e.target.value)} />
             <button disabled={!newOption.trim()}>Ajouter</button>
           </form>
         </div>
@@ -180,8 +180,8 @@ function FieldEditor({ field, run }: { field: Field; run: (fn: () => Promise<unk
   )
 }
 
-function OptionInput({ value, onRename }: { value: string; onRename: (v: string) => void }) {
+function OptionInput({ value, label, onRename }: { value: string; label: string; onRename: (v: string) => void }) {
   const [v, setV] = useState(value)
-  return <input className="grow" value={v} onChange={e => setV(e.target.value)} onBlur={() => onRename(v.trim())}
+  return <input className="grow" aria-label={label} value={v} onChange={e => setV(e.target.value)} onBlur={() => onRename(v.trim())}
     onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
 }

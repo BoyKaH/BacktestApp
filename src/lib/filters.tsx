@@ -68,7 +68,7 @@ export function FiltersBar({ f, setF, sessionIds, dims, trades, totalInPeriod, p
       <div className="filter-group">
         <span className="muted small">Sessions</span>
         <div className="chips">
-          {shown.map(x => <button key={x.id} className={'chip' + (sessionIds.includes(x.id) ? ' on' : '')} onClick={() => toggleSession(x.id)}>{x.name}</button>)}
+          {shown.map(x => <button key={x.id} className={'chip' + (sessionIds.includes(x.id) ? ' on' : '')} aria-pressed={sessionIds.includes(x.id)} onClick={() => toggleSession(x.id)}>{x.name}</button>)}
           {shown.length > 1 && <button className="chip ghost-chip" onClick={() => setF({ ...f, sessionIds: shown.map(x => x.id) })}>Toutes</button>}
         </div>
       </div>
@@ -76,7 +76,7 @@ export function FiltersBar({ f, setF, sessionIds, dims, trades, totalInPeriod, p
         <span className="muted small">Période</span>
         <div className="chips">
           {([['all', 'Tout'], ['30', '30 j'], ['90', '90 j'], ['365', '1 an'], ['custom', 'Dates…']] as [Range, string][]).map(([k, l]) =>
-            <button key={k} className={'chip' + (f.range === k ? ' on' : '')} onClick={() => setF({ ...f, range: k })}>{l}</button>)}
+            <button key={k} className={'chip' + (f.range === k ? ' on' : '')} aria-pressed={f.range === k} onClick={() => setF({ ...f, range: k })}>{l}</button>)}
           {f.range === 'custom' && <>
             <input type="date" value={f.from} onChange={e => setF({ ...f, from: e.target.value })} />
             <input type="date" value={f.to} onChange={e => setF({ ...f, to: e.target.value })} />
@@ -86,8 +86,8 @@ export function FiltersBar({ f, setF, sessionIds, dims, trades, totalInPeriod, p
       <div className="filter-group">
         <span className="muted small">Résultats</span>
         <div className="chips">
-          <button className={'chip' + (f.mode === 'be' ? ' on' : '')} onClick={() => setF({ ...f, mode: 'be' })}>Avec BE</button>
-          <button className={'chip' + (f.mode === 'sansbe' ? ' on' : '')} onClick={() => setF({ ...f, mode: 'sansbe' })}>Sans BE</button>
+          <button className={'chip' + (f.mode === 'be' ? ' on' : '')} aria-pressed={f.mode === 'be'} onClick={() => setF({ ...f, mode: 'be' })}>Avec BE</button>
+          <button className={'chip' + (f.mode === 'sansbe' ? ' on' : '')} aria-pressed={f.mode === 'sansbe'} onClick={() => setF({ ...f, mode: 'sansbe' })}>Sans BE</button>
         </div>
       </div>
       <CriteriaFilter f={f} setF={setF} dims={dims} shown={trades.length} total={totalInPeriod} periodTrades={periodTrades} />
@@ -138,7 +138,7 @@ function CriteriaFilter({ f, setF, dims, shown, total, periodTrades }: { f: Filt
           </label>
           <div className="chips">
             {valuesFor(dim, periodTrades, sel).map(v => (
-              <button key={v} className={'chip' + (sel.includes(v) ? ' on' : '')}
+              <button key={v} className={'chip' + (sel.includes(v) ? ' on' : '')} aria-pressed={sel.includes(v)}
                 onClick={() => setValues(dim.key, sel.includes(v) ? sel.filter(x => x !== v) : [...sel, v])}>{v}</button>
             ))}
           </div>

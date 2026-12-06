@@ -33,7 +33,7 @@ export function TradesTable({ trades, fields, editingId, onEdit, onDelete }: {
       <table className="trades">
         <thead>
           <tr>
-            <th className="sticky-col actions-col"></th>
+            <th className="sticky-col actions-col"><span className="sr-only">Actions</span></th>
             <th className="sticky-col num-col">#</th>
             <th>Date</th><th>Jour</th><th>Heure</th><th>Sens</th><th>TV</th>
             {fields.map(f => <th key={f.id}>{f.label}</th>)}
@@ -47,8 +47,8 @@ export function TradesTable({ trades, fields, editingId, onEdit, onDelete }: {
               <tr key={t.id} className={t.id === editingId ? 'editing' : ''} onDoubleClick={() => onEdit(t)} title="Double-clic pour modifier">
                 <td className="sticky-col actions-col">
                   <div className="row-actions">
-                    <button className="icon" title="Modifier" onClick={() => onEdit(t)}>✎</button>
-                    <button className="icon danger" title="Supprimer" onClick={() => onDelete(t)}>✕</button>
+                    <button className="icon" title="Modifier" aria-label={`Modifier le trade ${n}`} onClick={() => onEdit(t)}>✎</button>
+                    <button className="icon danger" title="Supprimer" aria-label={`Supprimer le trade ${n}`} onClick={() => onDelete(t)}>✕</button>
                   </div>
                 </td>
                 <td className="sticky-col num-col muted">{n}</td>
