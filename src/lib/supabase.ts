@@ -1,7 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../config'
 
-export const isConfigured = !SUPABASE_URL.includes('REMPLACER') && SUPABASE_PUBLISHABLE_KEY !== 'REMPLACER'
+const placeholder = (v: string) => v.includes('REMPLACER')
+export const isConfigured = !placeholder(SUPABASE_URL) && !placeholder(SUPABASE_PUBLISHABLE_KEY)
 
 export const supabase = createClient(
   isConfigured ? SUPABASE_URL : 'https://placeholder.supabase.co',
