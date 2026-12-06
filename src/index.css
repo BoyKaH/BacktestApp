@@ -202,6 +202,30 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; }
 .options { display: flex; flex-direction: column; gap: 6px; }
 .option-row { display: flex; gap: 6px; align-items: center; }
 .option-row input:not([type=checkbox]) { flex: 1; }
+.options-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.options-head button.link { padding: 0; }
+
+/* Colonnes par timeframe : grille éditable (lignes = timeframes, colonnes = types) */
+.grid-edit-wrap { max-width: 100%; overflow-x: auto; padding-bottom: 2px; }
+.grid-edit { border-collapse: collapse; font-size: 13px; }
+.grid-edit th, .grid-edit td { padding: 3px 4px; border-bottom: 1px solid var(--rule-soft); }
+.grid-edit thead th { vertical-align: bottom; font-weight: 500; }
+.grid-edit thead th > .grid-tools { display: flex; justify-content: center; margin-top: 2px; }
+.grid-edit tbody th { text-align: left; font-weight: 500; white-space: nowrap; }
+.grid-edit tbody th > * { vertical-align: middle; }
+.grid-edit td { text-align: center; }
+.grid-edit tbody tr:last-child th, .grid-edit tbody tr:last-child td { border-bottom: none; }
+.grid-tools { display: inline-flex; gap: 1px; }
+.grid-tools button.icon, .grid-edit button.icon { border-color: transparent; background: none; }
+input.grid-name { width: 12ch; padding: 4px 6px; font-size: 13px; }
+.grid-edit thead input.grid-name { width: 100%; min-width: 9ch; text-align: center; }
+.grid-rest-head { margin-top: 10px; }
+.grid-convert { gap: 14px; }
+.grid-convert fieldset { border: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.grid-convert legend { padding: 0; margin-bottom: 6px; }
+.grid-convert .chips form { display: contents; }
+.grid-convert > label { max-width: 360px; }
+.grid-convert p { margin: 0; }
 
 /* Saisie — cahier de laboratoire */
 .saisie { padding: 0 24px 64px; display: flex; flex-direction: column; gap: 20px; font-variant-numeric: tabular-nums; }

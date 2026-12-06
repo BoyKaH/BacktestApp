@@ -113,13 +113,35 @@ export async function deleteTrade(id: string) {
 
 // Quand une valeur de liste est renommée, on met à jour les trades qui l'utilisent.
 export async function renameOptionInTrades(fieldId: string, from: string, to: string) {
+  await renameOptionsInTrades(fieldId, { [from]: to })
+}
+
+/** Renomme plusieurs valeurs d'une colonne en un seul passage sur les trades. */
+export async function renameOptionsInTrades(fieldId: string, map: Record<string, string>) {
+  const ren = (x: string) => (Object.prototype.hasOwnProperty.call(map, x) ? map[x] : x)
+  await rewriteTrades(custom => {
+    const v = custom[fieldId]
+    if (typeof v === 'string' && ren(v) !== v) return { ...custom, [fieldId]: ren(v) }
+    if (Array.isArray(v) && v.some(x => ren(x) !== x)) return { ...custom, [fieldId]: [...new Set(v.map(ren))] }
+    return null
+  })
+}
+
+type Custom = Record<string, CustomValue>
+/** Lit tous les trades et réécrit ceux dont `fn` renvoie de nouveaux critères. Renvoie le nombre de trades modifiés. */
+export async function rewriteTrades(fn: (custom: Custom) => Custom | null): Promise<number> {
   forgetTrades()
   const rows = await fetchAll<Pick<Trade, 'id' | 'custom'>>((a, z) => supabase.from('trades').select('id, custom').order('id').range(a, z))
+  let n = 0
   for (const r of rows) {
-    const v = r.custom[fieldId]
-    let next: CustomValue | undefined
-    if (v === from) next = to
-    else if (Array.isArray(v) && v.includes(from)) next = v.map(x => (x === from ? to : x))
-    if (next !== undefined) check(await supabase.from('trades').update({ custom: { ...r.custom, [fieldId]: next } }).eq('id', r.id))
+    const next = fn(r.custom ?? {})
+    if (next) { check(await supabase.from('trades').update({ custom: next }).eq('id', r.id)); n++ }
   }
+  return n
+}
+
+/** Lecture seule des critères de tous les trades (pour prévoir une conversion). */
+export async function listAllCustom(): Promise<Custom[]> {
+  const rows = await fetchAll<Pick<Trade, 'id' | 'custom'>>((a, z) => supabase.from('trades').select('id, custom').order('id').range(a, z))
+  return rows.map(r => r.custom ?? {})
 }

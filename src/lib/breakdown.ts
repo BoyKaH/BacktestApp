@@ -1,5 +1,6 @@
 import { computeStats, type RMode, type Stats } from './stats'
 import type { Field, Trade } from './types'
+import { colOf, inGrid, isGrouped, parseGrid, rowOf } from './grid'
 
 export const NONE = 'Non renseigné'
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']
@@ -26,10 +27,18 @@ export function buildDimensions(fields: Field[]): Dimension[] {
     if (f.type === 'number') continue
     if (f.type === 'checkbox') {
       dims.push({ key: f.id, label: f.label, order: ['Oui', 'Non'], values: t => [t.custom[f.id] === true ? 'Oui' : t.custom[f.id] === false ? 'Non' : NONE] })
-    } else if (f.type === 'multiselect') {
-      dims.push({ key: f.id, label: f.label, order: f.options, multi: true, values: t => { const v = t.custom[f.id]; return Array.isArray(v) && v.length ? v : [NONE] } })
     } else {
-      dims.push({ key: f.id, label: f.label, order: f.options, values: t => { const v = t.custom[f.id]; return typeof v === 'string' && v ? [v] : [NONE] } })
+      const multi = f.type === 'multiselect'
+      const raw = (t: Trade): string[] => { const v = t.custom[f.id]; return Array.isArray(v) ? v : typeof v === 'string' && v ? [v] : [] }
+      const vals = (t: Trade) => { const v = raw(t); return v.length ? v : [NONE] }
+      dims.push({ key: f.id, label: f.label, order: f.options, multi, values: vals })
+      // Colonne par timeframe : on peut aussi la lire par timeframe seul, ou par type seul.
+      if (isGrouped(f.options)) {
+        const g = parseGrid(f.options)
+        const by = (part: (o: string) => string) => (t: Trade) => { const v = raw(t); return v.length ? [...new Set(v.map(x => inGrid(x) ? part(x) : x))] : [NONE] }
+        dims.push({ key: f.id + ':tf', label: f.label + ' · timeframe', order: [...g.rows, ...g.rest], multi, values: by(rowOf) })
+        dims.push({ key: f.id + ':type', label: f.label + ' · type', order: [...g.cols, ...g.rest], multi, values: by(colOf) })
+      }
     }
   }
   return dims

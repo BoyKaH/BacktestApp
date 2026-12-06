@@ -1,10 +1,9 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import type { CustomValue, Field } from '../lib/types'
+import { colOf, inGrid, isGrouped, rowOf } from '../lib/grid'
 
-const SEP = ' — '
-
-// Options du type « Daily — FVG » : affichées en grille, une ligne par préfixe.
-export const isGrouped = (options: string[]) => options.filter(o => o.includes(SEP)).length >= 6
+// Options du type « Daily — FVG » : affichées en grille, une ligne par timeframe.
+export { isGrouped }
 
 // Boutons « pastilles » : un clic suffit, plus rapide qu'une liste déroulante.
 // Clavier : Tab entre les groupes, flèches entre les pastilles, Espace pour cocher,
@@ -67,12 +66,9 @@ export function Chips({ options, value, onChange, multiple, exclusive = [], shor
 
   if (isGrouped(options)) {
     const groups = new Map<string, string[]>()
-    for (const o of options.filter(o => o.includes(SEP))) {
-      const g = o.slice(0, o.indexOf(SEP))
-      groups.set(g, [...(groups.get(g) ?? []), o])
-    }
-    const rest = options.filter(o => !o.includes(SEP))
-    const tail = (o: string) => o.slice(o.indexOf(SEP) + SEP.length)
+    for (const o of options.filter(inGrid)) groups.set(rowOf(o), [...(groups.get(rowOf(o)) ?? []), o])
+    const rest = options.filter(o => !inGrid(o))
+    const tail = colOf
     // Matrice : une ligne par préfixe (timeframe), une colonne par suffixe (type),
     // dans l'ordre de première apparition. Une même option tombe toujours dans la même colonne.
     const cols: string[] = []
