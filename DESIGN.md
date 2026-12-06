@@ -182,7 +182,7 @@ Appliqué par `data-theme=dark`, ou par `prefers-color-scheme: dark` quand le th
 
 **The Cobalt-Is-Choice Rule.** Le cobalt marque ce que l'utilisateur a choisi ou focalisé, jamais un résultat. Même les pastilles TP / SL / BE cochées sont en cobalt : la couleur du résultat appartient à la donnée enregistrée, pas au geste de saisie.
 
-**The Ink-Trace Rule.** Une courbe de résultat (équité, petits multiples de sessions, médiane et bande du Monte-Carlo, barres du score) se trace à l'encre (`--series` : #1f2c4a, #c3cce0 en sombre), jamais en cobalt. Le signe se lit dans le lavis : vert à 16 % au-dessus de zéro, vermillon à 16 % en dessous (`LineChart area="sign"`). Le drawdown reste vermillon, les barres mensuelles prennent leur signe.
+**The Ink-Trace Rule.** Une courbe de résultat (équité, petits multiples de sessions, médiane et bande du Monte-Carlo) se trace à l'encre (`--series` : #1f2c4a, #c3cce0 en sombre), jamais en cobalt. Le signe se lit dans le lavis : vert à 16 % au-dessus de zéro, vermillon à 16 % en dessous (`LineChart area="sign"`). Le drawdown reste vermillon, les barres mensuelles prennent leur signe.
 
 ## Typography
 
@@ -283,10 +283,13 @@ Le n° d'observation et les quatre mesures de la séance roulent vers leur nouve
 - **Ligne enregistrée:** flash du lavis vert vers transparent en 2,4s ease-out ; sous `prefers-reduced-motion`, lavis fixe sans animation. Ligne en cours de modification en lavis cobalt.
 
 ### Bande de mesures (Dashboard)
-Cinq mesures en grille réglée sous les filtres : libellé graphite 12px avec bouton d'explication, valeur Plex Mono 24px 600, puis annotations Plex Mono 12px graphite (n, intervalle). Le win rate porte la répartition des issues. Le profit factor prend le signe de son écart à 1 : vert au-dessus, vermillon en dessous. Filets verticaux entre mesures, filet bas ; deux colonnes sous 1000px. Pendant le chargement, chaque valeur affiche « … » et aucune annotation : jamais de zéro calculé sur une liste vide. Pas de jauge ni d'anneau décoratif.
+Cinq mesures en grille réglée sous les filtres, dans cet ordre : Net R, Expectancy, Win rate hors BE, Profit factor, Drawdown max. Chaque chiffre n'a qu'une place sur la page : ce qui est dans la bande ne se répète pas plus bas. libellé graphite 12px avec bouton d'explication, valeur Plex Mono 24px 600, puis annotations Plex Mono 12px graphite (n, intervalle). Le win rate porte la répartition des issues. Le profit factor prend le signe de son écart à 1 : vert au-dessus, vermillon en dessous. Filets verticaux entre mesures, filet bas ; deux colonnes sous 1000px. Pendant le chargement, chaque valeur affiche « … » et aucune annotation : jamais de zéro calculé sur une liste vide. Pas de jauge ni d'anneau décoratif, et pas de score composite.
+
+### Détail (Dashboard)
+Un seul bloc pleine largeur sous les graphiques, en trois colonnes de lignes de statistiques avec un intitulé de colonne en majuscules graphite 12px : Régularité (Sharpe, Sortino, SQN, Recovery factor), Gagnants et perdants (gain moyen, perte moyenne, leur rapport, séries max, série en cours), Mois (R moyen, trades par mois, mois perdants, mois sous 50 % de WR). Une colonne sous 900px. Les définitions sont dans le bouton ℹ, pas sous les chiffres.
 
 ### Onglets de vue (Analyse)
-Rangée d'onglets sans fond posée sur un filet de 1px ; onglet actif en texte encre 600 souligné d'un trait cobalt de 2px (angles 0). Les contrôles segmentés (TP fixe / % du R target) suivent la pastille : sélection en lavis cobalt.
+Quatre vues : Par critère (avec, en tête, les classements « Ce qui marche le mieux / le moins » tous critères confondus, 5 valeurs chacun), R max & BE, Simulation, Comparer les sessions. Les explications de méthode vivent dans les boutons ℹ des blocs ; ne restent en clair que les avertissements qui changent la lecture (lignes grisées d'échantillon trop petit, nombre de trades avec un R max). Rangée d'onglets sans fond posée sur un filet de 1px ; onglet actif en texte encre 600 souligné d'un trait cobalt de 2px (angles 0). Les contrôles segmentés (TP fixe / % du R target) suivent la pastille : sélection en lavis cobalt.
 
 ### En-tête de page
 Toutes les pages reprennent le geste de la Saisie : le mot en retrait (15px 600 graphite), puis le chiffre qui compte en Plex Mono display (40px, 32px sous 900px), une note de 14px graphite, et le filet d'encre de 2px. Dashboard et Analyse : « n = N » trades résolus de la sélection ; Sessions : nombre de sessions ; Colonnes : nombre de colonnes. Pendant le chargement, le chiffre est « … ». Composant `PageHead`.

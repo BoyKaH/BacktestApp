@@ -12,10 +12,11 @@ import { computeManagement } from '../lib/management'
 import { Card } from './Dashboard'
 import { PageHead } from '../components/PageHead'
 
-type Tab = 'critere' | 'top' | 'gestion' | 'simulation' | 'sessions'
+type Tab = 'critere' | 'gestion' | 'simulation' | 'sessions'
 type SortKey = 'value' | 'n' | 'wr' | 'net' | 'exp' | 'pf'
 
 const MIN_KEY = 'backtestapp.minTrades'
+const TOP = 5   // valeurs affichées dans chaque classement
 
 export function AnalysePage() {
   const { f, setF, sessionIds, trades, totalInPeriod, periodTrades, dims, loading, error } = useTradeFilters()
@@ -33,12 +34,11 @@ export function AnalysePage() {
       <div className="tabs-row">
         <div className="tabs" role="group" aria-label="Vues de l'analyse">
           <button className={tab === 'critere' ? 'on' : ''} aria-pressed={tab === 'critere'} onClick={() => setTab('critere')}>Par critère</button>
-          <button className={tab === 'top' ? 'on' : ''} aria-pressed={tab === 'top'} onClick={() => setTab('top')}>Meilleurs / pires</button>
           <button className={tab === 'gestion' ? 'on' : ''} aria-pressed={tab === 'gestion'} onClick={() => setTab('gestion')}>R max & BE</button>
           <button className={tab === 'simulation' ? 'on' : ''} aria-pressed={tab === 'simulation'} onClick={() => setTab('simulation')}>Simulation</button>
           <button className={tab === 'sessions' ? 'on' : ''} aria-pressed={tab === 'sessions'} onClick={() => setTab('sessions')}>Comparer les sessions</button>
         </div>
-        {(tab === 'critere' || tab === 'top') && (
+        {tab === 'critere' && (
           <label className="inline small muted">Échantillon minimum
             <input type="number" min={1} value={minN} style={{ width: 64 }}
               onChange={e => { const v = Math.max(1, Number(e.target.value) || 1); setMinN(v); localStorage.setItem(MIN_KEY, String(v)) }} /> trades
@@ -46,8 +46,10 @@ export function AnalysePage() {
         )}
       </div>
       <div className={'dash-body' + (loading ? ' loading' : '')}>
-        {tab === 'critere' && <ByCriterion dims={dims} trades={trades} mode={f.mode} minN={minN} />}
-        {tab === 'top' && <TopFlop dims={dims} trades={trades} mode={f.mode} minN={minN} />}
+        {tab === 'critere' && <>
+          <TopFlop dims={dims} trades={trades} mode={f.mode} minN={minN} />
+          <ByCriterion dims={dims} trades={trades} mode={f.mode} minN={minN} />
+        </>}
         {tab === 'gestion' && <Gestion trades={trades} />}
         {tab === 'simulation' && <Simulation trades={trades} mode={f.mode} />}
         {tab === 'sessions' && <CompareSessions trades={trades} sessionIds={sessionIds} mode={f.mode} onAll={ids => setF({ ...f, sessionIds: ids })} />}
@@ -143,10 +145,9 @@ function TopFlop({ dims, trades, mode, minN }: { dims: Dimension[]; trades: Trad
   )
   return (
     <>
-      <p className="muted">Toutes les valeurs de tous les critères avec au moins {minN} trades, classées par expectancy (R moyen par trade). Expectancy globale de la sélection : <b className={tone(base)}>{rf(base)}</b>.</p>
       <div className="blocks two-cols">
-        {list(rows.slice(0, 8), 'Ce qui marche le mieux', "Les 8 valeurs avec la meilleure expectancy. Compare-les à l'expectancy globale.")}
-        {list(rows.slice(-8).reverse().filter(r => !rows.slice(0, 8).includes(r)), 'Ce qui marche le moins', 'Les 8 valeurs avec la pire expectancy.')}
+        {list(rows.slice(0, TOP), 'Ce qui marche le mieux', `Les ${TOP} valeurs, tous critères confondus, avec la meilleure expectancy (R moyen par trade), parmi celles qui ont au moins ${minN} trades. Expectancy globale de la sélection : ${rf(base)}.`)}
+        {list(rows.slice(-TOP).reverse().filter(r => !rows.slice(0, TOP).includes(r)), 'Ce qui marche le moins', `Les ${TOP} valeurs avec la pire expectancy, parmi celles qui ont au moins ${minN} trades. Expectancy globale de la sélection : ${rf(base)}.`)}
       </div>
     </>
   )
@@ -176,7 +177,6 @@ function CompareSessions({ trades, sessionIds, mode, onAll }: { trades: Trade[];
     { label: 'Drawdown max', get: s => s.maxDD, fmt: v => nf(v) + ' R', better: 'low' },
     { label: 'Recovery factor', get: s => s.recovery, fmt: v => nf(v), better: 'high' },
     { label: 'Série perdante max', get: s => s.maxLossStreak, fmt: v => nf(v), better: 'low' },
-    { label: 'Score', get: s => (s.score ? Math.round(s.score.value * 100) : null), fmt: v => (v === null ? '—' : String(v)), better: 'high' },
   ]
 
   const all = cols.flatMap(c => c.stats.points.map(p => p.cum))
@@ -185,7 +185,8 @@ function CompareSessions({ trades, sessionIds, mode, onAll }: { trades: Trade[];
 
   return (
     <>
-      <div className="card table-wrap">
+      <Card wide title="Comparaison" info="Le meilleur résultat de chaque ligne est surligné. Les courbes en dessous partagent la même échelle, pour être comparables.">
+        <div className="table-wrap">
         <table className="trades compare">
           <thead><tr><th></th>{cols.map(c => <th key={c.s!.id}>{c.s!.name}</th>)}</tr></thead>
           <tbody>
@@ -202,9 +203,8 @@ function CompareSessions({ trades, sessionIds, mode, onAll }: { trades: Trade[];
             })}
           </tbody>
         </table>
-      </div>
-      <p className="muted small">Le meilleur résultat de chaque ligne est surligné.</p>
-      <p className="muted small">Les courbes ci-dessous partagent la même échelle pour être comparables.</p>
+        </div>
+      </Card>
       <div className="charts">
         {cols.map(c => (
           <Card key={c.s!.id} title={c.s!.name} info="Courbe d'équité de la session, en R cumulé.">
@@ -227,11 +227,10 @@ function Gestion({ trades }: { trades: Trade[] }) {
   return (
     <>
       <p className="muted">
-        Basé sur le champ « R max observé » : le plus haut atteint en faveur du trade avant le SL ou la fin d'observation.
-        {' '}{m.withRMax} trade{m.withRMax > 1 ? 's' : ''} sur {m.resolved} {m.withRMax > 1 ? 'ont' : 'a'} un R max renseigné.
+        {m.withRMax} trade{m.withRMax > 1 ? 's' : ''} sur {m.resolved} {m.withRMax > 1 ? 'ont' : 'a'} un R max observé renseigné : les analyses ci-dessous ne portent que sur eux.
       </p>
       <div className="charts one">
-        <Card title="Et si je sortais ailleurs ?" info="TP fixe : même cible X R pour tous les trades. % de mon R target : chaque trade sort à X % de la cible que tu avais prévue (100 % = ta cible, au-delà = viser plus loin). Un trade est gagnant si son R max atteint la cible, sinon il est compté au SL (-1 R). Seuls les trades avec un R max renseigné comptent." wide>
+        <Card title="Et si je sortais ailleurs ?" info="TP fixe : même cible X R pour tous les trades. % de mon R target : chaque trade sort à X % de la cible que tu avais prévue (100 % = ta cible, au-delà = viser plus loin). Un trade est gagnant si son R max atteint la cible, sinon il est compté au SL (-1 R). Chaque barre donne l'expectancy (R moyen par trade) avec cette sortie ; si 75 % fait mieux que 100 %, tu vises souvent trop loin. Seuls les trades avec un R max renseigné comptent." wide>
           <div className="seg">
             <button className={simMode === 'fixe' ? 'on' : ''} aria-pressed={simMode === 'fixe'} onClick={() => setSimMode('fixe')}>TP fixe</button>
             <button className={simMode === 'pct' ? 'on' : ''} aria-pressed={simMode === 'pct'} onClick={() => setSimMode('pct')}>% de mon R target</button>
@@ -248,7 +247,6 @@ function Gestion({ trades }: { trades: Trade[] }) {
                   label: simMode === 'fixe' ? nf(x.target) + 'R' : Math.round(x.target * 100) + '%', value: x.expectancy,
                   tip: <><b>{rf(x.expectancy)} / trade</b><span>{simMode === 'fixe' ? `TP à ${nf(x.target)} R` : `Sortie à ${Math.round(x.target * 100)} % du R target`}</span><span>WR {pct(x.winRate)} · {x.wins}W {x.losses}L</span><span>Net {rf(x.netR)}</span></>,
                 }))} />
-                <p className="muted small">{simMode === 'fixe' ? "Chaque barre : l'expectancy (R moyen par trade) avec ce TP pour tous les trades." : "Chaque barre : l'expectancy si tu sortais à ce pourcentage de ta cible. Si 75 % fait mieux que 100 %, tu vises souvent trop loin."}</p>
               </>}
         </Card>
       </div>
@@ -291,10 +289,6 @@ function Simulation({ trades, mode }: { trades: Trade[]; mode: RMode }) {
 
   return (
     <>
-      <p className="muted">
-        On tire au hasard des résultats parmi tes {rs.length} trades pour fabriquer 5 000 séries possibles de {n} trades.
-        Ça montre la fourchette de ce qui peut arriver avec la même stratégie, et surtout le drawdown et la série perdante auxquels t'attendre.
-      </p>
       <div className="row-form">
         <label>Nombre de trades simulés<input type="number" min={10} max={2000} value={n} onChange={e => setN(Math.max(10, Math.min(2000, Number(e.target.value) || 10)))} /></label>
         <label>Risque par trade (% du compte)<input type="number" min={0} step={0.1} value={risk} onChange={e => setRisk(Math.max(0, Number(e.target.value) || 0))} /></label>
@@ -303,7 +297,7 @@ function Simulation({ trades, mode }: { trades: Trade[]; mode: RMode }) {
       {!mc ? <div className="card muted">Il faut au moins 2 trades résolus pour simuler.</div> : <>
         {rs.length < 30 && <div className="warn">Seulement {rs.length} trades de base : la simulation reproduit ton échantillon, elle ne peut pas corriger un échantillon trop petit.</div>}
         <div className="blocks">
-          <Card title={`Résultat après ${n} trades`} info="5 % des simulations finissent en dessous du pessimiste, 5 % au-dessus de l'optimiste. Le médian est le cas du milieu.">
+          <Card title={`Résultat après ${n} trades`} info={`On tire au hasard des résultats parmi tes ${rs.length} trades pour fabriquer 5 000 séries possibles de ${n} trades : la fourchette de ce qui peut arriver avec la même stratégie. 5 % des simulations finissent en dessous du pessimiste, 5 % au-dessus de l'optimiste ; le médian est le cas du milieu.`}>
             <Row label="Pessimiste (5 %)" value={rf(mc.final.p5) + pc(mc.final.p5)} cls={tone(mc.final.p5)} />
             <Row label="Médian" value={rf(mc.final.p50) + pc(mc.final.p50)} cls={tone(mc.final.p50)} />
             <Row label="Optimiste (95 %)" value={rf(mc.final.p95) + pc(mc.final.p95)} cls={tone(mc.final.p95)} />

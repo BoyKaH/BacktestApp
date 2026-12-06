@@ -5,7 +5,6 @@ export type RMode = 'be' | 'sansbe'
 
 export interface Point { trade: Trade; r: number; cum: number; dd: number; n: number }
 export interface MonthStat { key: string; label: string; r: number; trades: number; wins: number; losses: number }
-export interface ScoreAxis { key: string; label: string; value: number; display: string; help: string }
 
 export interface Stats {
   total: number          // trades dans le filtre
@@ -29,10 +28,8 @@ export interface Stats {
   months: MonthStat[]
   avgRPerMonth: number | null; avgTradesPerMonth: number | null
   losingMonths: number; monthsUnder50: number
-  score: { value: number; axes: ScoreAxis[] } | null
 }
 
-export const SCORE_MIN_TRADES = 10
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 
 export function sortTrades(trades: Trade[]) {
@@ -40,7 +37,6 @@ export function sortTrades(trades: Trade[]) {
     a.trade_date.localeCompare(b.trade_date) || (a.trade_time ?? '').localeCompare(b.trade_time ?? '') || a.created_at.localeCompare(b.created_at))
 }
 
-const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
 
 export function computeStats(trades: Trade[], mode: RMode): Stats {
   const rOf = mode === 'be' ? rObtenu : rSansBe
@@ -100,19 +96,6 @@ export function computeStats(trades: Trade[], mode: RMode): Stats {
   const payoff = avgWin !== null && avgLoss ? avgWin / avgLoss : null
   const recovery = maxDD > 0 ? netR / maxDD : netR > 0 ? Infinity : null
 
-  let score: Stats['score'] = null
-  if (counted >= SCORE_MIN_TRADES) {
-    const f = (x: number | null) => (x === null ? '—' : x === Infinity ? '∞' : x.toLocaleString('fr-FR', { maximumFractionDigits: 2 }))
-    const axes: ScoreAxis[] = [
-      { key: 'wr', label: 'Win %', value: clamp01((winRate ?? 0) / 0.7), display: winRate === null ? '—' : Math.round(winRate * 100) + ' %', help: 'Win rate hors BE. Plein à 70 %.' },
-      { key: 'pf', label: 'Profit factor', value: clamp01((profitFactor ?? 0) / 2.5), display: f(profitFactor), help: 'Somme des gains ÷ somme des pertes. Plein à 2,5.' },
-      { key: 'payoff', label: 'Gain / perte', value: clamp01((payoff ?? (avgWin ? 2.5 : 0)) / 2.5), display: f(payoff), help: 'Gain moyen ÷ perte moyenne. Plein à 2,5.' },
-      { key: 'recovery', label: 'Recovery', value: clamp01((recovery ?? 0) / 8), display: f(recovery), help: 'Net R ÷ drawdown max : combien de fois le gain couvre la pire baisse. Plein à 8.' },
-      { key: 'dd', label: 'Drawdown max', value: clamp01(1 - maxDD / 40), display: f(maxDD) + ' R', help: 'Plus il est petit, plus l’axe est plein : 0 R = plein, 40 R ou plus = vide.' },
-      { key: 'reg', label: 'Régularité', value: months.length ? months.filter(m => m.r > 0).length / months.length : 0, display: months.length ? `${months.filter(m => m.r > 0).length} / ${months.length} mois` : '—', help: 'Part des mois positifs parmi les mois tradés.' },
-    ]
-    score = { value: axes.reduce((a, x) => a + x.value, 0) / axes.length, axes }
-  }
 
   // Sortino : R moyen ÷ écart à la baisse ; SQN (Van Tharp) : √min(n,100) × R moyen ÷ écart-type
   const downside = counted ? Math.sqrt(rs.reduce((a, r) => a + Math.min(0, r) ** 2, 0) / counted) : 0
@@ -135,6 +118,6 @@ export function computeStats(trades: Trade[], mode: RMode): Stats {
     points, months,
     avgRPerMonth: months.length ? netR / months.length : null,
     avgTradesPerMonth: months.length ? counted / months.length : null,
-    losingMonths, monthsUnder50, score,
+    losingMonths, monthsUnder50,
   }
 }

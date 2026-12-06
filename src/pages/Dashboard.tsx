@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { FiltersBar, useTradeFilters } from '../lib/filters'
-import { computeStats, SCORE_MIN_TRADES, type Stats } from '../lib/stats'
+import { computeStats, type Stats } from '../lib/stats'
 import { BarChart, CalendarHeatmap, LineChart } from '../components/charts'
 import { OutcomeBar, OutcomeCounts } from '../components/Outcomes'
 import { InfoIcon } from '../components/Icons'
@@ -34,26 +34,22 @@ export function DashboardPage() {
             <span className={'kpi-big ' + (wait ? '' : tone(s.netR))}>{wait ? '…' : rf(s.netR)}</span>
             {!wait && <span className="kpi-note">n = {s.counted}{s.total > s.counted && ` · ${s.total - s.counted} non résolu${s.total - s.counted > 1 ? 's' : ''}`}</span>}
           </Kpi>
+          <Kpi title="Expectancy" info="R moyen par trade résolu : ce que rapporte un trade en moyenne.">
+            <span className={'kpi-big ' + (wait ? '' : tone(s.expectancy))}>{wait ? '…' : rf(s.expectancy)}</span>
+            {!wait && <span className="kpi-note">par trade · n = {s.counted}</span>}
+          </Kpi>
           <Kpi title="Win rate hors BE" info="Gagnants ÷ (gagnants + perdants). Les BE ne comptent pas. Entre crochets, l'IC 95 % : fourchette où se situe probablement ton vrai win rate, vu le nombre de trades.">
             <span className="kpi-big">{wait ? '…' : pct(s.winRate)}</span>
             {!wait && <span className="kpi-note">n = {s.wins + s.losses}{s.wrLow !== null && s.wrHigh !== null && ` · [${Math.round(s.wrLow * 100)}–${Math.round(s.wrHigh * 100)} %]`}</span>}
             {!wait && <><OutcomeBar win={s.wins} loss={s.losses} be={s.be} /><span className="kpi-note"><OutcomeCounts win={s.wins} loss={s.losses} be={s.be} /></span></>}
           </Kpi>
-          <Kpi title="Gain moyen / perte moyenne" info="Gain moyen d'un trade gagnant divisé par la perte moyenne d'un trade perdant.">
-            <span className="kpi-big">{wait ? '…' : nf(s.payoff)}</span>
-            {!wait && <span className="kpi-note">{rf(s.avgWin)} · {s.avgLoss === null ? '—' : '-' + nf(s.avgLoss) + ' R'}</span>}
-          </Kpi>
           <Kpi title="Profit factor" info="Somme des gains ÷ somme des pertes. Au-dessus de 1, la stratégie gagne.">
             <span className={'kpi-big ' + (wait || s.profitFactor === null ? '' : tone(s.profitFactor - 1))}>{wait ? '…' : nf(s.profitFactor)}</span>
-            {!wait && <span className="kpi-note">Drawdown max {nf(s.maxDD)} R</span>}
           </Kpi>
-          <Kpi title="Série en cours" info="Trades consécutifs sans perte depuis le dernier SL, et jours consécutifs sans journée négative.">
-            <span className="kpi-big">{wait ? '…' : `${s.currentNoLoss} trade${s.currentNoLoss > 1 ? 's' : ''}`}</span>
-            {!wait && <span className="kpi-note">sans perte · {s.currentNoLosingDay} jour{s.currentNoLosingDay > 1 ? 's' : ''} sans journée perdante</span>}
+          <Kpi title="Drawdown max" info="La plus grosse baisse du R cumulé depuis un plus haut, sur la sélection.">
+            <span className={'kpi-big ' + (wait || !s.maxDD ? '' : 'neg')}>{wait ? '…' : s.maxDD ? '-' + nf(s.maxDD) + ' R' : '0 R'}</span>
           </Kpi>
         </dl>
-
-        {!wait && <ScoreCard s={s} />}
 
         <div className="charts">
           <Card title="Courbe d'équité" info="R cumulé, trade après trade, dans l'ordre chronologique." wide>
@@ -85,28 +81,33 @@ export function DashboardPage() {
           </Card>
         </div>
 
-        <div className="blocks">
-          <Card title="Performance" info="Expectancy : R moyen par trade. Sharpe : R moyen ÷ écart-type des R. Sortino : comme le Sharpe mais ne pénalise que les pertes. SQN (Van Tharp) : √(trades, max 100) × R moyen ÷ écart-type ; au-dessus de 2,5 c’est bon, au-dessus de 3 excellent.">
-            <Row label="Expectancy" value={rf(s.expectancy)} cls={tone(s.expectancy)} />
-            <Row label="Profit factor" value={nf(s.profitFactor)} />
-            <Row label="Sharpe par trade" value={nf(s.sharpe)} />
-            <Row label="Recovery factor" value={nf(s.recovery)} />
-            <Row label="Sortino par trade" value={nf(s.sortino)} />
-            <Row label="SQN" value={s.sqn === null ? '—' : `${nf(s.sqn)} · ${sqnLabel(s.sqn)}`} />
-          </Card>
-          <Card title="Gagnants vs perdants" info="Séries : trades consécutifs. Un BE coupe la série.">
-            <Row label="Gain moyen" value={rf(s.avgWin)} cls="pos" />
-            <Row label="Perte moyenne" value={s.avgLoss === null ? '—' : '-' + nf(s.avgLoss) + ' R'} cls="neg" />
-            <Row label="Série gagnante max" value={String(s.maxWinStreak)} />
-            <Row label="Série perdante max" value={String(s.maxLossStreak)} />
-          </Card>
-          <Card title="Mois" info="Calculé sur les mois où il y a au moins un trade résolu.">
-            <Row label="R moyen par mois" value={rf(s.avgRPerMonth)} cls={tone(s.avgRPerMonth)} />
-            <Row label="Trades moyens par mois" value={nf(s.avgTradesPerMonth, 1)} />
-            <Row label="Mois perdants" value={`${s.losingMonths} / ${s.months.length}`} />
-            <Row label="Mois sous 50 % de WR" value={`${s.monthsUnder50} / ${s.months.length}`} />
-          </Card>
-        </div>
+        <Card wide title="Détail" info="Sharpe : R moyen ÷ écart-type des R. Sortino : comme le Sharpe, mais ne pénalise que les pertes. SQN (Van Tharp) : √(trades, max 100) × R moyen ÷ écart-type ; au-dessus de 2,5 c'est bon, au-dessus de 3 excellent. Recovery factor : net R ÷ drawdown max. Séries : trades consécutifs, un BE coupe la série. Mois : calculé sur les mois qui ont au moins un trade résolu.">
+          <div className="detail">
+            <section>
+              <h4>Régularité</h4>
+              <Row label="Sharpe par trade" value={nf(s.sharpe)} />
+              <Row label="Sortino par trade" value={nf(s.sortino)} />
+              <Row label="SQN" value={s.sqn === null ? '—' : `${nf(s.sqn)} · ${sqnLabel(s.sqn)}`} />
+              <Row label="Recovery factor" value={nf(s.recovery)} />
+            </section>
+            <section>
+              <h4>Gagnants et perdants</h4>
+              <Row label="Gain moyen" value={rf(s.avgWin)} cls="pos" />
+              <Row label="Perte moyenne" value={s.avgLoss === null ? '—' : '-' + nf(s.avgLoss) + ' R'} cls="neg" />
+              <Row label="Gain moyen ÷ perte moyenne" value={nf(s.payoff)} />
+              <Row label="Série gagnante max" value={String(s.maxWinStreak)} />
+              <Row label="Série perdante max" value={String(s.maxLossStreak)} />
+              <Row label="Série en cours sans perte" value={`${s.currentNoLoss} trade${s.currentNoLoss > 1 ? 's' : ''} · ${s.currentNoLosingDay} jour${s.currentNoLosingDay > 1 ? 's' : ''}`} />
+            </section>
+            <section>
+              <h4>Mois</h4>
+              <Row label="R moyen par mois" value={rf(s.avgRPerMonth)} cls={tone(s.avgRPerMonth)} />
+              <Row label="Trades moyens par mois" value={nf(s.avgTradesPerMonth, 1)} />
+              <Row label="Mois perdants" value={`${s.losingMonths} / ${s.months.length}`} />
+              <Row label="Mois sous 50 % de WR" value={`${s.monthsUnder50} / ${s.months.length}`} />
+            </section>
+          </div>
+        </Card>
       </div>
     </div>
   )
@@ -143,34 +144,6 @@ function Row({ label, value, cls = '' }: { label: string; value: string; cls?: s
   return <div className="stat-row"><span className="muted">{label}</span><b className={cls}>{value}</b></div>
 }
 
-function ScoreCard({ s }: { s: ReturnType<typeof computeStats> }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <div className="card block score">
-      <div className="block-head">
-        <h3>Score de performance</h3>
-        <Info open={open} onToggle={() => setOpen(!open)}
-          text="Moyenne de 6 axes, chacun rempli de 0 à 100 %. Repère de lecture, pas une règle de la formation. Suit la période choisie." />
-      </div>
-      {s.score ? (
-        <div className="score-body">
-          <div className="score-value"><span className="kpi-huge">{Math.round(s.score.value * 100)}</span><span className="muted">/ 100</span></div>
-          <div className="axes">
-            {s.score.axes.map(a => (
-              <div key={a.key} className="axis" title={a.help}>
-                <div className="axis-head"><span>{a.label}</span><span className="muted small">{a.display}</span></div>
-                <div className="axis-bar"><span style={{ width: Math.round(a.value * 100) + '%' }} /></div>
-                {open && <div className="muted small">{a.help}</div>}
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <p className="muted">Pas assez de trades : {s.counted} / {SCORE_MIN_TRADES}. Le score s'affiche à partir de {SCORE_MIN_TRADES} trades avec un R sur la période.</p>
-      )}
-    </div>
-  )
-}
 
 function sqnLabel(v: number) {
   if (v < 1.6) return 'faible'
