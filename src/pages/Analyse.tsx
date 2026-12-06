@@ -11,6 +11,7 @@ import { runMonteCarlo } from '../lib/montecarlo'
 import { computeManagement } from '../lib/management'
 import { Card } from './Dashboard'
 import { PageHead } from '../components/PageHead'
+import { EmptyState } from '../components/EmptyState'
 
 type Tab = 'critere' | 'gestion' | 'simulation' | 'sessions'
 type SortKey = 'value' | 'n' | 'wr' | 'net' | 'exp' | 'pf'
@@ -53,10 +54,12 @@ export function AnalysePage() {
         )}
       </div>
       <div className={'dash-body' + (loading ? ' loading' : '')}>
-        {tab === 'critere' && <>
+        {tab === 'critere' && (!loading && all.counted === 0
+          ? <EmptyState shown={trades.length} inPeriod={totalInPeriod} total={trades.length} sessions={sessionIds.length} />
+          : <>
           <TopFlop dims={dims} trades={trades} mode={f.mode} minN={minN} />
           <ByCriterion dims={dims} trades={trades} mode={f.mode} minN={minN} />
-        </>}
+        </>)}
         {tab === 'gestion' && <Gestion trades={trades} />}
         {tab === 'simulation' && <Simulation trades={trades} mode={f.mode} />}
         {tab === 'sessions' && <CompareSessions trades={trades} sessionIds={sessionIds} mode={f.mode} onAll={ids => setF({ ...f, sessionIds: ids })} />}

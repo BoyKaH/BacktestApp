@@ -561,3 +561,6 @@ html { background-image: var(--grain); }
 .status.undo .link { padding: 0; margin-left: 4px; color: var(--accent); font-weight: 600; }
 .reused { margin-left: 12px; }
 .last-trade { margin: 0; }
+.empty-state { padding: 20px 24px; }
+.empty-state p { margin: 0; }
+.empty-title { font-weight: 600; margin-bottom: 4px !important; }

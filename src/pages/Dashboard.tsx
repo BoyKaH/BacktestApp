@@ -5,6 +5,7 @@ import { BarChart, CalendarHeatmap, LineChart } from '../components/charts'
 import { OutcomeBar, OutcomeCounts } from '../components/Outcomes'
 import { InfoIcon } from '../components/Icons'
 import { PageHead } from '../components/PageHead'
+import { EmptyState } from '../components/EmptyState'
 import { dateFr, nf, pct, rf, tone } from '../lib/format'
 
 
@@ -28,6 +29,7 @@ export function DashboardPage() {
         </div>
       )}
 
+      {!loading && s.counted === 0 ? <EmptyState shown={filtered.length} inPeriod={totalInPeriod} total={filtered.length} sessions={sessionIds.length} /> :
       <div className={'dash-body' + (loading ? ' loading' : '')}>
         <dl className="kpis" aria-busy={loading}>
           <Kpi title="Net R" info="Somme des R de tous les trades résolus de la sélection.">
@@ -108,7 +110,7 @@ export function DashboardPage() {
             </section>
           </div>
         </Card>
-      </div>
+      </div>}
     </div>
   )
 }
