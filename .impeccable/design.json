@@ -558,7 +558,7 @@
       "refersTo": "button-primary",
       "description": "Cobalt plein, nomme la session.",
       "html": "<button class=\"ds-btn-primary\">Ajouter à « Replay EURUSD »</button>",
-      "css": ".ds-btn-primary{background:var(--accent, #2b55c9);border:1px solid var(--accent, #2b55c9);color:var(--on-accent, #ffffff);font:600 15px system-ui,sans-serif;padding:11px 14px;border-radius:8px;cursor:pointer}.ds-btn-primary:hover{border-color:var(--faint, #687184)}.ds-btn-primary:focus-visible{outline:2px solid var(--accent, #2b55c9);outline-offset:2px}.ds-btn-primary:disabled{opacity:.4;cursor:default}"
+      "css": ".ds-btn-primary{background:var(--accent, #2b55c9);border:1px solid var(--accent, #2b55c9);color:var(--on-accent, #ffffff);font:600 15px system-ui,sans-serif;padding:11px 14px;border-radius:4px;cursor:pointer}.ds-btn-primary:hover{border-color:var(--faint, #687184)}.ds-btn-primary:focus-visible{outline:2px solid var(--accent, #2b55c9);outline-offset:2px}.ds-btn-primary:disabled{opacity:.4;cursor:default}"
     },
     {
       "name": "Bouton discret",
@@ -566,7 +566,7 @@
       "refersTo": "button-quiet",
       "description": "Action secondaire d'en-tête de section.",
       "html": "<button class=\"ds-btn-quiet\">Reprendre le contexte du trade précédent</button>",
-      "css": ".ds-btn-quiet{background:none;border:1px solid var(--rule, #d6dae3);color:var(--accent, #2b55c9);font:13px system-ui,sans-serif;padding:5px 10px;border-radius:8px;cursor:pointer}.ds-btn-quiet:hover{border-color:var(--faint, #687184)}.ds-btn-quiet:focus-visible{outline:2px solid var(--accent, #2b55c9);outline-offset:2px}"
+      "css": ".ds-btn-quiet{background:none;border:1px solid var(--rule, #d6dae3);color:var(--accent, #2b55c9);font:13px system-ui,sans-serif;padding:5px 10px;border-radius:4px;cursor:pointer}.ds-btn-quiet:hover{border-color:var(--faint, #687184)}.ds-btn-quiet:focus-visible{outline:2px solid var(--accent, #2b55c9);outline-offset:2px}"
     },
     {
       "name": "Champ",
@@ -574,7 +574,7 @@
       "refersTo": "input",
       "description": "Libellé 600 au-dessus, fond teinte papier, focus cobalt.",
       "html": "<label class=\"ds-fld\"><span>R target *</span><input class=\"ds-input\" inputmode=\"decimal\" placeholder=\"ex. 2\"></label>",
-      "css": ".ds-fld{display:flex;flex-direction:column;gap:6px;font:13px system-ui,sans-serif;color:var(--muted, #586274)}.ds-fld>span{font-weight:600;color:var(--text, #1a2030)}.ds-input{font:inherit;color:var(--text, #1a2030);background:var(--surface-2, #eef0f4);border:1px solid var(--rule, #d6dae3);border-radius:8px;padding:8px 10px}.ds-input::placeholder{color:var(--faint, #687184)}.ds-input:focus{outline:2px solid var(--accent, #2b55c9);outline-offset:0;border-color:var(--accent, #2b55c9)}.ds-input[aria-invalid]{border-color:var(--neg, #bf3a2b)}"
+      "css": ".ds-fld{display:flex;flex-direction:column;gap:6px;font:13px system-ui,sans-serif;color:var(--muted, #586274)}.ds-fld>span{font-weight:600;color:var(--text, #1a2030)}.ds-input{font:inherit;color:var(--text, #1a2030);background:var(--surface-2, #eef0f4);border:1px solid var(--rule, #d6dae3);border-radius:4px;padding:8px 10px}.ds-input::placeholder{color:var(--faint, #687184)}.ds-input:focus{outline:2px solid var(--accent, #2b55c9);outline-offset:0;border-color:var(--accent, #2b55c9)}.ds-input[aria-invalid]{border-color:var(--neg, #bf3a2b)}"
     },
     {
       "name": "En-tête de mesure",

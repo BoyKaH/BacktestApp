@@ -1,0 +1,19 @@
+// Icônes dessinées, un seul trait (2 px sur 24), couleur héritée du texte.
+import type { ReactNode } from 'react'
+
+function Svg({ children }: { children: ReactNode }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {children}
+    </svg>
+  )
+}
+
+export const PencilIcon = () => <Svg><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></Svg>
+export const XIcon = () => <Svg><path d="M18 6 6 18" /><path d="m6 6 12 12" /></Svg>
+export const UpIcon = () => <Svg><path d="m18 15-6-6-6 6" /></Svg>
+export const DownIcon = () => <Svg><path d="m6 9 6 6 6-6" /></Svg>
+export const InfoIcon = () => <Svg><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 7.5h.01" /></Svg>
+export const GripIcon = () => (
+  <Svg><circle cx="9" cy="6" r="1" /><circle cx="15" cy="6" r="1" /><circle cx="9" cy="12" r="1" /><circle cx="15" cy="12" r="1" /><circle cx="9" cy="18" r="1" /><circle cx="15" cy="18" r="1" /></Svg>
+)

@@ -5,7 +5,7 @@ import type { Session } from '../lib/types'
 
 export function SessionsPage() {
   const { sessions, activeId, setActiveId, reload } = useSessions()
-  const [counts, setCounts] = useState<Record<string, number>>({})
+  const [counts, setCounts] = useState<Record<string, number> | null>(null)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -30,6 +30,7 @@ export function SessionsPage() {
   }
 
   async function remove(s: Session) {
+    if (!counts) return
     const n = counts[s.id] ?? 0
     const ok = window.confirm(n > 0
       ? `Supprimer « ${s.name} » et ses ${n} trade(s) ? C'est définitif.`
@@ -39,8 +40,10 @@ export function SessionsPage() {
 
   return (
     <div className="page">
-      <h2>Sessions de backtest</h2>
-      <p className="muted">Nomme une session comme tu veux (période, version de stratégie, instrument…). Les trades saisis vont dans la session active. Le dashboard pourra combiner plusieurs sessions.</p>
+      <header className="page-head">
+        <h1 className="page-title">Sessions de backtest</h1>
+      </header>
+      <p className="muted lede">Nomme une session comme tu veux (période, version de stratégie, instrument…). Les trades saisis vont dans la session active. Le dashboard pourra combiner plusieurs sessions.</p>
 
       <form className="card row-form" onSubmit={add}>
         <input aria-label="Nom de la session" placeholder="Nom de la session, ex. NQ Janvier 2026" value={name} onChange={e => setName(e.target.value)} />
@@ -63,13 +66,13 @@ export function SessionsPage() {
                       {s.archived && <span className="badge muted-badge">archivée</span>}
                     </div>
                     {s.description && <div className="muted">{s.description}</div>}
-                    <div className="muted small">{counts[s.id] ?? 0} trade(s) · créée le {new Date(s.created_at).toLocaleDateString('fr-FR')}</div>
+                    <div className="muted small">{counts ? <><span className="num">{counts[s.id] ?? 0}</span> trade{(counts[s.id] ?? 0) > 1 ? 's' : ''}</> : 'Comptage…'} · créée le {new Date(s.created_at).toLocaleDateString('fr-FR')}</div>
                   </div>
                   <div className="actions">
                     {s.id !== activeId && !s.archived && <button onClick={() => setActiveId(s.id)}>Activer</button>}
                     <button onClick={() => setEditing(s.id)}>Renommer</button>
                     <button onClick={() => run(() => updateSession(s.id, { archived: !s.archived }))}>{s.archived ? 'Désarchiver' : 'Archiver'}</button>
-                    <button className="danger" onClick={() => remove(s)}>Supprimer</button>
+                    <button className="danger" disabled={!counts} title={counts ? undefined : 'Comptage des trades en cours'} onClick={() => remove(s)}>Supprimer</button>
                   </div>
                 </>}
           </div>

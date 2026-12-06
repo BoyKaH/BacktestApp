@@ -1,16 +1,20 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { FiltersBar, useTradeFilters } from '../lib/filters'
 import { computeStats, SCORE_MIN_TRADES, type Stats } from '../lib/stats'
-import { BarChart, CalendarHeatmap, Donut, Gauge, LineChart } from '../components/charts'
+import { BarChart, CalendarHeatmap, LineChart } from '../components/charts'
+import { InfoIcon } from '../components/Icons'
 import { dateFr, nf, pct, rf, tone } from '../lib/format'
 
 
 export function DashboardPage() {
   const { f, setF, sessionIds, trades: filtered, totalInPeriod, periodTrades, dims, loading, error } = useTradeFilters()
   const s = useMemo(() => computeStats(filtered, f.mode), [filtered, f.mode])
+  // Pendant le chargement, on n'affiche pas des zéros calculés sur une liste vide.
+  const wait = loading && filtered.length === 0
 
   return (
     <div className="page dash">
+      <header className="page-head"><h1 className="page-title">Dashboard</h1></header>
       <FiltersBar f={f} setF={setF} sessionIds={sessionIds} dims={dims} trades={filtered} totalInPeriod={totalInPeriod} periodTrades={periodTrades} />
       {error && <p className="error" role="alert">{error}</p>}
       {!loading && s.counted > 0 && s.counted < 30 && (
@@ -22,34 +26,31 @@ export function DashboardPage() {
       )}
 
       <div className={'dash-body' + (loading ? ' loading' : '')}>
-        <div className="kpis">
+        <dl className="kpis" aria-busy={loading}>
           <Kpi title="Net R" info="Somme des R de tous les trades résolus de la sélection.">
-            <div className={'kpi-big ' + tone(s.netR)}>{rf(s.netR)}</div>
-            <div className="muted small">{s.counted} trade(s){s.total > s.counted && ` · ${s.total - s.counted} non résolu(s)`}</div>
+            <span className={'kpi-big ' + (wait ? '' : tone(s.netR))}>{wait ? '…' : rf(s.netR)}</span>
+            {!wait && <span className="kpi-note">n = {s.counted}{s.total > s.counted && ` · ${s.total - s.counted} non résolu${s.total - s.counted > 1 ? 's' : ''}`}</span>}
           </Kpi>
-          <Kpi title="Win rate" info="Gagnants ÷ (gagnants + perdants). Les BE ne comptent pas. IC 95 % : fourchette où se situe probablement ton vrai win rate, vu le nombre de trades.">
-            <Gauge value={s.winRate} />
-            <div className="kpi-big">{pct(s.winRate)}</div>
-            <div className="muted small">{s.wins} W · {s.losses} L · {s.be} BE</div>
-            {s.wrLow !== null && <div className="muted small">IC 95 % : {pct(s.wrLow)} – {pct(s.wrHigh)}</div>}
+          <Kpi title="Win rate hors BE" info="Gagnants ÷ (gagnants + perdants). Les BE ne comptent pas. Entre crochets, l'IC 95 % : fourchette où se situe probablement ton vrai win rate, vu le nombre de trades.">
+            <span className="kpi-big">{wait ? '…' : pct(s.winRate)}</span>
+            {!wait && <span className="kpi-note">n = {s.wins + s.losses}{s.wrLow !== null && s.wrHigh !== null && ` · [${Math.round(s.wrLow * 100)}–${Math.round(s.wrHigh * 100)} %]`}</span>}
+            {!wait && <span className="kpi-note">{s.wins} W · {s.losses} L · {s.be} BE</span>}
           </Kpi>
           <Kpi title="Gain moyen / perte moyenne" info="Gain moyen d'un trade gagnant divisé par la perte moyenne d'un trade perdant.">
-            <div className="kpi-big">{nf(s.payoff)}</div>
-            <SplitBar a={s.avgWin ?? 0} b={s.avgLoss ?? 0} />
-            <div className="muted small">{rf(s.avgWin)} · {s.avgLoss === null ? '—' : '-' + nf(s.avgLoss) + ' R'}</div>
+            <span className="kpi-big">{wait ? '…' : nf(s.payoff)}</span>
+            {!wait && <span className="kpi-note">{rf(s.avgWin)} · {s.avgLoss === null ? '—' : '-' + nf(s.avgLoss) + ' R'}</span>}
           </Kpi>
           <Kpi title="Profit factor" info="Somme des gains ÷ somme des pertes. Au-dessus de 1, la stratégie gagne.">
-            <Donut value={s.sumWin + s.sumLoss > 0 ? s.sumWin / (s.sumWin + s.sumLoss) : null} />
-            <div className="kpi-big">{nf(s.profitFactor)}</div>
-            <div className="muted small">Drawdown max {nf(s.maxDD)} R</div>
+            <span className="kpi-big">{wait ? '…' : nf(s.profitFactor)}</span>
+            {!wait && <span className="kpi-note">Drawdown max {nf(s.maxDD)} R</span>}
           </Kpi>
           <Kpi title="Série en cours" info="Trades consécutifs sans perte depuis le dernier SL, et jours consécutifs sans journée négative.">
-            <div className="kpi-big">{s.currentNoLoss} trade{s.currentNoLoss > 1 ? 's' : ''}</div>
-            <div className="muted small">sans perte · {s.currentNoLosingDay} jour{s.currentNoLosingDay > 1 ? 's' : ''} sans journée perdante</div>
+            <span className="kpi-big">{wait ? '…' : `${s.currentNoLoss} trade${s.currentNoLoss > 1 ? 's' : ''}`}</span>
+            {!wait && <span className="kpi-note">sans perte · {s.currentNoLosingDay} jour{s.currentNoLosingDay > 1 ? 's' : ''} sans journée perdante</span>}
           </Kpi>
-        </div>
+        </dl>
 
-        <ScoreCard s={s} />
+        {!wait && <ScoreCard s={s} />}
 
         <div className="charts">
           <Card title="Courbe d'équité" info="R cumulé, trade après trade, dans l'ordre chronologique." wide>
@@ -59,7 +60,7 @@ export function DashboardPage() {
             }))} />
           </Card>
           <Card title="Drawdown" info="Distance en R entre le R cumulé et son plus haut précédent.">
-            <LineChart area color="var(--red)" height={180} empty="Aucun trade résolu" data={s.points.map(p => ({
+            <LineChart area color="var(--neg)" height={180} empty="Aucun trade résolu" data={s.points.map(p => ({
               x: p.n, y: -p.dd,
               tip: <><b>{p.dd ? '-' + nf(p.dd) + ' R' : '0 R'}</b><span>Trade {p.n} · {dateFr(p.trade.trade_date)}</span></>,
             }))} />
@@ -110,7 +111,7 @@ export function DashboardPage() {
 
 export function Info({ text, open, onToggle }: { text: string; open: boolean; onToggle: () => void }) {
   return <>
-    <button className="info-btn" aria-label="Explication" aria-expanded={open} onClick={onToggle}>i</button>
+    <button className="info-btn" aria-label="Explication" aria-expanded={open} onClick={onToggle}><InfoIcon /></button>
     {open && <div className="info-pop">{text}</div>}
   </>
 }
@@ -118,9 +119,9 @@ export function Info({ text, open, onToggle }: { text: string; open: boolean; on
 function Kpi({ title, info, children }: { title: string; info: string; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="card kpi">
-      <div className="kpi-head"><span>{title}</span><Info text={info} open={open} onToggle={() => setOpen(!open)} /></div>
-      <div className="kpi-body">{children}</div>
+    <div className="kpi">
+      <dt className="kpi-head"><span>{title}</span><Info text={info} open={open} onToggle={() => setOpen(!open)} /></dt>
+      <dd className="kpi-body">{children}</dd>
     </div>
   )
 }
@@ -137,12 +138,6 @@ export function Card({ title, info, children, wide }: { title: string; info: str
 
 function Row({ label, value, cls = '' }: { label: string; value: string; cls?: string }) {
   return <div className="stat-row"><span className="muted">{label}</span><b className={cls}>{value}</b></div>
-}
-
-function SplitBar({ a, b }: { a: number; b: number }) {
-  const t = a + b
-  const pa = t ? (a / t) * 100 : 50
-  return <div className="split"><span style={{ width: pa + '%', background: 'var(--green)', opacity: t ? 1 : 0.2 }} /><span style={{ width: 100 - pa + '%', background: 'var(--red)', opacity: t ? 1 : 0.2 }} /></div>
 }
 
 function ScoreCard({ s }: { s: ReturnType<typeof computeStats> }) {
@@ -188,7 +183,7 @@ function histogram(s: Stats) {
   for (const p of s.points) { const b = Math.round(p.r * 2) / 2; counts.set(b, (counts.get(b) ?? 0) + 1) }
   return [...counts.entries()].sort((a, b) => a[0] - b[0]).map(([b, n]) => ({
     label: (b > 0 ? '+' : '') + nf(b) + 'R', value: n,
-    color: b > 0 ? 'var(--green)' : b < 0 ? 'var(--red)' : 'var(--faint)',
+    color: b > 0 ? 'var(--pos)' : b < 0 ? 'var(--neg)' : 'var(--faint)',
     tip: <><b>{n} trade{n > 1 ? 's' : ''}</b><span>Résultat {(b > 0 ? '+' : '') + nf(b)} R</span><span>{pct(n / s.counted)} des trades</span></>,
   }))
 }

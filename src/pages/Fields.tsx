@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { createField, deleteField, listFields, loadTemplate, renameOptionInTrades, updateField } from '../lib/api'
+import { DownIcon, GripIcon, UpIcon, XIcon } from '../components/Icons'
 import { FIELD_TYPE_LABELS, type Field, type FieldType } from '../lib/types'
 
 const hasOptions = (t: FieldType) => t === 'select' || t === 'multiselect'
@@ -39,8 +40,10 @@ export function FieldsPage() {
 
   return (
     <div className="page">
-      <h2>Colonnes du journal</h2>
-      <p className="muted">
+      <header className="page-head">
+        <h1 className="page-title">Colonnes du journal</h1>
+      </header>
+      <p className="muted lede">
         Ces colonnes forment le formulaire de saisie et les colonnes du tableau. Les champs de base (date, heure, sens, liens TradingView, R target, issue, issue sans BE, R max, commentaire) sont toujours présents, car ils servent aux stats.
       </p>
       {error && <p className="error" role="alert">{error}</p>}
@@ -61,10 +64,10 @@ export function FieldsPage() {
             <div className="field-head">
               <span className="handle" draggable title="Glisser pour réordonner" aria-hidden="true"
                 onDragStart={e => { setDragId(f.id); e.dataTransfer.effectAllowed = 'move' }}
-                onDragEnd={() => { setDragId(null); setOverId(null) }}>⋮⋮</span>
+                onDragEnd={() => { setDragId(null); setOverId(null) }}><GripIcon /></span>
               <div className="order">
-                <button className="icon" disabled={i === 0} onClick={() => reorder(f.id, i - 1)} title="Monter" aria-label={`Monter la colonne ${f.label}`}>▲</button>
-                <button className="icon" disabled={i === fields.length - 1} onClick={() => reorder(f.id, i + 1)} title="Descendre" aria-label={`Descendre la colonne ${f.label}`}>▼</button>
+                <button className="icon" disabled={i === 0} onClick={() => reorder(f.id, i - 1)} title="Monter" aria-label={`Monter la colonne ${f.label}`}><UpIcon /></button>
+                <button className="icon" disabled={i === fields.length - 1} onClick={() => reorder(f.id, i + 1)} title="Descendre" aria-label={`Descendre la colonne ${f.label}`}><DownIcon /></button>
               </div>
               <button className="field-title" onClick={() => setOpenId(openId === f.id ? null : f.id)}>
                 <span className="item-title">{f.label}</span>
@@ -148,8 +151,8 @@ function FieldEditor({ field, run }: { field: Field; run: (fn: () => Promise<unk
           <div className="muted small">Valeurs possibles{field.type === 'multiselect' && ' · « exclusive » = ne peut pas être combinée avec une autre (ex. Aucune)'}</div>
           {field.options.map((o, i) => (
             <div key={o + i} className="option-row">
-              <button className="icon" disabled={i === 0} onClick={() => moveOption(i, -1)} title="Monter" aria-label={`Monter la valeur ${o}`}>▲</button>
-              <button className="icon" disabled={i === field.options.length - 1} onClick={() => moveOption(i, 1)} title="Descendre" aria-label={`Descendre la valeur ${o}`}>▼</button>
+              <button className="icon" disabled={i === 0} onClick={() => moveOption(i, -1)} title="Monter" aria-label={`Monter la valeur ${o}`}><UpIcon /></button>
+              <button className="icon" disabled={i === field.options.length - 1} onClick={() => moveOption(i, 1)} title="Descendre" aria-label={`Descendre la valeur ${o}`}><DownIcon /></button>
               <OptionInput value={o} label={`Valeur ${i + 1}`} onRename={v => {
                 if (!v || v === o || field.options.includes(v)) return
                 run(async () => {
@@ -161,7 +164,7 @@ function FieldEditor({ field, run }: { field: Field; run: (fn: () => Promise<unk
                 <label className="inline small"><input type="checkbox" checked={field.exclusive.includes(o)}
                   onChange={e => save({ exclusive: e.target.checked ? [...field.exclusive, o] : field.exclusive.filter(x => x !== o) })} /> exclusive</label>
               )}
-              <button className="icon danger" title="Retirer" aria-label={`Retirer la valeur ${o}`} onClick={() => setOptions(field.options.filter(x => x !== o))}>✕</button>
+              <button className="icon danger" title="Retirer" aria-label={`Retirer la valeur ${o}`} onClick={() => setOptions(field.options.filter(x => x !== o))}><XIcon /></button>
             </div>
           ))}
           <form className="option-row" onSubmit={e => {

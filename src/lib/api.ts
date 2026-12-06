@@ -7,6 +7,19 @@ function check<T>(res: { data: T | null; error: { message: string } | null }): T
   return res.data as T
 }
 
+// Supabase renvoie au plus 1 000 lignes par requête : on lit par pages
+// pour que les stats et les comptes ne soient jamais tronqués en silence.
+const PAGE = 1000
+type Res<T> = { data: T[] | null; error: { message: string } | null }
+async function fetchAll<T>(page: (from: number, to: number) => PromiseLike<Res<T>>): Promise<T[]> {
+  const out: T[] = []
+  for (let from = 0; ; from += PAGE) {
+    const rows = check(await page(from, from + PAGE - 1))
+    out.push(...rows)
+    if (rows.length < PAGE) return out
+  }
+}
+
 // Sessions
 export async function listSessions(): Promise<Session[]> {
   return check(await supabase.from('sessions').select('*').order('created_at', { ascending: false }))
@@ -21,7 +34,7 @@ export async function deleteSession(id: string) {
   check(await supabase.from('sessions').delete().eq('id', id))
 }
 export async function countTradesBySession(): Promise<Record<string, number>> {
-  const rows = check(await supabase.from('trades').select('session_id')) as { session_id: string }[]
+  const rows = await fetchAll<{ session_id: string }>((a, z) => supabase.from('trades').select('session_id').order('id').range(a, z))
   const counts: Record<string, number> = {}
   for (const r of rows) counts[r.session_id] = (counts[r.session_id] ?? 0) + 1
   return counts
@@ -50,8 +63,9 @@ export type TradeInput = Omit<Trade, 'id' | 'created_at'>
 
 export async function listTrades(sessionIds: string[]): Promise<Trade[]> {
   if (sessionIds.length === 0) return []
-  return check(await supabase.from('trades').select('*').in('session_id', sessionIds)
-    .order('trade_date', { ascending: true }).order('trade_time', { ascending: true, nullsFirst: true }).order('created_at'))
+  return fetchAll<Trade>((a, z) => supabase.from('trades').select('*').in('session_id', sessionIds)
+    .order('trade_date', { ascending: true }).order('trade_time', { ascending: true, nullsFirst: true }).order('created_at').order('id')
+    .range(a, z))
 }
 export async function createTrade(t: TradeInput): Promise<Trade> {
   return check(await supabase.from('trades').insert(t).select().single())
@@ -65,7 +79,7 @@ export async function deleteTrade(id: string) {
 
 // Quand une valeur de liste est renommée, on met à jour les trades qui l'utilisent.
 export async function renameOptionInTrades(fieldId: string, from: string, to: string) {
-  const rows = check(await supabase.from('trades').select('id, custom')) as Pick<Trade, 'id' | 'custom'>[]
+  const rows = await fetchAll<Pick<Trade, 'id' | 'custom'>>((a, z) => supabase.from('trades').select('id, custom').order('id').range(a, z))
   for (const r of rows) {
     const v = r.custom[fieldId]
     let next: CustomValue | undefined

@@ -10,7 +10,7 @@ import { computeStats } from '../lib/stats'
 import { pct, rf, tone } from '../lib/format'
 
 export function SaisiePage() {
-  const { sessions, activeId } = useSessions()
+  const { sessions, activeId, loaded: sessionsLoaded } = useSessions()
   const [fields, setFields] = useState<Field[]>([])
   const [trades, setTrades] = useState<Trade[]>([])
   const [loaded, setLoaded] = useState(false)
@@ -39,6 +39,7 @@ export function SaisiePage() {
   const session = sessions.find(s => s.id === activeId)
   const visibleFields = useMemo(() => fields.filter(f => f.active), [fields])
 
+  if (!session && !sessionsLoaded) return <div className="saisie" aria-busy="true" />
   if (!session) {
     return <div className="page"><div className="card">Crée ou active une session dans l'onglet <Link to="/sessions">Sessions</Link> pour saisir des trades.</div></div>
   }

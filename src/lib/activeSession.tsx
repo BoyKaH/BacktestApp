@@ -4,6 +4,8 @@ import type { Session } from './types'
 
 interface Ctx {
   sessions: Session[]
+  /** Faux tant que la première liste des sessions n'est pas arrivée. */
+  loaded: boolean
   activeId: string | null
   setActiveId: (id: string | null) => void
   reload: () => Promise<void>
@@ -14,6 +16,7 @@ const KEY = 'backtestapp.activeSession'
 
 export function SessionsProvider({ children }: { children: ReactNode }) {
   const [sessions, setSessions] = useState<Session[]>([])
+  const [loaded, setLoaded] = useState(false)
   const [activeId, setActive] = useState<string | null>(() => localStorage.getItem(KEY))
 
   const setActiveId = useCallback((id: string | null) => {
@@ -25,12 +28,13 @@ export function SessionsProvider({ children }: { children: ReactNode }) {
   const reload = useCallback(async () => {
     const s = await listSessions()
     setSessions(s)
+    setLoaded(true)
     setActive(cur => (cur && s.some(x => x.id === cur) ? cur : s.find(x => !x.archived)?.id ?? null))
   }, [])
 
   useEffect(() => { reload().catch(console.error) }, [reload])
 
-  return <SessionsContext.Provider value={{ sessions, activeId, setActiveId, reload }}>{children}</SessionsContext.Provider>
+  return <SessionsContext.Provider value={{ sessions, loaded, activeId, setActiveId, reload }}>{children}</SessionsContext.Provider>
 }
 
 export function useSessions() {

@@ -22,10 +22,11 @@ export function AnalysePage() {
 
   return (
     <div className="page dash">
+      <header className="page-head"><h1 className="page-title">Analyse</h1></header>
       <FiltersBar f={f} setF={setF} sessionIds={sessionIds} dims={dims} trades={trades} totalInPeriod={totalInPeriod} periodTrades={periodTrades} />
       {error && <p className="error" role="alert">{error}</p>}
       <div className="tabs-row">
-        <div className="tabs">
+        <div className="tabs" role="group" aria-label="Vues de l'analyse">
           <button className={tab === 'critere' ? 'on' : ''} aria-pressed={tab === 'critere'} onClick={() => setTab('critere')}>Par critère</button>
           <button className={tab === 'top' ? 'on' : ''} aria-pressed={tab === 'top'} onClick={() => setTab('top')}>Meilleurs / pires</button>
           <button className={tab === 'gestion' ? 'on' : ''} aria-pressed={tab === 'gestion'} onClick={() => setTab('gestion')}>R max & BE</button>

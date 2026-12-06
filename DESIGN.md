@@ -62,7 +62,6 @@ typography:
 rounded:
   hair: "3px"
   sm: "4px"
-  md: "6px"
 spacing:
   hair: "4px"
   tight: "6px"
@@ -139,7 +138,7 @@ Un backtest est une expérience. Chaque trade est une observation numérotée (�
 
 Le monde est une coque d'encre bleu nuit posée sur un papier froid. La structure vient de filets fins et alignés plutôt que de cartes flottantes ; la densité est haute, les chiffres sont tabulaires et parlent dans une voix à chasse fixe. La couleur est rationnée : le cobalt dit « sélectionné, focalisé, action », et seuls les résultats (TP, SL, BE) ont droit au vert, au vermillon et à l'ocre. L'outil sert pendant un replay, à côté du graphique : rien ne doit tirer l'œil du graphique.
 
-Le cahier est un registre de mesure, pas un costume : ni papier millimétré, ni écriture manuscrite, ni verrerie. État actuel : seule la page Saisie est construite dans ce monde. Dashboard, Analyse, Sessions et Colonnes partagent les tokens mais n'ont pas encore été restylés ; le corps de texte reste en system-ui ; le comportement mobile n'est pas tranché (PRODUCT.md).
+Le cahier est un registre de mesure, pas un costume : ni papier millimétré, ni écriture manuscrite, ni verrerie. État actuel : les cinq pages vivent dans ce monde. La Saisie porte la ligne de mesure complète ; Dashboard, Analyse, Sessions et Colonnes ouvrent sur un en-tête réglé (titre 24px, filet d'encre de 2px), le Dashboard remplace les tuiles KPI par une bande de mesures réglée, et les listes de Sessions et Colonnes sont des lignes séparées par des filets. Le corps de texte reste en system-ui ; le comportement mobile n'est pas tranché (PRODUCT.md).
 
 **Key Characteristics:**
 - Coque d'encre bleu nuit, fond papier froid, clair par défaut avec thème sombre (Auto / Clair / Sombre).
@@ -200,7 +199,7 @@ Appliqué par `data-theme=dark`, ou par `prefers-color-scheme: dark` quand le th
 - **Label** (700, 12px, 0.08em, MAJUSCULES, graphite): les titres de section eux-mêmes (Contexte, Résultat, Observations de la séance).
 
 ### Named Rules
-**The Numeral Voice Rule.** IBM Plex Mono ne porte que des chiffres de mesure : numéro d'observation, mesures, annotations n et intervalle, colonne n° du tableau. Les mots restent en system-ui.
+**The Numeral Voice Rule.** IBM Plex Mono ne porte que des chiffres de mesure : numéro d'observation, mesures et bande de mesures du Dashboard, annotations n et intervalle, colonne n° et valeurs R du tableau, aperçu R du Résultat, lignes de statistiques, colonnes chiffrées de l'Analyse, info-bulles des graphiques, jours du calendrier. Les mots restent en system-ui (classe utilitaire `.num`).
 
 **The n-Carried Rule.** Un chiffre agrégé s'écrit avec son n, puis son intervalle s'il existe : « valeur · n = 21 · [41–80 %] ». Un chiffre sans n n'est pas une mesure.
 
@@ -227,12 +226,12 @@ Plat. La profondeur vient des filets et de la teinte, pas de l'ombre : filet de 
 
 ## Shapes
 
-Angles presque droits. Pastilles, panneau Résultat, onglets de navigation et note de brouillon à 4px ; étiquettes de résultat et touches de raccourci à 3px ; cartes à 6px. Bordures de 1px partout, une seule bordure de 2px (le filet de mesure). Pas de pilule ronde dans le monde du cahier, hormis les badges hérités.
+Angles presque droits, deux rayons seulement : 4px pour tout ce qui est surface ou contrôle (boutons, champs, pastilles, cartes, panneau Résultat, onglets de navigation, popovers, bandeau d'avertissement) ; 3px pour les petites marques (étiquettes de résultat, badges, touches de raccourci, cases du calendrier). Les barres de données (axes du score, barres d'expectancy) sont à 2px. Bordures de 1px partout, une seule bordure de 2px (le filet de mesure). Aucune pilule ronde.
 
 ## Components
 
 ### Buttons
-- **Shape:** bordure 1px. Les boutons et champs partagés gardent encore des angles de 8px hérités d'avant le cahier ; les éléments propres au cahier sont à 4px, et c'est la cible.
+- **Shape:** bordure 1px, angles 4px, comme les champs.
 - **Primary:** cobalt plein, texte blanc, 600. Le bouton d'enregistrement fait 15px, padding 11px 14px, et nomme la session : « Ajouter à « Nom de la séance » ».
 - **Quiet:** sans fond, filet en bordure, texte cobalt 13px. Pour les actions secondaires d'en-tête de section.
 - **Link:** sans bordure, graphite souligné ; en vermillon pour renvoyer au champ en erreur.
@@ -248,7 +247,8 @@ Angles presque droits. Pastilles, panneau Résultat, onglets de navigation et no
 
 ### Cards / Containers
 - **Panneau Résultat:** feuille, bordure d'encre de 1px, angles 4px, padding 16px, écart interne 14px. Se termine par l'aperçu R obtenu / R sans BE entre deux filets, puis le bouton d'enregistrement.
-- **Carte:** feuille, filet de 1px, angles 6px, padding 14px 16px. Sert d'enveloppe au tableau et aux messages vides.
+- **Carte:** feuille, filet de 1px, angles 4px, padding 14px 16px. Enveloppe les graphiques, blocs de statistiques, tableaux et messages vides. Titre de carte = libellé de section (12px 700 majuscules graphite) avec, à droite, le bouton d'explication : icône SVG « i » au trait, 16px, graphite pâle, cobalt au survol ou ouvert.
+- **Ligne de liste:** dans Sessions et Colonnes, chaque élément est une ligne sans fond, séparée par un filet de 1px (filet aussi au-dessus de la liste). La cible de glisser-déposer est marquée d'un trait cobalt de 2px en haut de la ligne.
 - **Note de brouillon:** lavis cobalt, bordure cobalt, angles 4px, 13px.
 
 ### Inputs / Fields
@@ -265,6 +265,15 @@ Angles presque droits. Pastilles, panneau Résultat, onglets de navigation et no
 - **Résultat:** étiquettes TP / SL / BE en lavis de résultat, 12px 600, angles 3px ; R en vert ou vermillon selon le signe.
 - **Ligne enregistrée:** flash du lavis vert vers transparent en 2,4s ease-out ; sous `prefers-reduced-motion`, lavis fixe sans animation. Ligne en cours de modification en lavis cobalt.
 
+### Bande de mesures (Dashboard)
+Cinq mesures en grille réglée sous les filtres : libellé graphite 12px avec bouton d'explication, valeur Plex Mono 24px 600, puis annotations Plex Mono 12px graphite (n, intervalle, W/L/BE). Filets verticaux entre mesures, filet bas ; deux colonnes sous 1000px. Pendant le chargement, chaque valeur affiche « … » et aucune annotation : jamais de zéro calculé sur une liste vide. Pas de jauge ni d'anneau décoratif.
+
+### Onglets de vue (Analyse)
+Rangée d'onglets sans fond posée sur un filet de 1px ; onglet actif en texte encre 600 souligné d'un trait cobalt de 2px (angles 0). Les contrôles segmentés (TP fixe / % du R target) suivent la pastille : sélection en lavis cobalt.
+
+### En-tête de page
+Toutes les pages hors Saisie ouvrent sur leur titre (24px, 650) fermé par le filet d'encre de 2px. La Saisie remplace ce titre par la ligne de mesure.
+
 ### Measure header (signature)
 L'observation en cours (« Observation n° 13 » en display), le nom de la séance, puis la confirmation d'enregistrement en vert 600 14px (`role=status`, « Observation n° 13 enregistrée · +2,0 R ») ; à droite, la liste de mesures. Fermée par le filet d'encre de 2px.
 
@@ -275,7 +284,8 @@ L'observation en cours (« Observation n° 13 » en display), le nom de la séan
 - **Do** numéroter les trades comme des observations (« Observation n° N ») et garder le numéro comme plus grand élément de la page.
 - **Do** composer chaque chiffre de mesure en IBM Plex Mono, avec chiffres tabulaires.
 - **Do** proposer chaque option sous forme de pastille visible, avec focus itinérant et touche de raccourci quand elle existe.
-- **Do** séparer par des filets de 1px et réserver le filet d'encre de 2px à l'en-tête de mesure.
+- **Do** séparer par des filets de 1px et réserver le filet d'encre de 2px aux en-têtes (ligne de mesure, en-tête de page).
+- **Do** afficher « … » tant que les données ne sont pas arrivées, jamais un zéro calculé.
 - **Do** confirmer chaque enregistrement par un message `role=status` qui nomme le numéro d'observation.
 - **Do** définir chaque nouvelle couleur pour les trois états de thème (clair, `data-theme=dark`, `prefers-color-scheme: dark` en Auto).
 

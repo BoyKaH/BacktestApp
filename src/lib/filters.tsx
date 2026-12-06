@@ -17,7 +17,7 @@ function load(): Filters | null {
 }
 
 export function useTradeFilters() {
-  const { sessions, activeId } = useSessions()
+  const { sessions, activeId, loaded: sessionsLoaded } = useSessions()
   const [f, setF] = useState<Filters>(() => load() ?? { sessionIds: [], range: 'all', from: '', to: '', mode: 'be' })
   const [trades, setTrades] = useState<Trade[]>([])
   const [fields, setFields] = useState<Field[]>([])
@@ -53,7 +53,7 @@ export function useTradeFilters() {
     return inPeriod.filter(t => active.every(([d, set]) => d!.values(t).some(v => set.has(v))))
   }, [inPeriod, f.criteria, dims])
 
-  return { f, setF, sessionIds, trades: filtered, totalInPeriod: inPeriod.length, periodTrades: inPeriod, dims, fields, loading, error }
+  return { f, setF, sessionIds, trades: filtered, totalInPeriod: inPeriod.length, periodTrades: inPeriod, dims, fields, loading: loading || !sessionsLoaded, error }
 }
 
 export function FiltersBar({ f, setF, sessionIds, dims, trades, totalInPeriod, periodTrades }: Pick<ReturnType<typeof useTradeFilters>, 'f' | 'setF' | 'sessionIds' | 'dims' | 'trades' | 'totalInPeriod' | 'periodTrades'>) {

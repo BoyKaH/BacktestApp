@@ -127,7 +127,7 @@ export function BarChart({ data, height = 220, empty = 'Pas de données' }: {
             : `M${x},${y0}V${top + hgt - r}Q${x},${top + hgt} ${x + r},${top + hgt}H${x + bw - r}Q${x + bw},${top + hgt} ${x + bw},${top + hgt - r}V${y0}Z`
           return (
             <g key={i}>
-              <path d={path} fill={d.color ?? (d.value >= 0 ? 'var(--green)' : 'var(--red)')} opacity={hover === null || hover === i ? 1 : 0.55} />
+              <path d={path} fill={d.color ?? (d.value >= 0 ? 'var(--pos)' : 'var(--neg)')} opacity={hover === null || hover === i ? 1 : 0.55} />
               {i % every === 0 && <text x={cx} y={height - 8} className="tick" textAnchor="middle">{d.label}</text>}
               <rect x={M.left + band * i} y={M.top} width={band} height={ih} fill="transparent"
                 onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)} />
@@ -137,35 +137,6 @@ export function BarChart({ data, height = 220, empty = 'Pas de données' }: {
       </svg>
       {hover !== null && <Tooltip x={M.left + band * hover + band / 2} y={sy(Math.max(0, data[hover].value))} w={width}>{data[hover].tip}</Tooltip>}
     </div>
-  )
-}
-
-// Jauge demi-cercle (win rate)
-export function Gauge({ value, size = 92 }: { value: number | null; size?: number }) {
-  const r = size / 2 - 7, cx = size / 2, cy = size / 2
-  const arc = (a0: number, a1: number) => {
-    const p = (a: number) => [cx + r * Math.cos(Math.PI * (1 - a)), cy - r * Math.sin(Math.PI * (1 - a))]
-    const [x0, y0] = p(a0), [x1, y1] = p(a1)
-    return `M${x0},${y0}A${r},${r} 0 0 1 ${x1},${y1}`
-  }
-  const v = value ?? 0
-  return (
-    <svg width={size} height={size / 2 + 6}>
-      <path d={arc(0, 1)} stroke="var(--red)" strokeOpacity={value === null ? 0.15 : 0.55} strokeWidth={9} fill="none" strokeLinecap="round" />
-      {value !== null && v > 0 && <path d={arc(0, Math.min(v, 0.999))} stroke="var(--green)" strokeWidth={9} fill="none" strokeLinecap="round" />}
-    </svg>
-  )
-}
-
-// Anneau (part des gains dans le total gains + pertes)
-export function Donut({ value, size = 46 }: { value: number | null; size?: number }) {
-  const r = size / 2 - 5, c = 2 * Math.PI * r
-  const v = value ?? 0
-  return (
-    <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
-      <circle cx={size / 2} cy={size / 2} r={r} stroke="var(--red)" strokeOpacity={value === null ? 0.15 : 0.55} strokeWidth={8} fill="none" />
-      {value !== null && <circle cx={size / 2} cy={size / 2} r={r} stroke="var(--green)" strokeWidth={8} fill="none" strokeDasharray={`${v * c} ${c}`} />}
-    </svg>
   )
 }
 
