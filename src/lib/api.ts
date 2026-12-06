@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Field, Session } from './types'
+import type { CustomValue, Field, Session, Trade } from './types'
 import { ICT_TEMPLATE } from './template'
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
@@ -43,4 +43,34 @@ export async function deleteField(id: string) {
 export async function loadTemplate(startPosition: number) {
   const rows = ICT_TEMPLATE.map((f, i) => ({ ...f, required: false, active: true, position: startPosition + i }))
   check(await supabase.from('fields').insert(rows))
+}
+
+// Trades
+export type TradeInput = Omit<Trade, 'id' | 'created_at'>
+
+export async function listTrades(sessionIds: string[]): Promise<Trade[]> {
+  if (sessionIds.length === 0) return []
+  return check(await supabase.from('trades').select('*').in('session_id', sessionIds)
+    .order('trade_date', { ascending: true }).order('trade_time', { ascending: true, nullsFirst: true }).order('created_at'))
+}
+export async function createTrade(t: TradeInput): Promise<Trade> {
+  return check(await supabase.from('trades').insert(t).select().single())
+}
+export async function updateTrade(id: string, t: Partial<TradeInput>): Promise<Trade> {
+  return check(await supabase.from('trades').update(t).eq('id', id).select().single())
+}
+export async function deleteTrade(id: string) {
+  check(await supabase.from('trades').delete().eq('id', id))
+}
+
+// Quand une valeur de liste est renommée, on met à jour les trades qui l'utilisent.
+export async function renameOptionInTrades(fieldId: string, from: string, to: string) {
+  const rows = check(await supabase.from('trades').select('id, custom')) as Pick<Trade, 'id' | 'custom'>[]
+  for (const r of rows) {
+    const v = r.custom[fieldId]
+    let next: CustomValue | undefined
+    if (v === from) next = to
+    else if (Array.isArray(v) && v.includes(from)) next = v.map(x => (x === from ? to : x))
+    if (next !== undefined) check(await supabase.from('trades').update({ custom: { ...r.custom, [fieldId]: next } }).eq('id', r.id))
+  }
 }

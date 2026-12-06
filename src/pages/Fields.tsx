@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { createField, deleteField, listFields, loadTemplate, updateField } from '../lib/api'
+import { createField, deleteField, listFields, loadTemplate, renameOptionInTrades, updateField } from '../lib/api'
 import { FIELD_TYPE_LABELS, type Field, type FieldType } from '../lib/types'
 
 const hasOptions = (t: FieldType) => t === 'select' || t === 'multiselect'
@@ -142,7 +142,10 @@ function FieldEditor({ field, run }: { field: Field; run: (fn: () => Promise<unk
               <button className="icon" disabled={i === field.options.length - 1} onClick={() => moveOption(i, 1)}>▼</button>
               <OptionInput value={o} onRename={v => {
                 if (!v || v === o || field.options.includes(v)) return
-                setOptions(field.options.map(x => x === o ? v : x), field.exclusive.map(x => x === o ? v : x))
+                run(async () => {
+                  await renameOptionInTrades(field.id, o, v)
+                  await updateField(field.id, { options: field.options.map(x => x === o ? v : x), exclusive: field.exclusive.map(x => x === o ? v : x) })
+                })
               }} />
               {field.type === 'multiselect' && (
                 <label className="inline small"><input type="checkbox" checked={field.exclusive.includes(o)}

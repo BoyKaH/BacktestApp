@@ -8,6 +8,7 @@ import { Layout } from './components/Layout'
 import { SessionsPage } from './pages/Sessions'
 import { FieldsPage } from './pages/Fields'
 import { Placeholder } from './pages/Placeholder'
+import { SaisiePage } from './pages/Saisie'
 
 export default function App() {
   const [auth, setAuth] = useState<AuthSession | null | undefined>(undefined)
@@ -30,11 +31,11 @@ export default function App() {
       <HashRouter>
         <Routes>
           <Route element={<Layout />}>
-            <Route path="/saisie" element={<Placeholder title="Saisie" text="Formulaire vertical et tableau des trades : étape 2." />} />
+            <Route path="/saisie" element={<SaisiePage />} />
             <Route path="/dashboard" element={<Placeholder title="Dashboard" text="Statistiques et courbes : étape 3." />} />
             <Route path="/sessions" element={<SessionsPage />} />
             <Route path="/colonnes" element={<FieldsPage />} />
-            <Route path="*" element={<Navigate to="/sessions" replace />} />
+            <Route path="*" element={<Navigate to="/saisie" replace />} />
           </Route>
         </Routes>
       </HashRouter>

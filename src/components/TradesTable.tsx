@@ -1,0 +1,72 @@
+import { rObtenu, rSansBe } from '../lib/r'
+import type { Field, Trade } from '../lib/types'
+import { formatValue } from './ValueInput'
+
+const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
+const jour = (iso: string) => JOURS[new Date(iso + 'T12:00:00').getDay()]
+const dateFr = (iso: string) => iso.split('-').reverse().join('/')
+const fmtR = (r: number | null) => (r === null ? '' : (r > 0 ? '+' : '') + r.toLocaleString('fr-FR', { maximumFractionDigits: 2 }))
+
+function tvLinks(text: string | null) {
+  if (!text) return []
+  const out: { label: string; url: string }[] = []
+  const re = /([^\n]*?)\s*(https?:\/\/\S+)/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(text))) out.push({ label: m[1].replace(/[:\-–\s]+$/, '').trim() || 'TV', url: m[2] })
+  return out
+}
+
+export function TradesTable({ trades, fields, editingId, onEdit, onDelete }: {
+  trades: Trade[]
+  fields: Field[]
+  editingId: string | null
+  onEdit: (t: Trade) => void
+  onDelete: (t: Trade) => void
+}) {
+  if (trades.length === 0) return <div className="card muted">Aucun trade dans cette session. Remplis le formulaire pour ajouter le premier.</div>
+
+  // numérotation chronologique, affichage du plus récent au plus ancien
+  const rows = trades.map((t, i) => ({ t, n: i + 1 })).reverse()
+
+  return (
+    <div className="table-wrap card">
+      <table className="trades">
+        <thead>
+          <tr>
+            <th className="sticky-col">#</th>
+            <th>Date</th><th>Jour</th><th>Heure</th><th>Sens</th><th>TV</th>
+            {fields.map(f => <th key={f.id}>{f.label}</th>)}
+            <th>R target</th><th>Issue</th><th>Sans BE</th><th>R obtenu</th><th>R sans BE</th><th>R max</th><th>Commentaire</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ t, n }) => {
+            const r = rObtenu(t), rs = rSansBe(t)
+            return (
+              <tr key={t.id} className={t.id === editingId ? 'editing' : ''}>
+                <td className="sticky-col muted">{n}</td>
+                <td>{dateFr(t.trade_date)}</td>
+                <td>{jour(t.trade_date)}</td>
+                <td>{t.trade_time?.slice(0, 5)}</td>
+                <td className={t.direction === 'Long' ? 'pos' : 'neg'}>{t.direction}</td>
+                <td className="links">{tvLinks(t.tv_links).map((l, i) => <a key={i} href={l.url} target="_blank" rel="noreferrer">{l.label}</a>)}</td>
+                {fields.map(f => <td key={f.id} className="wrap">{formatValue(f, t.custom[f.id])}</td>)}
+                <td>{t.r_target}</td>
+                <td><span className={'tag tag-' + t.outcome.replace(' ', '')}>{t.outcome}</span></td>
+                <td>{t.outcome_no_be ?? ''}</td>
+                <td className={r === null ? '' : r < 0 ? 'neg' : r > 0 ? 'pos' : ''}><b>{fmtR(r)}</b></td>
+                <td className={rs === null ? '' : rs < 0 ? 'neg' : rs > 0 ? 'pos' : ''}>{fmtR(rs)}</td>
+                <td>{t.r_max ?? ''}</td>
+                <td className="wrap comment">{t.comment}</td>
+                <td className="row-actions">
+                  <button className="icon" title="Modifier" onClick={() => onEdit(t)}>✎</button>
+                  <button className="icon danger" title="Supprimer" onClick={() => onDelete(t)}>✕</button>
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
