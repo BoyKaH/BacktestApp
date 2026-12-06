@@ -1,15 +1,30 @@
-import { useEffect, useState } from 'react'
+import { lazy, useEffect, useState } from 'react'
 import type { Session as AuthSession } from '@supabase/supabase-js'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { isConfigured, supabase } from './lib/supabase'
 import { SessionsProvider } from './lib/activeSession'
 import { Auth } from './components/Auth'
 import { Layout } from './components/Layout'
-import { SessionsPage } from './pages/Sessions'
-import { FieldsPage } from './pages/Fields'
 import { SaisiePage } from './pages/Saisie'
-import { DashboardPage } from './pages/Dashboard'
-import { AnalysePage } from './pages/Analyse'
+
+// La Saisie part avec le premier chargement ; les autres pages arrivent à part,
+// téléchargées dès que le navigateur est au repos, avant qu'on clique dessus.
+const pages = {
+  dashboard: () => import('./pages/Dashboard'),
+  analyse: () => import('./pages/Analyse'),
+  sessions: () => import('./pages/Sessions'),
+  fields: () => import('./pages/Fields'),
+}
+const DashboardPage = lazy(() => pages.dashboard().then(m => ({ default: m.DashboardPage })))
+const AnalysePage = lazy(() => pages.analyse().then(m => ({ default: m.AnalysePage })))
+const SessionsPage = lazy(() => pages.sessions().then(m => ({ default: m.SessionsPage })))
+const FieldsPage = lazy(() => pages.fields().then(m => ({ default: m.FieldsPage })))
+
+function prefetchPages() {
+  const run = () => Object.values(pages).forEach(load => load().catch(() => { /* hors ligne : la page se chargera au clic */ }))
+  if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 3000 })
+  else setTimeout(run, 1500)
+}
 
 export default function App() {
   const [auth, setAuth] = useState<AuthSession | null | undefined>(undefined)
@@ -20,6 +35,8 @@ export default function App() {
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setAuth(s))
     return () => data.subscription.unsubscribe()
   }, [])
+
+  useEffect(() => { if (auth) prefetchPages() }, [auth])
 
   if (!isConfigured) {
     return <div className="auth"><div className="card auth-card"><h1>BacktestApp</h1><p className="muted">Renseigne l'URL et la clé publique Supabase dans <code>src/config.ts</code>.</p></div></div>

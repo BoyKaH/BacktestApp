@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { buildDimensions, type Dimension } from './breakdown'
-import { listFields, listTrades } from './api'
+import { listFields, listTrades, peekFields, peekTrades } from './api'
 import { explain } from './errors'
 import { nTrades } from './format'
 import { useSessions } from './activeSession'
@@ -21,9 +21,6 @@ function load(): Filters | null {
 export function useTradeFilters() {
   const { sessions, activeId, loaded: sessionsLoaded } = useSessions()
   const [f, setF] = useState<Filters>(() => load() ?? { sessionIds: [], range: 'all', from: '', to: '', mode: 'be' })
-  const [trades, setTrades] = useState<Trade[]>([])
-  const [fields, setFields] = useState<Field[]>([])
-  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   const sessionIds = useMemo(() => {
@@ -31,11 +28,22 @@ export function useTradeFilters() {
     return valid.length ? valid : activeId ? [activeId] : []
   }, [f.sessionIds, sessions, activeId])
 
+  // Données déjà lues : la page s'affiche aussitôt, la relecture suit en arrière-plan.
+  const [trades, setTrades] = useState<Trade[]>(() => peekTrades(sessionIds) ?? [])
+  const [fields, setFields] = useState<Field[]>(() => peekFields() ?? [])
+  const [loading, setLoading] = useState(() => !peekTrades(sessionIds))
+
   useEffect(() => { localStorage.setItem(KEY, JSON.stringify(f)) }, [f])
   useEffect(() => { listFields().then(setFields).catch(e => setError(explain('charger les colonnes', e))) }, [])
   useEffect(() => {
-    setLoading(true)
-    listTrades(sessionIds).then(t => { setTrades(t); setError(null) }).catch(e => setError(explain('charger les trades', e))).finally(() => setLoading(false))
+    const cached = peekTrades(sessionIds)
+    if (cached) setTrades(cached)
+    setLoading(!cached)
+    let live = true // une réponse arrivée après un changement de sélection est ignorée
+    listTrades(sessionIds).then(t => { if (live) { setTrades(t); setError(null) } })
+      .catch(e => { if (live) setError(explain('charger les trades', e)) })
+      .finally(() => { if (live) setLoading(false) })
+    return () => { live = false }
   }, [sessionIds])
 
   const dims = useMemo(() => buildDimensions(fields.filter(x => x.active)), [fields])

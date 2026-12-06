@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { countTradesBySession, createSession, deleteSession, updateSession, type SessionCount } from '../lib/api'
+import { countTradesBySession, createSession, deleteSession, peekCounts, updateSession, type SessionCount } from '../lib/api'
 import { useSessions } from '../lib/activeSession'
 import type { Session } from '../lib/types'
 import { PageHead } from '../components/PageHead'
@@ -25,7 +25,7 @@ function RowMeasure({ c }: { c: SessionCount | null }) {
 export function SessionsPage() {
   const { sessions, loaded, activeId, setActiveId, reload } = useSessions()
   const archivedN = sessions.filter(s => s.archived).length
-  const [counts, setCounts] = useState<Record<string, SessionCount> | null>(null)
+  const [counts, setCounts] = useState<Record<string, SessionCount> | null>(() => peekCounts() ?? null)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [error, setError] = useState<string | null>(null)

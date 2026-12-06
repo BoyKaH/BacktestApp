@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { createTrade, deleteTrade, listFields, listTrades, updateTrade, type TradeInput } from '../lib/api'
+import { byTradeOrder, createTrade, deleteTrade, listFields, listTrades, peekFields, peekTrades, primeTrades, updateTrade, type TradeInput } from '../lib/api'
 import { useSessions } from '../lib/activeSession'
 import type { Field, Trade } from '../lib/types'
 import { TradeForm } from '../components/TradeForm'
@@ -14,9 +14,10 @@ import { explain } from '../lib/errors'
 
 export function SaisiePage() {
   const { sessions, activeId, loaded: sessionsLoaded } = useSessions()
-  const [fields, setFields] = useState<Field[]>([])
-  const [trades, setTrades] = useState<Trade[]>([])
-  const [loaded, setLoaded] = useState(false)
+  const ids = useMemo(() => (activeId ? [activeId] : []), [activeId])
+  const [fields, setFields] = useState<Field[]>(() => peekFields() ?? [])
+  const [trades, setTrades] = useState<Trade[]>(() => peekTrades(ids) ?? [])
+  const [loaded, setLoaded] = useState(() => Boolean(peekFields() && peekTrades(ids)))
   const [editing, setEditing] = useState<Trade | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
@@ -25,18 +26,28 @@ export function SaisiePage() {
   const [landing, setLanding] = useState<{ id: string; slip: Slip; from: DOMRect } | null>(null)
 
   const reload = useCallback(async () => {
-    const [f, t] = await Promise.all([listFields(), listTrades(activeId ? [activeId] : [])])
+    const [f, t] = await Promise.all([listFields(), listTrades(ids)])
     setFields(f)
     setTrades(t)
     setLoaded(true)
-  }, [activeId])
+  }, [ids])
 
+  // Ce qui est déjà en mémoire s'affiche tout de suite ; la relecture corrige ensuite.
   useEffect(() => {
     setEditing(null)
     setStatus(null)
-    setLoaded(false)
+    const f = peekFields(), t = peekTrades(ids)
+    if (f) setFields(f)
+    if (t) setTrades(t)
+    setLoaded(Boolean(f && t))
     reload().catch(e => setError(explain('charger les trades de la session', e)))
-  }, [reload])
+  }, [reload, ids])
+
+  // La liste locale suit chaque écriture : pas de relecture complète entre deux trades.
+  function commit(next: Trade[]) {
+    setTrades(next)
+    primeTrades(ids, next)
+  }
 
   useEffect(() => () => window.clearTimeout(flashTimer.current), [])
 
@@ -63,11 +74,12 @@ export function SaisiePage() {
     let saved: Trade
     let n: number
     if (id) {
-      await updateTrade(id, t)
-      saved = { ...editing!, ...t }
+      saved = await updateTrade(id, t)
+      commit(trades.map(x => (x.id === id ? saved : x)).sort(byTradeOrder))
       n = editIndex + 1
     } else {
       saved = await createTrade(t)
+      commit([...trades, saved].sort(byTradeOrder))
       n = trades.length + 1
     }
     setEditing(null)
@@ -76,7 +88,6 @@ export function SaisiePage() {
     setFlashId(saved.id)
     window.clearTimeout(flashTimer.current)
     flashTimer.current = window.setTimeout(() => setFlashId(null), 2400)
-    await reload()
     if (from) setLanding({ id: saved.id, from, slip: { no: n, direction: saved.direction, outcome: saved.outcome, r: r === null ? null : rf(r), tone: tone(r) } })
   }
 
@@ -86,7 +97,7 @@ export function SaisiePage() {
     try {
       await deleteTrade(t.id)
       if (editing?.id === t.id) setEditing(null)
-      await reload()
+      commit(trades.filter(x => x.id !== t.id))
     } catch (e) { setError(explain("supprimer l'observation", e)) }
   }
 

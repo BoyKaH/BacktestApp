@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -112,7 +112,7 @@ export function Layout() {
           <button type="button" onClick={() => supabase.auth.signOut()}>Se déconnecter</button>
         </div>
       </header>
-      <main><Outlet /></main>
+      <main><Suspense fallback={<div className="page" aria-busy="true" />}><Outlet /></Suspense></main>
     </div>
   )
 }
