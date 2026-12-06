@@ -8,19 +8,22 @@ export { isGrouped }
 // Boutons « pastilles » : un clic suffit, plus rapide qu'une liste déroulante.
 // Clavier : Tab entre les groupes, flèches entre les pastilles, Espace pour cocher,
 // et des touches directes (shortcuts) quand le groupe a le focus.
-export function Chips({ options, value, onChange, multiple, exclusive = [], shortcuts }: {
+export function Chips({ options, value, onChange, multiple, exclusive = [], shortcuts, numbered }: {
   options: string[]
   value: string | string[] | null
   onChange: (v: string | string[] | null) => void
   multiple?: boolean
   exclusive?: string[]
   shortcuts?: Record<string, string>   // touche → option
+  numbered?: boolean                   // sans lettres définies : 1 à 9 pour les 9 premières options
 }) {
   const selected = Array.isArray(value) ? value : value ? [value] : []
   const [focused, setFocused] = useState<string | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   const tabStop = focused && options.includes(focused) ? focused : selected.find(o => options.includes(o)) ?? options[0]
-  const keyOf = (o: string) => shortcuts && Object.keys(shortcuts).find(k => shortcuts[k] === o)
+  // Jusqu'à 9 options hors matrice : les chiffres 1 à 9 cochent directement.
+  const digits = numbered && !shortcuts && !isGrouped(options) && options.length <= 9
+  const keyOf = (o: string) => digits ? String(options.indexOf(o) + 1) : shortcuts && Object.keys(shortcuts).find(k => shortcuts[k] === o)
 
   function toggle(o: string) {
     if (!multiple) return onChange(selected.includes(o) ? null : o)
@@ -41,9 +44,37 @@ export function Chips({ options, value, onChange, multiple, exclusive = [], shor
     const i = buttons.indexOf(document.activeElement as HTMLButtonElement)
     if (i < 0) return
     const move: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
-    if (e.key in move) { e.preventDefault(); focusAt(i + move[e.key]) }
+    const here = buttons[i]
+    const grid = here.dataset.r !== undefined
+    if (grid && (e.key in move || e.key === 'Home' || e.key === 'End')) {
+      // Matrice : gauche/droite parcourent la ligne, haut/bas gardent la colonne.
+      e.preventDefault()
+      const at = (b: HTMLButtonElement) => ({ r: Number(b.dataset.r), c: Number(b.dataset.c) })
+      const me = at(here)
+      const cells = buttons.map(b => ({ b, ...at(b) }))
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') {
+        const row = cells.filter(x => x.r === me.r).sort((a, b) => a.c - b.c)
+        const k = row.findIndex(x => x.b === here)
+        const to = e.key === 'Home' ? 0 : e.key === 'End' ? row.length - 1 : Math.min(row.length - 1, Math.max(0, k + move[e.key]))
+        row[to].b.focus()
+      } else {
+        const rows = [...new Set(cells.map(x => x.r))].sort((a, b) => a - b)
+        const nextRow = rows[rows.indexOf(me.r) + move[e.key]]
+        if (nextRow === undefined) return
+        const near = cells.filter(x => x.r === nextRow).sort((a, b) => Math.abs(a.c - me.c) - Math.abs(b.c - me.c))
+        near[0].b.focus()
+      }
+    }
+    else if (e.key in move) { e.preventDefault(); focusAt(i + move[e.key]) }
     else if (e.key === 'Home') { e.preventDefault(); focusAt(0) }
     else if (e.key === 'End') { e.preventDefault(); focusAt(buttons.length - 1) }
+    else if (digits && /^[1-9]$/.test(e.key)) {
+      const o = options[Number(e.key) - 1]
+      if (!o) return
+      e.preventDefault()
+      toggle(o)
+      focusAt(options.indexOf(o))
+    }
     else if (shortcuts && e.key.length === 1) {
       const o = shortcuts[e.key.toLowerCase()]
       if (!o) return
@@ -53,12 +84,12 @@ export function Chips({ options, value, onChange, multiple, exclusive = [], shor
     }
   }
 
-  const chip = (o: string, text = o) => {
+  const chip = (o: string, text = o, pos?: { r: number; c: number }) => {
     const k = keyOf(o)
     return (
       <button type="button" key={o} className={'chip' + (selected.includes(o) ? ' on' : '')} aria-pressed={selected.includes(o)}
         tabIndex={o === tabStop ? 0 : -1} aria-label={text === o ? undefined : o} aria-keyshortcuts={k ? k.toUpperCase() : undefined}
-        onFocus={() => setFocused(o)} onClick={() => toggle(o)}>
+        data-r={pos?.r} data-c={pos?.c} onFocus={() => setFocused(o)} onClick={() => toggle(o)}>
         {text}{k && <kbd aria-hidden="true">{k.toUpperCase()}</kbd>}
       </button>
     )
@@ -80,13 +111,13 @@ export function Chips({ options, value, onChange, multiple, exclusive = [], shor
         {[...groups].map(([g, opts], row) => (
           <div key={g} className="chip-mrow" role="presentation">
             <span className="chip-row-label" aria-hidden="true" style={{ gridRow: row + 1, gridColumn: 1 }}>{g}</span>
-            {opts.map(o => <span key={o} className="chip-cell" style={{ gridRow: row + 1, gridColumn: cols.indexOf(tail(o)) + 2 }}>{chip(o, tail(o))}</span>)}
+            {opts.map(o => <span key={o} className="chip-cell" style={{ gridRow: row + 1, gridColumn: cols.indexOf(tail(o)) + 2 }}>{chip(o, tail(o), { r: row, c: cols.indexOf(tail(o)) })}</span>)}
           </div>
         ))}
         {rest.length > 0 && (
           <div className="chip-mrow" role="presentation">
             <span className="chip-row-label" aria-hidden="true" style={{ gridRow: groups.size + 1, gridColumn: 1 }}>Autres</span>
-            <div className="chips" style={{ gridRow: groups.size + 1, gridColumn: '2 / -1' }}>{rest.map(o => chip(o))}</div>
+            <div className="chips" style={{ gridRow: groups.size + 1, gridColumn: '2 / -1' }}>{rest.map((o, c) => chip(o, o, { r: groups.size, c }))}</div>
           </div>
         )}
       </div>
@@ -99,16 +130,16 @@ export function Chips({ options, value, onChange, multiple, exclusive = [], shor
 export function ValueInput({ field, value, onChange, labelId }: { field: Field; value: CustomValue | undefined; onChange: (v: CustomValue) => void; labelId?: string }) {
   switch (field.type) {
     case 'checkbox':
-      return <Chips options={['Oui', 'Non']} value={value === true ? 'Oui' : value === false ? 'Non' : null}
+      return <Chips numbered options={['Oui', 'Non']} value={value === true ? 'Oui' : value === false ? 'Non' : null}
         onChange={v => onChange(v === 'Oui' ? true : v === 'Non' ? false : null)} />
     case 'number':
       return <input type="number" step="any" aria-labelledby={labelId} value={typeof value === 'number' ? value : ''} onChange={e => onChange(e.target.value === '' ? null : Number(e.target.value))} />
     case 'text':
       return <input aria-labelledby={labelId} value={typeof value === 'string' ? value : ''} onChange={e => onChange(e.target.value || null)} />
     case 'select':
-      return <Chips options={field.options} value={typeof value === 'string' ? value : null} onChange={v => onChange(v as string | null)} />
+      return <Chips numbered options={field.options} value={typeof value === 'string' ? value : null} onChange={v => onChange(v as string | null)} />
     case 'multiselect':
-      return <Chips multiple options={field.options} exclusive={field.exclusive}
+      return <Chips numbered multiple options={field.options} exclusive={field.exclusive}
         value={Array.isArray(value) ? value : []} onChange={v => onChange(Array.isArray(v) && v.length ? v : null)} />
   }
 }

@@ -23,6 +23,8 @@ export function SaisiePage() {
   const [status, setStatus] = useState<string | null>(null)
   const [flashId, setFlashId] = useState<string | null>(null)
   const flashTimer = useRef<number | undefined>(undefined)
+  const undoTimer = useRef<number | undefined>(undefined)
+  const [undo, setUndo] = useState<{ n: number; trade: Trade } | null>(null)
   const [landing, setLanding] = useState<{ id: string; slip: Slip; from: DOMRect } | null>(null)
 
   const reload = useCallback(async () => {
@@ -36,6 +38,7 @@ export function SaisiePage() {
   useEffect(() => {
     setEditing(null)
     setStatus(null)
+    setUndo(null)
     const f = peekFields(), t = peekTrades(ids)
     if (f) setFields(f)
     if (t) setTrades(t)
@@ -49,7 +52,7 @@ export function SaisiePage() {
     primeTrades(ids, next)
   }
 
-  useEffect(() => () => window.clearTimeout(flashTimer.current), [])
+  useEffect(() => () => { window.clearTimeout(flashTimer.current); window.clearTimeout(undoTimer.current) }, [])
 
   // Une fois la nouvelle ligne rendue, la fiche s'envole du bouton vers elle.
   useLayoutEffect(() => {
@@ -91,14 +94,34 @@ export function SaisiePage() {
     if (from) setLanding({ id: saved.id, from, slip: { no: n, direction: saved.direction, outcome: saved.outcome, r: r === null ? null : rf(r), tone: tone(r) } })
   }
 
+  // Suppression sans boîte de dialogue : c'est fait tout de suite, et « Annuler » la recrée pendant 10 s.
   async function remove(t: Trade) {
     const n = trades.findIndex(x => x.id === t.id) + 1
-    if (!window.confirm(`Supprimer l'observation n° ${n} du ${t.trade_date.split('-').reverse().join('/')} (${t.direction}, ${t.outcome}) ? C'est définitif.`)) return
     try {
       await deleteTrade(t.id)
       if (editing?.id === t.id) setEditing(null)
       commit(trades.filter(x => x.id !== t.id))
+      setStatus(null)
+      setError(null)
+      window.clearTimeout(undoTimer.current)
+      setUndo({ n, trade: t })
+      undoTimer.current = window.setTimeout(() => setUndo(null), 10000)
     } catch (e) { setError(explain("supprimer l'observation", e)) }
+  }
+
+  async function restore() {
+    if (!undo) return
+    const { id: _id, created_at: _at, ...input } = undo.trade
+    window.clearTimeout(undoTimer.current)
+    setUndo(null)
+    try {
+      const back = await createTrade(input)
+      commit([...trades, back].sort(byTradeOrder))
+      setStatus(`Observation du ${undo.trade.trade_date.split('-').reverse().join('/')} rétablie`)
+      setFlashId(back.id)
+      window.clearTimeout(flashTimer.current)
+      flashTimer.current = window.setTimeout(() => setFlashId(null), 2400)
+    } catch (e) { setError(explain("rétablir l'observation", e)) }
   }
 
   return (
@@ -110,6 +133,7 @@ export function SaisiePage() {
           </h1>
           <p className="obs-session">{session.name}</p>
           <p className="status" role="status">{status}</p>
+          {undo && <p className="status undo" role="status">Observation n° {undo.n} supprimée. <button type="button" className="link" onClick={restore}>Annuler la suppression</button></p>}
         </div>
         <SessionMeasures trades={trades} loaded={loaded} />
       </header>

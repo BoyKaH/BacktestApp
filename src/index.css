@@ -557,3 +557,7 @@ html { background-image: var(--grain); }
 .detail { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 32px; }
 .detail h4 { margin: 4px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 @media (max-width: 900px) { .detail { grid-template-columns: minmax(0, 1fr); } }
+.status.undo { color: var(--text); font-weight: 500; }
+.status.undo .link { padding: 0; margin-left: 4px; color: var(--accent); font-weight: 600; }
+.reused { margin-left: 12px; }
+.last-trade { margin: 0; }

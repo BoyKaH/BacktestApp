@@ -82,6 +82,7 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
   const [missing, setMissing] = useState<Missing[]>([])
   const [failure, setFailure] = useState<string | null>(null)
   const [restoredAt, setRestoredAt] = useState<number | null>(null)
+  const [reused, setReused] = useState<number | null>(null)
   const [hydratedFor, setHydratedFor] = useState<string | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
 
@@ -89,6 +90,7 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
   useEffect(() => {
     setMissing([])
     setFailure(null)
+    setReused(null)
     if (editing) {
       setD(fromTrade(editing))
       setRestoredAt(null)
@@ -137,9 +139,12 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
     setMissing([])
   }
 
+  // Ne remplit que les critères encore vides : ce qui est déjà coché n'est jamais écrasé.
   function reuseContext() {
     if (!lastTrade) return
-    setD(p => ({ ...p, custom: { ...lastTrade.custom } }))
+    const fill = Object.entries(lastTrade.custom).filter(([k, v]) => !isEmpty(v) && isEmpty(d.custom[k]) && fields.some(f => f.id === k))
+    setD(p => ({ ...p, custom: { ...Object.fromEntries(fill), ...Object.fromEntries(Object.entries(p.custom).filter(([, v]) => !isEmpty(v))) } }))
+    setReused(fill.length)
   }
 
   async function submit(e?: FormEvent) {
@@ -190,7 +195,10 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
 
   return (
     <form ref={formRef} className="saisie-body" onSubmit={submit} noValidate
-      onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit() } }}>
+      onKeyDown={e => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit() }
+        else if (e.key === 'Escape' && editing) { e.preventDefault(); onCancelEdit() }
+      }}>
       <section className="contexte" aria-labelledby="ctx-title">
         <div className="sec-head">
           <h2 id="ctx-title" className="sec-title">
@@ -199,10 +207,11 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
           </h2>
           {!editing && (
             <button type="button" className="quiet" disabled={!lastTrade} onClick={reuseContext}
-              title={lastTrade ? 'Recopie les critères du dernier trade de la session' : "Aucun trade dans cette session pour l'instant"}>
+              title={lastTrade ? 'Reprend les critères du dernier trade de la session, uniquement ceux qui sont encore vides' : "Aucun trade dans cette session pour l'instant"}>
               Reprendre le contexte du trade précédent
             </button>
           )}
+          {reused !== null && <span className="reused muted small" role="status">{reused === 0 ? 'Rien à reprendre : les critères du trade précédent sont déjà renseignés ou vides.' : `${reused} critère${reused > 1 ? 's' : ''} repris ; ceux déjà renseignés n'ont pas changé.`}</span>}
         </div>
 
         {restoredAt !== null && (
@@ -294,12 +303,18 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
         )}
         {failure && <p className="error" role="alert">{failure}</p>}
 
+        {lastTrade && !editing && (() => {
+          const r = rObtenu(lastTrade)
+          return <p className="last-trade muted small">Dernier trade de la séance : {lastTrade.direction} · {lastTrade.outcome}{r === null ? '' : <> · <b className={r < 0 ? 'neg' : r > 0 ? 'pos' : ''}>{fmtR(r)}</b></>}</p>
+        })()}
+
         <button className="primary submit" disabled={busy}>
           {busy ? 'Enregistrement…' : editing ? 'Enregistrer les modifications' : `Ajouter à « ${sessionName} »`}
         </button>
         {editing && <button type="button" className="link" onClick={onCancelEdit}>Annuler la modification</button>}
         <p className="hint">
-          <kbd>Ctrl</kbd> + <kbd>Entrée</kbd> ajoute le trade · <kbd>Tab</kbd> passe au critère suivant · flèches pour parcourir les options · la lettre affichée sur une pastille la coche directement
+          <kbd>Ctrl</kbd> + <kbd>Entrée</kbd> ajoute le trade{editing && <> · <kbd>Échap</kbd> annule</>}<br />
+          Sur une pastille : flèches pour parcourir, lettre ou chiffre affiché pour cocher
         </p>
       </aside>
     </form>
