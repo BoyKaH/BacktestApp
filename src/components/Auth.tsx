@@ -14,7 +14,7 @@ export function Auth() {
     setMsg(null)
     const { error, data } = mode === 'login'
       ? await supabase.auth.signInWithPassword({ email, password })
-      : await supabase.auth.signUp({ email, password })
+      : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + window.location.pathname } })
     setBusy(false)
     if (error) setMsg({ kind: 'error', text: error.message })
     else if (mode === 'signup' && !data.session) setMsg({ kind: 'info', text: 'Compte créé. Confirme ton e-mail puis connecte-toi.' })
