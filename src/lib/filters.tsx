@@ -3,6 +3,7 @@ import { buildDimensions, type Dimension } from './breakdown'
 import { listFields, listTrades, peekFields, peekTrades } from './api'
 import { explain } from './errors'
 import { nTrades } from './format'
+import { XIcon } from '../components/Icons'
 import { useSessions } from './activeSession'
 import type { RMode } from './stats'
 import type { Field, Trade } from './types'
@@ -132,7 +133,7 @@ function CriteriaFilter({ f, setF, dims, shown, total, periodTrades }: { f: Filt
           return (
             <span key={k} className="pill">
               <button className="pill-main" onClick={() => { setDimKey(k); setOpen(true) }}><span className="muted">{d.label} :</span> {v.join(', ')}</button>
-              <button className="pill-x" aria-label="Retirer le filtre" onClick={() => setValues(k, [])}>✕</button>
+              <button className="pill-x" aria-label={`Retirer le filtre ${d.label}`} onClick={() => setValues(k, [])}><XIcon /></button>
             </span>
           )
         })}

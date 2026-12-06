@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FiltersBar, useTradeFilters } from '../lib/filters'
 import { computeStats, type Stats } from '../lib/stats'
 import { BarChart, CalendarHeatmap, LineChart } from '../components/charts'
@@ -115,28 +115,58 @@ export function DashboardPage() {
   )
 }
 
-export function Info({ text, open, onToggle }: { text: string; open: boolean; onToggle: () => void }) {
+// Bulle d'explication : nommée d'après sa carte, une seule ouverte à la fois,
+// fermée par Échap (le focus revient sur le bouton) ou par un clic ailleurs.
+const INFO_OPENED = 'backtest:info-opened'
+
+export function Info({ text, label }: { text: string; label: string }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  const btn = useRef<HTMLButtonElement>(null)
+  const pop = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const close = () => setOpen(false)
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); btn.current?.focus() } }
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node
+      if (!btn.current?.contains(t) && !pop.current?.contains(t)) setOpen(false)
+    }
+    const onOther = (e: Event) => { if ((e as CustomEvent<string>).detail !== id) close() }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('mousedown', onDown)
+    window.addEventListener(INFO_OPENED, onOther)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('mousedown', onDown)
+      window.removeEventListener(INFO_OPENED, onOther)
+    }
+  }, [open, id])
+
+  function toggle() {
+    if (!open) window.dispatchEvent(new CustomEvent(INFO_OPENED, { detail: id }))
+    setOpen(!open)
+  }
   return <>
-    <button className="info-btn" aria-label="Explication" aria-expanded={open} onClick={onToggle}><InfoIcon /></button>
-    {open && <div className="info-pop">{text}</div>}
+    <button ref={btn} type="button" className="info-btn" aria-label={`Explication : ${label}`} aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle}><InfoIcon /></button>
+    {open && <div ref={pop} id={id} className="info-pop" role="note">{text}</div>}
   </>
 }
 
 function Kpi({ title, info, children }: { title: string; info: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false)
   return (
     <div className="kpi">
-      <dt className="kpi-head"><span>{title}</span><Info text={info} open={open} onToggle={() => setOpen(!open)} /></dt>
+      <dt className="kpi-head"><span>{title}</span><Info text={info} label={title} /></dt>
       <dd className="kpi-body">{children}</dd>
     </div>
   )
 }
 
 export function Card({ title, info, children, wide }: { title: string; info: string; children: ReactNode; wide?: boolean }) {
-  const [open, setOpen] = useState(false)
   return (
     <div className={'card block' + (wide ? ' wide' : '')}>
-      <div className="block-head"><h3>{title}</h3><Info text={info} open={open} onToggle={() => setOpen(!open)} /></div>
+      <div className="block-head"><h2>{title}</h2><Info text={info} label={title} /></div>
       {children}
     </div>
   )

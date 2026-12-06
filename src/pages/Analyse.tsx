@@ -12,6 +12,7 @@ import { computeManagement } from '../lib/management'
 import { Card } from './Dashboard'
 import { PageHead } from '../components/PageHead'
 import { EmptyState } from '../components/EmptyState'
+import { DownIcon, UpIcon } from '../components/Icons'
 
 type Tab = 'critere' | 'gestion' | 'simulation' | 'sessions'
 type SortKey = 'value' | 'n' | 'wr' | 'net' | 'exp' | 'pf'
@@ -20,7 +21,8 @@ const MIN_KEY = 'backtestapp.minTrades.v2'   // v2 : le seuil par défaut passe 
 const MIN_DEFAULT = 20
 const TAB_KEY = 'backtestapp.analyse.tab'
 const DIM_KEY = 'backtestapp.analyse.dim'
-const TABS: Tab[] = ['critere', 'gestion', 'simulation', 'sessions']
+const TAB_LABELS: [Tab, string][] = [['critere', 'Par critère'], ['gestion', 'R max & BE'], ['simulation', 'Simulation'], ['sessions', 'Comparer les sessions']]
+const TABS: Tab[] = TAB_LABELS.map(([t]) => t)
 const remember = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* stockage indisponible : la vue ne sera pas retenue */ } }
 const recall = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const TOP = 5   // valeurs affichées dans chaque classement
@@ -29,6 +31,15 @@ export function AnalysePage() {
   const { f, setF, sessionIds, trades, totalInPeriod, periodTrades, dims, loading, error } = useTradeFilters()
   const [tab, setTabState] = useState<Tab>(() => { const v = recall(TAB_KEY) as Tab | null; return v && TABS.includes(v) ? v : 'critere' })
   const setTab = (t: Tab) => { setTabState(t); remember(TAB_KEY, t) }
+  // Flèches : on passe à l'onglet voisin et le focus le suit.
+  function onTabKey(e: React.KeyboardEvent) {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    const to = e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : step ? (TABS.indexOf(tab) + step + TABS.length) % TABS.length : -1
+    if (to < 0) return
+    e.preventDefault()
+    setTab(TABS[to])
+    requestAnimationFrame(() => document.getElementById('tab-' + TABS[to])?.focus())
+  }
   const all = useMemo(() => computeStats(trades, f.mode), [trades, f.mode])
   const wait = loading && trades.length === 0
   const [minN, setMinN] = useState(() => Number(recall(MIN_KEY)) || MIN_DEFAULT)
@@ -40,11 +51,11 @@ export function AnalysePage() {
       <FiltersBar f={f} setF={setF} sessionIds={sessionIds} dims={dims} trades={trades} totalInPeriod={totalInPeriod} periodTrades={periodTrades} />
       {error && <p className="error" role="alert">{error}</p>}
       <div className="tabs-row">
-        <div className="tabs" role="group" aria-label="Vues de l'analyse">
-          <button className={tab === 'critere' ? 'on' : ''} aria-pressed={tab === 'critere'} onClick={() => setTab('critere')}>Par critère</button>
-          <button className={tab === 'gestion' ? 'on' : ''} aria-pressed={tab === 'gestion'} onClick={() => setTab('gestion')}>R max & BE</button>
-          <button className={tab === 'simulation' ? 'on' : ''} aria-pressed={tab === 'simulation'} onClick={() => setTab('simulation')}>Simulation</button>
-          <button className={tab === 'sessions' ? 'on' : ''} aria-pressed={tab === 'sessions'} onClick={() => setTab('sessions')}>Comparer les sessions</button>
+        <div className="tabs" role="tablist" aria-label="Vues de l'analyse" onKeyDown={onTabKey}>
+          {TAB_LABELS.map(([t, text]) => (
+            <button key={t} id={'tab-' + t} role="tab" type="button" className={tab === t ? 'on' : ''} aria-selected={tab === t} aria-controls="analyse-panel"
+              tabIndex={tab === t ? 0 : -1} onClick={() => setTab(t)}>{text}</button>
+          ))}
         </div>
         {tab === 'critere' && (
           <label className="inline small muted">Échantillon minimum
@@ -53,7 +64,7 @@ export function AnalysePage() {
           </label>
         )}
       </div>
-      <div className={'dash-body' + (loading ? ' loading' : '')}>
+      <div className={'dash-body' + (loading ? ' loading' : '')} id="analyse-panel" role="tabpanel" aria-labelledby={'tab-' + tab}>
         {tab === 'critere' && (!loading && all.counted === 0
           ? <EmptyState shown={trades.length} inPeriod={totalInPeriod} total={trades.length} sessions={sessionIds.length} />
           : <>
@@ -84,8 +95,10 @@ function ByCriterion({ dims, trades, mode, minN }: { dims: Dimension[]; trades: 
   if (!dim) return null
   const maxAbs = Math.max(0.01, ...groups.filter(g => g.stats.counted >= minN).map(g => Math.abs(g.stats.expectancy ?? 0)))
   const th = (k: SortKey, label: string) => (
-    <th className={'sortable' + (sort.k === k ? ' sorted' : '')} onClick={() => setSort({ k, desc: sort.k === k ? !sort.desc : k !== 'value' })}>
-      {label}{sort.k === k ? (sort.desc ? ' ↓' : ' ↑') : ''}
+    <th className={'sortable' + (sort.k === k ? ' sorted' : '')} aria-sort={sort.k === k ? (sort.desc ? 'descending' : 'ascending') : 'none'}>
+      <button type="button" className="th-btn" onClick={() => setSort({ k, desc: sort.k === k ? !sort.desc : k !== 'value' })}>
+        {label}{sort.k === k && (sort.desc ? <DownIcon /> : <UpIcon />)}
+      </button>
     </th>
   )
 
