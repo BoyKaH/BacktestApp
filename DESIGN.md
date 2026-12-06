@@ -209,7 +209,9 @@ Appliqué par `data-theme=dark`, ou par `prefers-color-scheme: dark` quand le th
 
 En-tête de mesure en pleine largeur : observation à gauche, mesures à droite séparées par des filets verticaux, fermé par le filet d'encre de 2px. Dessous, deux zones de travail : Contexte (fluide) et Résultat (340px, collant à 64px du haut, hauteur limitée à la fenêtre avec défilement interne), espacées de 28px. Le tableau des observations suit en pleine largeur. Gouttière de page 24px (14px sous 900px), écart vertical entre blocs 20px.
 
-Le Contexte commence par une rangée de base en grille (date 150px, heure 110px, sens, liens), puis les critères en colonnes CSS de 280px (écart 28px, chaque critère insécable, 18px entre critères). Toutes les options sont visibles ; rien n'est replié.
+Toutes les pages partagent le même bord : contenu aligné à gauche sur la gouttière de 24px, en-tête à 22px du haut, 20px entre blocs. Changer d'onglet ne déplace jamais le titre. La Saisie occupe toute la largeur ; Dashboard et Analyse s'arrêtent à 1488px ; Sessions et Colonnes, qui sont des listes, à 1048px.
+
+Le Contexte commence par une rangée de base en grille (date 150px, heure 110px, sens, liens), puis le registre des critères : colonnes CSS de 290px (écart 32px), chaque critère insécable et ouvert par un filet doux (10px au-dessus du libellé, 8px jusqu'aux pastilles, 18px avant le filet suivant). Un critère en matrice coupe les colonnes et passe en pleine largeur (`column-span: all`) à sa place dans l'ordre : les critères qui le précèdent se répartissent au-dessus, les suivants en dessous. Toutes les options sont visibles ; rien n'est replié.
 
 Points de rupture de la Saisie : à 1100px le Résultat passe à 300px et les liens descendent sur leur propre ligne ; à 900px la gouttière se resserre, les mesures passent en grille 2 × 2 sans filets, la barre supérieure n'est plus collante et le Résultat colle à 12px ; sous 720px le Résultat s'empile sous le Contexte. Le mobile n'est pas tranché.
 
@@ -241,11 +243,11 @@ Angles presque droits, deux rayons seulement : 4px pour tout ce qui est surface 
 - **Hover / Focus:** la bordure fonce vers graphite pâle au survol ; focus par anneau cobalt de 2px décalé de 2px.
 
 ### Chips
-- **Style:** fond teinte papier, filet en bordure, texte graphite 13px, padding 4px 10px, angles 4px. Le survol passe le texte en encre.
+- **Style:** fond teinte papier, filet en bordure, texte encre 13px aligné à gauche, hauteur minimale 30px, padding 4px 11px, 6px entre pastilles, angles 4px. Au repos, le libellé est lisible à pleine encre ; le survol fonce la bordure.
 - **State:** cochée = lavis cobalt, bordure et texte cobalt, 600. Exposée par `aria-pressed`.
 - **Raccourcis:** une touche (`kbd` 11px, 600, filet de 3px) suit le libellé et agit quand le groupe a le focus ; elle passe en cobalt avec la pastille cochée.
 - **Clavier:** un arrêt de tabulation par groupe, flèches, Début et Fin entre pastilles, Espace pour cocher.
-- **Grille groupée:** quand six options ou plus partagent un préfixe « Groupe — Option », une ligne par préfixe avec un libellé de 62px en graphite 12px.
+- **Matrice:** quand six options ou plus partagent un préfixe « Groupe — Option » (timeframe — type de POI), elles forment une matrice : une ligne par préfixe (libellé graphite 12px 600), une colonne par suffixe dans l'ordre de première apparition. Un même type tombe toujours dans la même colonne ; une case absente reste vide. Les lignes ne passent jamais à la ligne ; les options sans préfixe ferment la matrice sur une ligne « Autres ». Sous 720px, chaque ligne devient une rangée de pastilles qui passe à la ligne, en retrait de 64px sous son libellé.
 
 ### Cards / Containers
 - **Panneau Résultat:** feuille, bordure d'encre de 1px, angles 4px, padding 16px, écart interne 14px. Se termine par l'aperçu R obtenu / R sans BE entre deux filets, puis le bouton d'enregistrement.

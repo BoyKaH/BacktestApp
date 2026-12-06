@@ -72,16 +72,27 @@ export function Chips({ options, value, onChange, multiple, exclusive = [], shor
       groups.set(g, [...(groups.get(g) ?? []), o])
     }
     const rest = options.filter(o => !o.includes(SEP))
+    const tail = (o: string) => o.slice(o.indexOf(SEP) + SEP.length)
+    // Matrice : une ligne par préfixe (timeframe), une colonne par suffixe (type),
+    // dans l'ordre de première apparition. Une même option tombe toujours dans la même colonne.
+    const cols: string[] = []
+    for (const opts of groups.values()) for (const o of opts) if (!cols.includes(tail(o))) cols.push(tail(o))
     // ordre de focus = ordre d'affichage
     return (
-      <div className="chip-grid" ref={ref} onKeyDown={onKeyDown}>
-        {[...groups].map(([g, opts]) => (
-          <div key={g} className="chip-row">
-            <span className="chip-row-label" aria-hidden="true">{g}</span>
-            <div className="chips">{opts.map(o => chip(o, o.slice(o.indexOf(SEP) + SEP.length)))}</div>
+      <div className="chip-matrix" ref={ref} onKeyDown={onKeyDown}
+        style={{ gridTemplateColumns: `max-content repeat(${cols.length}, max-content)` }}>
+        {[...groups].map(([g, opts], row) => (
+          <div key={g} className="chip-mrow" role="presentation">
+            <span className="chip-row-label" aria-hidden="true" style={{ gridRow: row + 1, gridColumn: 1 }}>{g}</span>
+            {opts.map(o => <span key={o} className="chip-cell" style={{ gridRow: row + 1, gridColumn: cols.indexOf(tail(o)) + 2 }}>{chip(o, tail(o))}</span>)}
           </div>
         ))}
-        {rest.length > 0 && <div className="chip-row"><span className="chip-row-label" aria-hidden="true">Autres</span><div className="chips">{rest.map(o => chip(o))}</div></div>}
+        {rest.length > 0 && (
+          <div className="chip-mrow" role="presentation">
+            <span className="chip-row-label" aria-hidden="true" style={{ gridRow: groups.size + 1, gridColumn: 1 }}>Autres</span>
+            <div className="chips" style={{ gridRow: groups.size + 1, gridColumn: '2 / -1' }}>{rest.map(o => chip(o))}</div>
+          </div>
+        )}
       </div>
     )
   }

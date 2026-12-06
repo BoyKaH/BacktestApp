@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import type { TradeInput } from '../lib/api'
 import { rObtenu, rSansBe } from '../lib/r'
 import type { CustomValue, Field, Outcome, OutcomeNoBe, Trade } from '../lib/types'
-import { Chips, isEmpty, ValueInput } from './ValueInput'
+import { Chips, isEmpty, isGrouped, ValueInput } from './ValueInput'
 
 interface Draft {
   trade_date: string
@@ -219,7 +219,8 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
           : (
             <div className="criteria">
               {fields.map(f => (
-                <Group key={f.id} fieldKey={f.id} label={f.label + (f.required ? ' *' : '')} invalid={invalid.has(f.id)}>
+                <Group key={f.id} fieldKey={f.id} label={f.label + (f.required ? ' *' : '')} invalid={invalid.has(f.id)}
+                  wide={(f.type === 'select' || f.type === 'multiselect') && isGrouped(f.options)}>
                   {labelId => <ValueInput field={f} labelId={labelId} value={d.custom[f.id]} onChange={v => setCustom(f.id, v)} />}
                 </Group>
               ))}
@@ -280,15 +281,16 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
 }
 
 // Intitulé relié à son groupe de pastilles ou à son champ, pour les lecteurs d'écran.
-function Group({ label, fieldKey, invalid, children }: {
+function Group({ label, fieldKey, invalid, wide, children }: {
   label: string
   fieldKey: string
   invalid?: boolean
+  wide?: boolean
   children: ReactNode | ((labelId: string) => ReactNode)
 }) {
   const id = useId()
   return (
-    <div className={'fld' + (invalid ? ' invalid' : '')} role="group" aria-labelledby={id} data-field={fieldKey}>
+    <div className={'fld' + (wide ? ' wide' : '') + (invalid ? ' invalid' : '')} role="group" aria-labelledby={id} data-field={fieldKey}>
       <span id={id}>{label}{invalid && <span className="fld-flag"> · à compléter</span>}</span>
       {typeof children === 'function' ? children(id) : children}
     </div>
