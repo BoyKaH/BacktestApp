@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
+import { authMessage } from '../lib/errors'
 
 export function Auth() {
   const [mode, setMode] = useState<'login' | 'signup'>('login')
@@ -16,7 +17,7 @@ export function Auth() {
       ? await supabase.auth.signInWithPassword({ email, password })
       : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + window.location.pathname } })
     setBusy(false)
-    if (error) setMsg({ kind: 'error', text: error.message })
+    if (error) setMsg({ kind: 'error', text: authMessage(error.message) })
     else if (mode === 'signup' && !data.session) setMsg({ kind: 'info', text: 'Compte créé. Confirme ton e-mail puis connecte-toi.' })
   }
 

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { buildDimensions, type Dimension } from './breakdown'
 import { listFields, listTrades } from './api'
+import { explain } from './errors'
+import { nTrades } from './format'
 import { useSessions } from './activeSession'
 import type { RMode } from './stats'
 import type { Field, Trade } from './types'
@@ -30,10 +32,10 @@ export function useTradeFilters() {
   }, [f.sessionIds, sessions, activeId])
 
   useEffect(() => { localStorage.setItem(KEY, JSON.stringify(f)) }, [f])
-  useEffect(() => { listFields().then(setFields).catch(e => setError(e.message)) }, [])
+  useEffect(() => { listFields().then(setFields).catch(e => setError(explain('charger les colonnes', e))) }, [])
   useEffect(() => {
     setLoading(true)
-    listTrades(sessionIds).then(t => { setTrades(t); setError(null) }).catch(e => setError(e.message)).finally(() => setLoading(false))
+    listTrades(sessionIds).then(t => { setTrades(t); setError(null) }).catch(e => setError(explain('charger les trades', e))).finally(() => setLoading(false))
   }, [sessionIds])
 
   const dims = useMemo(() => buildDimensions(fields.filter(x => x.active)), [fields])
@@ -115,7 +117,7 @@ function CriteriaFilter({ f, setF, dims, shown, total, periodTrades }: { f: Filt
 
   return (
     <div className="filter-group criteria-group" ref={ref}>
-      <span className="muted small">Critères{active.length > 0 && ` · ${shown} trade(s) sur ${total}`}</span>
+      <span className="muted small">Critères{active.length > 0 && ` · ${nTrades(shown)} sur ${total}`}</span>
       <div className="chips">
         {active.map(([k, v]) => {
           const d = dims.find(x => x.key === k)!

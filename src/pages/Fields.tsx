@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { createField, deleteField, listFields, loadTemplate, renameOptionInTrades, updateField } from '../lib/api'
 import { DownIcon, GripIcon, UpIcon, XIcon } from '../components/Icons'
 import { PageHead } from '../components/PageHead'
+import { explain } from '../lib/errors'
 import { FIELD_TYPE_LABELS, type Field, type FieldType } from '../lib/types'
 
 const hasOptions = (t: FieldType) => t === 'select' || t === 'multiselect'
@@ -16,11 +17,11 @@ export function FieldsPage() {
     setFields(await listFields())
     setLoading(false)
   }, [])
-  useEffect(() => { reload().catch(e => setError(e.message)) }, [reload])
+  useEffect(() => { reload().catch(e => setError(explain('charger les colonnes', e))) }, [reload])
 
   async function run(fn: () => Promise<unknown>) {
     setError(null)
-    try { await fn(); await reload() } catch (e) { setError((e as Error).message) }
+    try { await fn(); await reload() } catch (e) { setError(explain('enregistrer ce changement', e)) }
   }
 
   const [dragId, setDragId] = useState<string | null>(null)

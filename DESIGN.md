@@ -265,6 +265,12 @@ Angles presque droits, deux rayons seulement : 4px pour tout ce qui est surface 
 ### Navigation
 - **Barre:** coque d'encre, padding 8px 24px, collante. Nom de l'app en 700. Onglets en encre pâle (on-ink-muted), padding 6px 12px, angles 4px ; survol en on-ink ; actif = remplissage encre relevée, sans barre ni soulignement. Ce remplissage est un seul élément (`.nav-puck`) qui glisse d'un onglet à l'autre à chaque changement de page : transform, largeur et hauteur en 340ms `cubic-bezier(0.16, 1, 0.3, 1)`, première pose sans transition ; il ne glisse qu'à un changement de page et se recale sans glisser quand le menu change de taille (fenêtre, passage sur deux lignes) ; le libellé du nouvel onglet s'éclaire avec 120ms de retard pour arriver avec le fond ; sous `prefers-reduced-motion`, il saute sans glisser. La bascule de thème fait un fondu de 220ms (View Transitions) quand le navigateur le permet, sauf en mouvement réduit. À droite : sélecteur de session sur fond encre relevée, bascule de thème Auto / Clair / Sombre.
 
+### Critères vides
+Laisser un critère vide est permis (parfois il n'y a rien à mettre) ; l'interface rappelle seulement ceux qui le sont, au cas où. Sans rouge ni ocre : ce n'est ni une erreur ni un résultat.
+- **Marque d'état:** avant chaque libellé de critère, un anneau de 8px (filet 1,5px graphite pâle) tant qu'il est vide, un point cobalt plein dès qu'il a une réponse. Le libellé d'un critère renseigné passe en graphite 500 ; un critère vide garde son libellé en encre 600, donc ce qui reste à voir ressort à mesure que le formulaire se remplit. Les lecteurs d'écran entendent « (vide) ».
+- **Compteur:** dans l'en-tête Contexte, « 4 / 16 renseignés » (chiffres en Plex Mono).
+- **Rappel avant l'enregistrement:** au-dessus du bouton, « Laissés vides (12) : » suivi des quatre premiers critères vides en liens cobalt (un clic met le focus sur le critère), puis « et 8 autres, marqués d'un anneau vide ». Quand tout est rempli : « Tous les critères sont renseignés. » Les critères obligatoires manquants restent gérés par « À compléter », qui prend la place du rappel.
+
 ### Le trade qui se pose (signature de mouvement)
 Le seul grand moment de l'app, sur le geste répété le plus souvent. Quand un enregistrement réussit, une fiche d'observation (« n° 13 · Long · TP · +2 R » : n° et R en Plex Mono 600, sens en graphite, étiquette d'issue) quitte le bouton d'enregistrement : elle apparaît en se soulevant (10px, inclinaison de -1,2°, 20 % du temps), puis vole en expo-out (`cubic-bezier(.16, 1, .3, 1)`) se poser sur sa ligne du tableau, à sa hauteur, et s'efface pendant que la ligne flashe en vert. Si la ligne est hors de l'écran, la fiche rejoint le n° d'observation en rétrécissant de moitié ; si les deux sont hors de vue, elle se soulève de 28px et s'efface sur place. 680ms (520ms sur place), Web Animations, aucune attente : le trade est déjà enregistré et le focus déjà rendu au Sens. Mouvement réduit ou navigateur sans `Element.animate` : pas de fiche. Module `lib/landing.ts`.
 
@@ -297,6 +303,8 @@ L'observation en cours (« Observation n° 13 » en display), le nom de la séan
 ## Do's and Don'ts
 
 ### Do:
+- **Do** écrire une erreur en trois temps : ce qui a échoué (« Impossible de charger les trades. »), pourquoi quand on le sait, et quoi faire (« vérifie ta connexion internet, puis réessaie »). Le texte technique du serveur n'apparaît jamais seul (`lib/errors.ts`).
+- **Do** accorder les pluriels (« 1 trade », « 3 trades ») ; jamais de « trade(s) ».
 - **Do** écrire chaque chiffre agrégé avec son n et, s'il existe, son intervalle : « valeur · n = 21 · [41–80 %] ».
 - **Do** numéroter les trades comme des observations (« Observation n° N ») et garder le numéro comme plus grand élément de la page.
 - **Do** composer chaque chiffre de mesure en IBM Plex Mono, avec chiffres tabulaires.

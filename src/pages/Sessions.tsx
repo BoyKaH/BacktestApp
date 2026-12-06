@@ -3,6 +3,7 @@ import { countTradesBySession, createSession, deleteSession, updateSession, type
 import { useSessions } from '../lib/activeSession'
 import type { Session } from '../lib/types'
 import { PageHead } from '../components/PageHead'
+import { explain } from '../lib/errors'
 import { OutcomeBar, OutcomeCounts } from '../components/Outcomes'
 
 const ZERO: SessionCount = { n: 0, tp: 0, sl: 0, be: 0 }
@@ -30,11 +31,11 @@ export function SessionsPage() {
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
 
-  useEffect(() => { countTradesBySession().then(setCounts).catch(e => setError(e.message)) }, [sessions])
+  useEffect(() => { countTradesBySession().then(setCounts).catch(e => setError(explain('compter les trades des sessions', e))) }, [sessions])
 
   async function run(fn: () => Promise<unknown>) {
     setError(null)
-    try { await fn(); await reload() } catch (e) { setError((e as Error).message) }
+    try { await fn(); await reload() } catch (e) { setError(explain('enregistrer ce changement', e)) }
   }
 
   async function add(e: FormEvent) {
@@ -52,7 +53,7 @@ export function SessionsPage() {
     if (!counts) return
     const n = counts[s.id]?.n ?? 0
     const ok = window.confirm(n > 0
-      ? `Supprimer « ${s.name} » et ses ${n} trade(s) ? C'est définitif.`
+      ? `Supprimer « ${s.name} » et ${n > 1 ? `ses ${n} trades` : 'son trade'} ? C'est définitif.`
       : `Supprimer « ${s.name} » ?`)
     if (ok) await run(() => deleteSession(s.id))
   }
@@ -66,7 +67,7 @@ export function SessionsPage() {
       <form className="card row-form" onSubmit={add}>
         <input aria-label="Nom de la session" placeholder="Nom de la session, ex. NQ Janvier 2026" value={name} onChange={e => setName(e.target.value)} />
         <input aria-label="Description de la session" placeholder="Description (optionnel)" value={description} onChange={e => setDescription(e.target.value)} />
-        <button className="primary" disabled={!name.trim()}>Créer</button>
+        <button className="primary" disabled={!name.trim()}>Créer la session</button>
       </form>
       {error && <p className="error" role="alert">{error}</p>}
 

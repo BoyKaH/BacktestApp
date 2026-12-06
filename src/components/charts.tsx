@@ -219,7 +219,7 @@ export function CalendarHeatmap({ days }: { days: Map<string, { r: number; n: nu
                 const a = d ? 0.15 + 0.3 * Math.min(1, Math.abs(d.r) / maxAbs) : 0
                 const bg = !d ? undefined : d.r > 0 ? `color-mix(in srgb, var(--pos) ${Math.round(a * 100)}%, var(--surface))` : d.r < 0 ? `color-mix(in srgb, var(--neg) ${Math.round(a * 100)}%, var(--surface))` : 'var(--rule)'
                 return <span key={key} className={'cal-day' + (d ? ' has' : '')} style={{ background: bg }}
-                  title={d ? `${i + 1}/${m} : ${fmt(d.r)} R · ${d.n} trade(s)` : undefined}>{i + 1}</span>
+                  title={d ? `${i + 1}/${m} : ${fmt(d.r)} R · ${d.n} trade${d.n > 1 ? 's' : ''}` : undefined}>{i + 1}</span>
               })}
             </div>
           </div>

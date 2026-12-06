@@ -10,6 +10,7 @@ import { computeStats } from '../lib/stats'
 import { pct, rf, tone } from '../lib/format'
 import { Roll } from '../components/Roll'
 import { flySlip, type Slip } from '../lib/landing'
+import { explain } from '../lib/errors'
 
 export function SaisiePage() {
   const { sessions, activeId, loaded: sessionsLoaded } = useSessions()
@@ -34,7 +35,7 @@ export function SaisiePage() {
     setEditing(null)
     setStatus(null)
     setLoaded(false)
-    reload().catch(e => setError(e.message))
+    reload().catch(e => setError(explain('charger les trades de la session', e)))
   }, [reload])
 
   useEffect(() => () => window.clearTimeout(flashTimer.current), [])
@@ -86,7 +87,7 @@ export function SaisiePage() {
       await deleteTrade(t.id)
       if (editing?.id === t.id) setEditing(null)
       await reload()
-    } catch (e) { setError((e as Error).message) }
+    } catch (e) { setError(explain("supprimer l'observation", e)) }
   }
 
   return (

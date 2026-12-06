@@ -109,7 +109,7 @@ export function Layout() {
           <button type="button" onClick={cycleTheme} aria-label={`Thème : ${THEME_LABEL[theme]}. Passer à ${THEME_LABEL[NEXT[theme]]}`}>
             Thème : {THEME_LABEL[theme]}
           </button>
-          <button type="button" onClick={() => supabase.auth.signOut()}>Déconnexion</button>
+          <button type="button" onClick={() => supabase.auth.signOut()}>Se déconnecter</button>
         </div>
       </header>
       <main><Outlet /></main>

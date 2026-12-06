@@ -71,7 +71,7 @@ export function DashboardPage() {
           <Card title="R par mois" info="Somme des R de chaque mois.">
             <BarChart height={180} empty="Aucun trade résolu" data={s.months.map(m => ({
               label: m.label, value: m.r,
-              tip: <><b>{rf(m.r)}</b><span>{m.label} · {m.trades} trade(s)</span><span>WR {m.wins + m.losses ? Math.round(m.wins / (m.wins + m.losses) * 100) + ' %' : '—'}</span></>,
+              tip: <><b>{rf(m.r)}</b><span>{m.label} · {m.trades} trade{m.trades > 1 ? 's' : ''}</span><span>WR {m.wins + m.losses ? Math.round(m.wins / (m.wins + m.losses) * 100) + ' %' : '—'}</span></>,
             }))} />
           </Card>
         </div>

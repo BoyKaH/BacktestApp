@@ -228,7 +228,7 @@ function Gestion({ trades }: { trades: Trade[] }) {
     <>
       <p className="muted">
         Basé sur le champ « R max observé » : le plus haut atteint en faveur du trade avant le SL ou la fin d'observation.
-        {' '}{m.withRMax} trade(s) sur {m.resolved} ont un R max renseigné.
+        {' '}{m.withRMax} trade{m.withRMax > 1 ? 's' : ''} sur {m.resolved} {m.withRMax > 1 ? 'ont' : 'a'} un R max renseigné.
       </p>
       <div className="charts one">
         <Card title="Et si je sortais ailleurs ?" info="TP fixe : même cible X R pour tous les trades. % de mon R target : chaque trade sort à X % de la cible que tu avais prévue (100 % = ta cible, au-delà = viser plus loin). Un trade est gagnant si son R max atteint la cible, sinon il est compté au SL (-1 R). Seuls les trades avec un R max renseigné comptent." wide>

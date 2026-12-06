@@ -4,6 +4,7 @@ import type { TradeInput } from '../lib/api'
 import { rObtenu, rSansBe } from '../lib/r'
 import type { CustomValue, Field, Outcome, OutcomeNoBe, Trade } from '../lib/types'
 import { Chips, isEmpty, isGrouped, ValueInput } from './ValueInput'
+import { explain } from '../lib/errors'
 
 interface Draft {
   trade_date: string
@@ -20,6 +21,9 @@ interface Draft {
 }
 
 const today = () => new Date().toLocaleDateString('sv-SE') // AAAA-MM-JJ
+
+// Au-delà, la liste des critères vides renverrait le bouton d'enregistrement trop bas.
+const SHOWN_BLANKS = 4
 
 function emptyDraft(keep?: Partial<Draft>): Draft {
   return {
@@ -116,6 +120,9 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
   const rTarget = Number(d.r_target.replace(',', '.'))
   const preview = d.outcome && rTarget > 0 ? { outcome: d.outcome, r_target: rTarget, outcome_no_be: d.outcome_no_be } : null
   const invalid = new Set(missing.map(m => m.key))
+  // Critères laissés vides : pas une erreur (parfois il n'y a rien à mettre), un rappel au cas où.
+  const blanks = fields.filter(f => isEmpty(d.custom[f.id]))
+  const optionalBlanks = blanks.filter(f => !f.required)
 
   function focusField(key: string) {
     const box = formRef.current?.querySelector(`[data-field="${key}"]`)
@@ -175,7 +182,7 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
         requestAnimationFrame(() => focusField('direction'))
       }
     } catch (err) {
-      setFailure(`L'enregistrement a échoué, ton brouillon est gardé. ${(err as Error).message}`)
+      setFailure(`${explain('enregistrer le trade', err)} Ton brouillon est gardé : rien n'est perdu.`)
     } finally {
       setBusy(false)
     }
@@ -186,9 +193,13 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
       onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit() } }}>
       <section className="contexte" aria-labelledby="ctx-title">
         <div className="sec-head">
-          <h2 id="ctx-title" className="sec-title">Contexte</h2>
+          <h2 id="ctx-title" className="sec-title">
+            Contexte
+            {fields.length > 0 && <span className="sec-count"><span className="num">{fields.length - blanks.length} / {fields.length}</span> renseignés</span>}
+          </h2>
           {!editing && (
-            <button type="button" className="quiet" disabled={!lastTrade} onClick={reuseContext}>
+            <button type="button" className="quiet" disabled={!lastTrade} onClick={reuseContext}
+              title={lastTrade ? 'Recopie les critères du dernier trade de la session' : "Aucun trade dans cette session pour l'instant"}>
               Reprendre le contexte du trade précédent
             </button>
           )}
@@ -219,7 +230,7 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
           : (
             <div className="criteria">
               {fields.map(f => (
-                <Group key={f.id} fieldKey={f.id} label={f.label + (f.required ? ' *' : '')} invalid={invalid.has(f.id)}
+                <Group key={f.id} fieldKey={f.id} label={f.label + (f.required ? ' *' : '')} invalid={invalid.has(f.id)} blank={isEmpty(d.custom[f.id])}
                   wide={(f.type === 'select' || f.type === 'multiselect') && isGrouped(f.options)}>
                   {labelId => <ValueInput field={f} labelId={labelId} value={d.custom[f.id]} onChange={v => setCustom(f.id, v)} />}
                 </Group>
@@ -260,6 +271,19 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
           <span>R sans BE <b className={preview && (rSansBe(preview) ?? 0) < 0 ? 'neg' : preview ? 'pos' : ''}>{fmtR(preview && rSansBe(preview))}</b></span>
         </div>
 
+        {fields.length > 0 && missing.length === 0 && (
+          optionalBlanks.length === 0
+            ? <p className="blanks done">Tous les critères sont renseignés.</p>
+            : (
+              <p className="blanks">
+                <span className="blanks-lead">Laissé{optionalBlanks.length > 1 ? 's' : ''} vide{optionalBlanks.length > 1 ? 's' : ''} ({optionalBlanks.length}) :</span>{' '}
+                {optionalBlanks.slice(0, SHOWN_BLANKS).map((f, i) => (
+                  <span key={f.id}>{i > 0 && ', '}<button type="button" className="link blank-link" onClick={() => focusField(f.id)}>{f.label}</button></span>
+                ))}
+                {optionalBlanks.length > SHOWN_BLANKS && <> et {optionalBlanks.length - SHOWN_BLANKS} autre{optionalBlanks.length - SHOWN_BLANKS > 1 ? 's' : ''}, marqués d'un anneau vide.</>}
+              </p>
+            )
+        )}
         {missing.length > 0 && (
           <p className="error" role="alert">
             À compléter :{' '}
@@ -274,24 +298,32 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
           {busy ? 'Enregistrement…' : editing ? 'Enregistrer les modifications' : `Ajouter à « ${sessionName} »`}
         </button>
         {editing && <button type="button" className="link" onClick={onCancelEdit}>Annuler la modification</button>}
-        <p className="hint">Ctrl + Entrée pour valider · flèches pour parcourir les options</p>
+        <p className="hint">
+          <kbd>Ctrl</kbd> + <kbd>Entrée</kbd> ajoute le trade · <kbd>Tab</kbd> passe au critère suivant · flèches pour parcourir les options · la lettre affichée sur une pastille la coche directement
+        </p>
       </aside>
     </form>
   )
 }
 
 // Intitulé relié à son groupe de pastilles ou à son champ, pour les lecteurs d'écran.
-function Group({ label, fieldKey, invalid, wide, children }: {
+function Group({ label, fieldKey, invalid, wide, blank, children }: {
   label: string
   fieldKey: string
   invalid?: boolean
   wide?: boolean
+  blank?: boolean   // critère sans réponse : anneau vide ; avec réponse : point cobalt
   children: ReactNode | ((labelId: string) => ReactNode)
 }) {
   const id = useId()
   return (
-    <div className={'fld' + (wide ? ' wide' : '') + (invalid ? ' invalid' : '')} role="group" aria-labelledby={id} data-field={fieldKey}>
-      <span id={id}>{label}{invalid && <span className="fld-flag"> · à compléter</span>}</span>
+    <div className={'fld' + (wide ? ' wide' : '') + (invalid ? ' invalid' : '') + (blank === undefined ? '' : blank ? ' blank' : ' answered')} role="group" aria-labelledby={id} data-field={fieldKey}>
+      <span id={id}>
+        {blank !== undefined && <span className="fld-mark" aria-hidden="true" />}
+        {label}
+        {blank && !invalid && <span className="sr-only"> (vide)</span>}
+        {invalid && <span className="fld-flag"> · à compléter</span>}
+      </span>
       {typeof children === 'function' ? children(id) : children}
     </div>
   )
