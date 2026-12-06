@@ -201,3 +201,7 @@ table.trades { border-collapse: collapse; font-size: 13px; white-space: nowrap; 
 .two-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .compare td.best { color: var(--green); font-weight: 700; }
 .compare th { min-width: 120px; }
+.sim-summary { display: flex; gap: 24px; flex-wrap: wrap; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+.sim-summary b { color: var(--text); }
+.sim-summary b.pos { color: var(--green); } .sim-summary b.neg { color: var(--red); }
+.charts.one { grid-template-columns: 1fr; }

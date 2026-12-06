@@ -5,10 +5,11 @@ import { nf, pct, rf, tone } from '../lib/format'
 import { useSessions } from '../lib/activeSession'
 import { computeStats, type RMode, type Stats } from '../lib/stats'
 import type { Trade } from '../lib/types'
-import { LineChart } from '../components/charts'
+import { BarChart, LineChart } from '../components/charts'
+import { computeManagement } from '../lib/management'
 import { Card } from './Dashboard'
 
-type Tab = 'critere' | 'top' | 'sessions'
+type Tab = 'critere' | 'top' | 'gestion' | 'sessions'
 type SortKey = 'value' | 'n' | 'wr' | 'net' | 'exp' | 'pf'
 
 const MIN_KEY = 'backtestapp.minTrades'
@@ -27,9 +28,10 @@ export function AnalysePage() {
         <div className="tabs">
           <button className={tab === 'critere' ? 'on' : ''} onClick={() => setTab('critere')}>Par critère</button>
           <button className={tab === 'top' ? 'on' : ''} onClick={() => setTab('top')}>Meilleurs / pires</button>
+          <button className={tab === 'gestion' ? 'on' : ''} onClick={() => setTab('gestion')}>R max & BE</button>
           <button className={tab === 'sessions' ? 'on' : ''} onClick={() => setTab('sessions')}>Comparer les sessions</button>
         </div>
-        {tab !== 'sessions' && (
+        {(tab === 'critere' || tab === 'top') && (
           <label className="inline small muted">Échantillon minimum
             <input type="number" min={1} value={minN} style={{ width: 64 }}
               onChange={e => { const v = Math.max(1, Number(e.target.value) || 1); setMinN(v); localStorage.setItem(MIN_KEY, String(v)) }} /> trades
@@ -39,6 +41,7 @@ export function AnalysePage() {
       <div className={'dash-body' + (loading ? ' loading' : '')}>
         {tab === 'critere' && <ByCriterion dims={dims} trades={trades} mode={f.mode} minN={minN} />}
         {tab === 'top' && <TopFlop dims={dims} trades={trades} mode={f.mode} minN={minN} />}
+        {tab === 'gestion' && <Gestion trades={trades} />}
         {tab === 'sessions' && <CompareSessions trades={trades} sessionIds={sessionIds} mode={f.mode} onAll={ids => setF({ ...f, sessionIds: ids })} />}
       </div>
     </div>
@@ -205,4 +208,59 @@ function CompareSessions({ trades, sessionIds, mode, onAll }: { trades: Trade[];
       </div>
     </>
   )
+}
+
+function Gestion({ trades }: { trades: Trade[] }) {
+  const m = useMemo(() => computeManagement(trades), [trades])
+  const best = m.sims.length ? m.sims.reduce((a, b) => (b.expectancy > a.expectancy ? b : a)) : null
+  return (
+    <>
+      <p className="muted">
+        Basé sur le champ « R max observé » : le plus haut atteint en faveur du trade avant le SL ou la fin d'observation.
+        {' '}{m.withRMax} trade(s) sur {m.resolved} ont un R max renseigné.
+      </p>
+      <div className="charts one">
+        <Card title="Et si mon TP était fixe ?" info="Pour chaque cible X, un trade est compté gagnant (+X R) si son R max a atteint X, sinon perdant (-1 R). Seuls les trades avec un R max renseigné sont pris en compte. Hypothèse : sous la cible, le trade finit au SL." wide>
+          {m.sims.length === 0
+            ? <p className="muted">Renseigne le R max observé de tes trades pour voir la simulation.</p>
+            : <>
+                <div className="sim-summary">
+                  <span>Meilleure cible : <b className="pos">{nf(best!.target)} R</b></span>
+                  <span>Expectancy simulée : <b className={tone(best!.expectancy)}>{rf(best!.expectancy)}</b></span>
+                  <span>Expectancy réelle (mêmes trades) : <b className={tone(m.actualExpectancy)}>{rf(m.actualExpectancy)}</b></span>
+                </div>
+                <BarChart height={200} data={m.sims.map(x => ({
+                  label: nf(x.target) + 'R', value: x.expectancy,
+                  tip: <><b>{rf(x.expectancy)} / trade</b><span>TP à {nf(x.target)} R</span><span>WR {pct(x.winRate)} · {x.wins}W {x.losses}L</span><span>Net {rf(x.netR)}</span></>,
+                }))} />
+                <p className="muted small">Hauteur des barres : expectancy (R moyen par trade) pour chaque cible.</p>
+              </>}
+        </Card>
+      </div>
+      <div className="blocks">
+        <Card title="Gagnants : ce que tu laisses" info="Sur les trades TP avec un R max. R laissé = R max − R target. Efficacité de sortie = R target ÷ R max (100 % = sortie au plus haut).">
+          <Row label="Trades TP" value={String(m.tpCount)} />
+          <Row label="R max moyen des gagnants" value={rf(m.avgRMaxWinners)} />
+          <Row label="R laissé sur la table (moyenne)" value={rf(m.avgLeftOnTable)} />
+          <Row label="Efficacité de sortie" value={pct(m.exitEfficiency)} />
+        </Card>
+        <Card title="Perdants : jusqu'où ils sont allés" info="Sur les trades SL avec un R max. Un SL qui est d'abord allé à +1 R ou plus aurait pu être protégé par un BE à 1 R.">
+          <Row label="Trades SL" value={String(m.slCount)} />
+          <Row label="R max moyen avant le SL" value={rf(m.avgRMaxLosers)} />
+          <Row label="SL passés par +1 R avant" value={m.losersWithRMax ? `${m.losersReached1R} / ${m.losersWithRMax} (${pct(m.losersReached1R / m.losersWithRMax)})` : '—'} />
+        </Card>
+        <Card title="Bilan de tes BE" info="Compare chaque BE à son « issue sans BE ». Un BE qui serait parti au SL t'a sauvé 1 R ; un BE qui serait allé au TP t'a coûté le R target. Effet net = R avec BE − R sans BE.">
+          <Row label="Trades BE" value={String(m.beCount)} />
+          <Row label="SL évités" value={`${m.beSavedSL} (+${nf(m.beSavedSL)} R)`} cls="pos" />
+          <Row label="TP manqués" value={`${m.beMissedTP} (-${nf(m.beMissedR)} R)`} cls="neg" />
+          {m.beUnknown > 0 && <Row label="Issue sans BE non renseignée" value={String(m.beUnknown)} />}
+          <Row label="Effet net du BE" value={rf(m.beNetEffect)} cls={tone(m.beNetEffect)} />
+        </Card>
+      </div>
+    </>
+  )
+}
+
+function Row({ label, value, cls = '' }: { label: string; value: string; cls?: string }) {
+  return <div className="stat-row"><span className="muted">{label}</span><b className={cls}>{value}</b></div>
 }
