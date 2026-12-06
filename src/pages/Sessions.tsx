@@ -1,13 +1,30 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { countTradesBySession, createSession, deleteSession, updateSession } from '../lib/api'
+import { countTradesBySession, createSession, deleteSession, updateSession, type SessionCount } from '../lib/api'
 import { useSessions } from '../lib/activeSession'
 import type { Session } from '../lib/types'
 import { PageHead } from '../components/PageHead'
+import { OutcomeBar, OutcomeCounts } from '../components/Outcomes'
+
+const ZERO: SessionCount = { n: 0, tp: 0, sl: 0, be: 0 }
+
+// Mesure de ligne : le nombre de trades, puis leur répartition TP / SL / BE.
+function RowMeasure({ c }: { c: SessionCount | null }) {
+  if (!c) return <div className="row-measure"><p><span className="num">…</span> trades</p></div>
+  return (
+    <div className="row-measure">
+      <p><span className="num">{c.n}</span> trade{c.n > 1 ? 's' : ''}</p>
+      {c.n > 0 && <>
+        <OutcomeBar win={c.tp} loss={c.sl} be={c.be} />
+        <p className="small"><OutcomeCounts win={c.tp} loss={c.sl} be={c.be} labels={['TP', 'SL', 'BE']} /></p>
+      </>}
+    </div>
+  )
+}
 
 export function SessionsPage() {
   const { sessions, loaded, activeId, setActiveId, reload } = useSessions()
   const archivedN = sessions.filter(s => s.archived).length
-  const [counts, setCounts] = useState<Record<string, number> | null>(null)
+  const [counts, setCounts] = useState<Record<string, SessionCount> | null>(null)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -33,7 +50,7 @@ export function SessionsPage() {
 
   async function remove(s: Session) {
     if (!counts) return
-    const n = counts[s.id] ?? 0
+    const n = counts[s.id]?.n ?? 0
     const ok = window.confirm(n > 0
       ? `Supprimer « ${s.name} » et ses ${n} trade(s) ? C'est définitif.`
       : `Supprimer « ${s.name} » ?`)
@@ -69,7 +86,7 @@ export function SessionsPage() {
                     {s.description && <div className="muted">{s.description}</div>}
                     <div className="muted small">créée le {new Date(s.created_at).toLocaleDateString('fr-FR')}</div>
                   </div>
-                  <p className="row-measure"><span className="num">{counts ? counts[s.id] ?? 0 : '…'}</span> trade{counts && (counts[s.id] ?? 0) > 1 ? 's' : ''}</p>
+                  <RowMeasure c={counts ? counts[s.id] ?? ZERO : null} />
                   <div className="actions">
                     {s.id !== activeId && !s.archived && <button onClick={() => setActiveId(s.id)}>Activer</button>}
                     <button onClick={() => setEditing(s.id)}>Renommer</button>

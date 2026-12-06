@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 // Petits graphiques SVG faits maison : une seule série, axe unique,
 // grille discrète, info-bulle au survol.
@@ -38,12 +38,13 @@ function Tooltip({ x, y, w, children }: { x: number; y: number; w: number; child
 
 // Courbe (équité) ou aire (drawdown)
 export function LineChart({ data, height = 220, color = 'var(--series)', area = false, empty = 'Pas de données', domain, xMaxFixed }: {
-  data: SeriesPoint[]; height?: number; color?: string; area?: boolean; empty?: string
+  data: SeriesPoint[]; height?: number; color?: string; area?: boolean | 'sign'; empty?: string
   domain?: [number, number]   // échelle Y imposée (petits multiples comparables)
   xMaxFixed?: number
 }) {
   const [ref, width] = useWidth<HTMLDivElement>()
   const [hover, setHover] = useState<number | null>(null)
+  const clip = useId()
   if (data.length === 0) return <div ref={ref} className="chart-empty" style={{ height }}>{empty}</div>
 
   const pts = [{ x: 0, y: 0, tip: null }, ...data]
@@ -75,7 +76,16 @@ export function LineChart({ data, height = 220, color = 'var(--series)', area = 
           </g>
         ))}
         {xTicks.map(t => <text key={t} x={sx(t)} y={height - 8} className="tick" textAnchor="middle">{t}</text>)}
-        {area && <path d={areaPath} fill={color} opacity={0.18} />}
+        {area === 'sign' && (
+          <>
+            {/* Au-dessus de zéro : lavis vert ; en dessous : lavis vermillon. */}
+            <clipPath id={clip + 'up'}><rect x={M.left} y={M.top} width={iw} height={Math.max(0, sy(0) - M.top)} /></clipPath>
+            <clipPath id={clip + 'dn'}><rect x={M.left} y={sy(0)} width={iw} height={Math.max(0, M.top + ih - sy(0))} /></clipPath>
+            <path d={areaPath} fill="var(--pos)" opacity={0.16} clipPath={`url(#${clip}up)`} />
+            <path d={areaPath} fill="var(--neg)" opacity={0.16} clipPath={`url(#${clip}dn)`} />
+          </>
+        )}
+        {area === true && <path d={areaPath} fill={color} opacity={0.18} />}
         <path d={line} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" />
         {h && (
           <g>

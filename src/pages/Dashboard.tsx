@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { FiltersBar, useTradeFilters } from '../lib/filters'
 import { computeStats, SCORE_MIN_TRADES, type Stats } from '../lib/stats'
 import { BarChart, CalendarHeatmap, LineChart } from '../components/charts'
+import { OutcomeBar, OutcomeCounts } from '../components/Outcomes'
 import { InfoIcon } from '../components/Icons'
 import { PageHead } from '../components/PageHead'
 import { dateFr, nf, pct, rf, tone } from '../lib/format'
@@ -36,14 +37,14 @@ export function DashboardPage() {
           <Kpi title="Win rate hors BE" info="Gagnants ÷ (gagnants + perdants). Les BE ne comptent pas. Entre crochets, l'IC 95 % : fourchette où se situe probablement ton vrai win rate, vu le nombre de trades.">
             <span className="kpi-big">{wait ? '…' : pct(s.winRate)}</span>
             {!wait && <span className="kpi-note">n = {s.wins + s.losses}{s.wrLow !== null && s.wrHigh !== null && ` · [${Math.round(s.wrLow * 100)}–${Math.round(s.wrHigh * 100)} %]`}</span>}
-            {!wait && <span className="kpi-note">{s.wins} W · {s.losses} L · {s.be} BE</span>}
+            {!wait && <><OutcomeBar win={s.wins} loss={s.losses} be={s.be} /><span className="kpi-note"><OutcomeCounts win={s.wins} loss={s.losses} be={s.be} /></span></>}
           </Kpi>
           <Kpi title="Gain moyen / perte moyenne" info="Gain moyen d'un trade gagnant divisé par la perte moyenne d'un trade perdant.">
             <span className="kpi-big">{wait ? '…' : nf(s.payoff)}</span>
             {!wait && <span className="kpi-note">{rf(s.avgWin)} · {s.avgLoss === null ? '—' : '-' + nf(s.avgLoss) + ' R'}</span>}
           </Kpi>
           <Kpi title="Profit factor" info="Somme des gains ÷ somme des pertes. Au-dessus de 1, la stratégie gagne.">
-            <span className="kpi-big">{wait ? '…' : nf(s.profitFactor)}</span>
+            <span className={'kpi-big ' + (wait || s.profitFactor === null ? '' : tone(s.profitFactor - 1))}>{wait ? '…' : nf(s.profitFactor)}</span>
             {!wait && <span className="kpi-note">Drawdown max {nf(s.maxDD)} R</span>}
           </Kpi>
           <Kpi title="Série en cours" info="Trades consécutifs sans perte depuis le dernier SL, et jours consécutifs sans journée négative.">
@@ -56,7 +57,7 @@ export function DashboardPage() {
 
         <div className="charts">
           <Card title="Courbe d'équité" info="R cumulé, trade après trade, dans l'ordre chronologique." wide>
-            <LineChart area color="var(--series)" empty="Aucun trade résolu" data={s.points.map(p => ({
+            <LineChart area="sign" empty="Aucun trade résolu" data={s.points.map(p => ({
               x: p.n, y: p.cum,
               tip: <><b>{rf(p.cum)}</b><span>Trade {p.n} · {dateFr(p.trade.trade_date)}</span><span className={tone(p.r)}>{rf(p.r)} ({p.trade.outcome})</span></>,
             }))} />

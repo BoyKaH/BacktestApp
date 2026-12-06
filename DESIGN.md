@@ -182,6 +182,8 @@ Appliqué par `data-theme=dark`, ou par `prefers-color-scheme: dark` quand le th
 
 **The Cobalt-Is-Choice Rule.** Le cobalt marque ce que l'utilisateur a choisi ou focalisé, jamais un résultat. Même les pastilles TP / SL / BE cochées sont en cobalt : la couleur du résultat appartient à la donnée enregistrée, pas au geste de saisie.
 
+**The Ink-Trace Rule.** Une courbe de résultat (équité, petits multiples de sessions, médiane et bande du Monte-Carlo, barres du score) se trace à l'encre (`--series` : #1f2c4a, #c3cce0 en sombre), jamais en cobalt. Le signe se lit dans le lavis : vert à 16 % au-dessus de zéro, vermillon à 16 % en dessous (`LineChart area="sign"`). Le drawdown reste vermillon, les barres mensuelles prennent leur signe.
+
 ## Typography
 
 **Display Font:** IBM Plex Mono (avec ui-monospace, Cascadia Mono), auto-hébergée en 500 et 600
@@ -266,7 +268,7 @@ Angles presque droits, deux rayons seulement : 4px pour tout ce qui est surface 
 - **Ligne enregistrée:** flash du lavis vert vers transparent en 2,4s ease-out ; sous `prefers-reduced-motion`, lavis fixe sans animation. Ligne en cours de modification en lavis cobalt.
 
 ### Bande de mesures (Dashboard)
-Cinq mesures en grille réglée sous les filtres : libellé graphite 12px avec bouton d'explication, valeur Plex Mono 24px 600, puis annotations Plex Mono 12px graphite (n, intervalle, W/L/BE). Filets verticaux entre mesures, filet bas ; deux colonnes sous 1000px. Pendant le chargement, chaque valeur affiche « … » et aucune annotation : jamais de zéro calculé sur une liste vide. Pas de jauge ni d'anneau décoratif.
+Cinq mesures en grille réglée sous les filtres : libellé graphite 12px avec bouton d'explication, valeur Plex Mono 24px 600, puis annotations Plex Mono 12px graphite (n, intervalle). Le win rate porte la répartition des issues. Le profit factor prend le signe de son écart à 1 : vert au-dessus, vermillon en dessous. Filets verticaux entre mesures, filet bas ; deux colonnes sous 1000px. Pendant le chargement, chaque valeur affiche « … » et aucune annotation : jamais de zéro calculé sur une liste vide. Pas de jauge ni d'anneau décoratif.
 
 ### Onglets de vue (Analyse)
 Rangée d'onglets sans fond posée sur un filet de 1px ; onglet actif en texte encre 600 souligné d'un trait cobalt de 2px (angles 0). Les contrôles segmentés (TP fixe / % du R target) suivent la pastille : sélection en lavis cobalt.
@@ -275,7 +277,10 @@ Rangée d'onglets sans fond posée sur un filet de 1px ; onglet actif en texte e
 Toutes les pages reprennent le geste de la Saisie : le mot en retrait (15px 600 graphite), puis le chiffre qui compte en Plex Mono display (40px, 32px sous 900px), une note de 14px graphite, et le filet d'encre de 2px. Dashboard et Analyse : « n = N » trades résolus de la sélection ; Sessions : nombre de sessions ; Colonnes : nombre de colonnes. Pendant le chargement, le chiffre est « … ». Composant `PageHead`.
 
 ### Mesures de ligne
-Dans les listes, le chiffre propre à chaque ligne se lit en Plex Mono : nombre de trades d'une session (20px 600, aligné à droite avant les actions), rang d'une colonne dans le formulaire (13px graphite pâle, à gauche du nom). Le rang est une information, pas une décoration : c'est l'ordre du formulaire de saisie.
+Dans les listes, le chiffre propre à chaque ligne se lit en Plex Mono : nombre de trades d'une session (20px 600, aligné à droite avant les actions, suivi de sa répartition TP / SL / BE), rang d'une colonne dans le formulaire (13px graphite pâle, à gauche du nom). Le rang est une information, pas une décoration : c'est l'ordre du formulaire de saisie.
+
+### Répartition des issues
+Gagnants, perdants et BE s'écrivent toujours en chiffres colorés Plex Mono (« 27 W · 24 L · 13 BE », ou TP / SL / BE quand on compte les issues saisies), en vert, vermillon et ocre ; le BE disparaît s'il vaut zéro. Là où il y a de la place (bande de mesures, lignes de Sessions), une barre de 6px les précède : trois segments proportionnels séparés de 2px de papier, 160px max (150px dans Sessions). La barre ne remplace jamais les chiffres. Dans un échantillon trop petit, les chiffres passent en graphite pâle. Composants `OutcomeCounts` et `OutcomeBar`.
 
 ### Measure header (signature)
 L'observation en cours (« Observation n° 13 » en display), le nom de la séance, puis la confirmation d'enregistrement en vert 600 14px (`role=status`, « Observation n° 13 enregistrée · +2,0 R ») ; à droite, la liste de mesures. Fermée par le filet d'encre de 2px.

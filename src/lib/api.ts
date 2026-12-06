@@ -33,10 +33,17 @@ export async function updateSession(id: string, patch: Partial<Pick<Session, 'na
 export async function deleteSession(id: string) {
   check(await supabase.from('sessions').delete().eq('id', id))
 }
-export async function countTradesBySession(): Promise<Record<string, number>> {
-  const rows = await fetchAll<{ session_id: string }>((a, z) => supabase.from('trades').select('session_id').order('id').range(a, z))
-  const counts: Record<string, number> = {}
-  for (const r of rows) counts[r.session_id] = (counts[r.session_id] ?? 0) + 1
+export interface SessionCount { n: number; tp: number; sl: number; be: number }
+export async function countTradesBySession(): Promise<Record<string, SessionCount>> {
+  const rows = await fetchAll<{ session_id: string; outcome: string }>((a, z) => supabase.from('trades').select('session_id, outcome').order('id').range(a, z))
+  const counts: Record<string, SessionCount> = {}
+  for (const r of rows) {
+    const c = counts[r.session_id] ??= { n: 0, tp: 0, sl: 0, be: 0 }
+    c.n++
+    if (r.outcome === 'TP') c.tp++
+    else if (r.outcome === 'SL') c.sl++
+    else if (r.outcome === 'BE') c.be++
+  }
   return counts
 }
 

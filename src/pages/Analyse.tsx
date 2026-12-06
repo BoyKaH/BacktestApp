@@ -6,6 +6,7 @@ import { useSessions } from '../lib/activeSession'
 import { computeStats, type RMode, type Stats } from '../lib/stats'
 import type { Trade } from '../lib/types'
 import { BandChart, BarChart, LineChart } from '../components/charts'
+import { OutcomeCounts } from '../components/Outcomes'
 import { runMonteCarlo } from '../lib/montecarlo'
 import { computeManagement } from '../lib/management'
 import { Card } from './Dashboard'
@@ -95,7 +96,7 @@ function ByCriterion({ dims, trades, mode, minN }: { dims: Dimension[]; trades: 
                 <tr key={g.value} className={small ? 'small-sample' : ''} title={small ? `Moins de ${minN} trades : à interpréter avec prudence` : undefined}>
                   <td className={g.value === NONE ? 'muted' : ''}>{g.value}</td>
                   <td>{s.counted}{s.total > s.counted && <span className="muted"> (+{s.total - s.counted})</span>}</td>
-                  <td>{pct(s.winRate)}<span className="muted small"> {s.wins}W {s.losses}L{s.be ? ` ${s.be}BE` : ''}</span></td>
+                  <td>{pct(s.winRate)}<span className="small"> <OutcomeCounts win={s.wins} loss={s.losses} be={s.be} /></span></td>
                   <td className={tone(s.netR)}><b>{rf(s.netR)}</b></td>
                   <td className={tone(s.expectancy)}>{rf(s.expectancy)}</td>
                   <td>{nf(s.profitFactor)}</td>
@@ -207,7 +208,7 @@ function CompareSessions({ trades, sessionIds, mode, onAll }: { trades: Trade[];
       <div className="charts">
         {cols.map(c => (
           <Card key={c.s!.id} title={c.s!.name} info="Courbe d'équité de la session, en R cumulé.">
-            <LineChart area height={150} color="var(--series)" empty="Aucun trade résolu" domain={domain} xMaxFixed={xMax} data={c.stats.points.map(p => ({
+            <LineChart area="sign" height={150} empty="Aucun trade résolu" domain={domain} xMaxFixed={xMax} data={c.stats.points.map(p => ({
               x: p.n, y: p.cum, tip: <><b>{rf(p.cum)}</b><span>Trade {p.n}</span></>,
             }))} />
           </Card>
