@@ -130,6 +130,7 @@ code { background: var(--card-2); padding: 1px 5px; border-radius: 3px; }
 input, select, textarea, button { font: inherit; color: inherit; }
 input, select, textarea {
   background: var(--card-2); border: 1px solid var(--border); border-radius: 4px; padding: 8px 10px; min-width: 0;
+  color: var(--text); font-weight: 400;   /* la valeur saisie est en encre texte, jamais en gris de libellé */
 }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
 input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
@@ -143,7 +144,7 @@ button.danger { color: var(--neg); }
 button.ghost { background: none; }
 button.link { background: none; border: none; color: var(--muted); text-decoration: underline; }
 button.icon { padding: 4px; font-size: 11px; line-height: 0; }
-label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--text); }
 label.inline { flex-direction: row; align-items: center; gap: 6px; }
 
 .muted { color: var(--muted); }
@@ -291,7 +292,7 @@ button.quiet { background: none; border-color: var(--rule); color: var(--accent)
 .criteria > .fld.wide { column-span: all; margin-bottom: 10px; }
 .empty-criteria { margin: 0; }
 .fld { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); min-width: 0; }
-.fld > span:first-child { font-weight: 600; color: var(--text); font-size: 13.5px; }
+.fld > span:first-child { font-weight: 600; color: var(--text); font-size: 13px; }
 .fld.invalid > span:first-child, label[data-field] input[aria-invalid] { color: var(--neg); }
 .fld.invalid .chips, .fld.invalid .chip-matrix { outline: 1px dashed var(--neg); outline-offset: 4px; border-radius: 4px; }
 .fld-flag { font-weight: 400; }
@@ -412,7 +413,7 @@ table.trades { border-collapse: collapse; font-size: 13px; white-space: nowrap; 
 .info-btn { width: 24px; height: 24px; padding: 4px; border: none; background: none; border-radius: 4px; color: var(--faint); flex-shrink: 0; line-height: 0; }
 .info-btn:hover:not(:disabled), .info-btn[aria-expanded=true] { color: var(--accent); }
 .info-btn svg { width: 16px; height: 16px; display: block; }
-.info-pop { position: absolute; z-index: 5; top: 40px; left: 10px; right: 10px; background: var(--surface); border: 1px solid var(--rule-strong); border-radius: 4px; padding: 10px; font-size: 12.5px; font-weight: 400; color: var(--text); text-align: left; box-shadow: var(--shadow); }
+.info-pop { position: absolute; z-index: 5; top: 40px; left: 10px; right: 10px; background: var(--surface); border: 1px solid var(--rule-strong); border-radius: 4px; padding: 10px; font-size: 12px; font-weight: 400; color: var(--text); text-align: left; box-shadow: var(--shadow); }
 .block { position: relative; display: flex; flex-direction: column; gap: 6px; }
 .block-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 .block-head h2 { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -468,7 +469,7 @@ table.trades { border-collapse: collapse; font-size: 13px; white-space: nowrap; 
 .calendar { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px; }
 .cal-title { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
-.cal-head { font-size: 10px; color: var(--muted); text-align: center; }
+.cal-head { font-size: 11px; color: var(--muted); text-align: center; }
 .cal-day { font-size: 11px; text-align: center; padding: 4px 0; border-radius: 3px; color: var(--muted); background: var(--surface-2); }
 .cal-day.has { color: var(--text); font-weight: 700; }
 .warn { background: var(--warn-bg); border: 1px solid var(--warn-rule); color: var(--warn-text); border-radius: 4px; padding: 10px 14px; font-size: 13px; }
@@ -497,7 +498,7 @@ button.icon svg { display: block; width: 14px; height: 14px; }
 .row-measure { margin: 0; min-width: 150px; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; font-size: 13px; color: var(--muted); }
 .row-measure p { margin: 0; }
 .row-measure .mix-bar { width: 150px; }
-.row-measure .num { font-size: 20px; font-weight: 600; color: var(--text); margin-right: 4px; }
+.row-measure .num { font-size: 17px; font-weight: 600; color: var(--text); margin-right: 4px; }
 .field-no { min-width: 22px; text-align: right; font-size: 13px; font-weight: 600; color: var(--faint); }
 @media (max-width: 900px) { .page-fig { font-size: 32px; } }
 .lede { margin: 0; max-width: 72ch; }

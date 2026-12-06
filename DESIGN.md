@@ -138,7 +138,7 @@ Un backtest est une expérience. Chaque trade est une observation numérotée (�
 
 Le monde est une coque d'encre bleu nuit posée sur un papier froid. La structure vient de filets fins et alignés plutôt que de cartes flottantes ; la densité est haute, les chiffres sont tabulaires et parlent dans une voix à chasse fixe. La couleur est rationnée : le cobalt dit « sélectionné, focalisé, action », et seuls les résultats (TP, SL, BE) ont droit au vert, au vermillon et à l'ocre. L'outil sert pendant un replay, à côté du graphique : rien ne doit tirer l'œil du graphique.
 
-Le cahier est un registre de mesure, pas un costume : ni papier millimétré, ni écriture manuscrite, ni verrerie. État actuel : les cinq pages vivent dans ce monde. La Saisie porte la ligne de mesure complète ; Dashboard, Analyse, Sessions et Colonnes ouvrent sur un en-tête réglé (titre 24px, filet d'encre de 2px), le Dashboard remplace les tuiles KPI par une bande de mesures réglée, et les listes de Sessions et Colonnes sont des lignes séparées par des filets. Le corps de texte reste en system-ui ; le comportement mobile n'est pas tranché (PRODUCT.md).
+Le cahier est un registre de mesure, pas un costume : ni papier millimétré, ni écriture manuscrite, ni verrerie. État actuel : les cinq pages vivent dans ce monde. La Saisie porte la ligne de mesure complète ; Dashboard, Analyse, Sessions et Colonnes ouvrent sur un en-tête réglé (titre 15px, filet d'encre de 2px), le Dashboard remplace les tuiles KPI par une bande de mesures réglée, et les listes de Sessions et Colonnes sont des lignes séparées par des filets. Le corps de texte reste en system-ui ; le comportement mobile n'est pas tranché (PRODUCT.md).
 
 **Key Characteristics:**
 - Coque d'encre bleu nuit, fond papier froid, clair par défaut avec thème sombre (Auto / Clair / Sombre).
@@ -195,10 +195,12 @@ Appliqué par `data-theme=dark`, ou par `prefers-color-scheme: dark` quand le th
 ### Hierarchy
 - **Display** (600, 40px, interligne 1, -0.02em, Plex Mono; 32px sous 900px): le numéro d'observation « n° 13 », seul.
 - **Measure** (600, 17px, Plex Mono): les mesures de la session dans l'en-tête (n, net, win rate, expectancy).
+- **Measure large** (600, 24px, Plex Mono): les mesures de la bande du Dashboard, seules à dépasser le Measure de la Saisie.
 - **Annotation** (400, 12px, Plex Mono, graphite): « · n = 21 · [41–80 %] » à côté d'une mesure.
 - **Title** (600, 15px, graphite): « Observation » devant le numéro, et le titre de modification.
 - **Body** (400, 13px, chiffres tabulaires): libellés de champs (600 en encre texte), pastilles, tableau.
 - **Label** (700, 12px, 0.08em, MAJUSCULES, graphite): les titres de section eux-mêmes (Contexte, Résultat, Observations de la session).
+- **Caption** (600, 11px): badges, touches (kbd), graduations des graphiques, jours du calendrier. Rien ne descend en dessous. Les valeurs saisies dans un champ restent en encre texte (400) ; les libellés natifs sont en 600.
 
 ### Named Rules
 **The Numeral Voice Rule.** IBM Plex Mono ne porte que des chiffres de mesure : numéro d'observation, mesures et bande de mesures du Dashboard, annotations n et intervalle, colonne n° et valeurs R du tableau, aperçu R du Résultat, lignes de statistiques, colonnes chiffrées de l'Analyse, info-bulles des graphiques, jours du calendrier. Les mots restent en system-ui (classe utilitaire `.num`).
