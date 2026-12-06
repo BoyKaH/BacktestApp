@@ -205,3 +205,10 @@ table.trades { border-collapse: collapse; font-size: 13px; white-space: nowrap; 
 .sim-summary b { color: var(--text); }
 .sim-summary b.pos { color: var(--green); } .sim-summary b.neg { color: var(--red); }
 .charts.one { grid-template-columns: 1fr; }
+.calendar { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px; }
+.cal-title { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.cal-head { font-size: 10px; color: var(--muted); text-align: center; }
+.cal-day { font-size: 10px; text-align: center; padding: 4px 0; border-radius: 4px; color: #5a5a5a; background: #202020; }
+.cal-day.has { color: #fff; font-weight: 600; }
+.warn { background: #3a3220; border: 1px solid #6b5a2a; color: #f0d58a; border-radius: 10px; padding: 10px 14px; font-size: 13px; }

@@ -18,6 +18,9 @@ export interface Stats {
   profitFactor: number | null
   expectancy: number | null
   sharpe: number | null
+  sortino: number | null
+  sqn: number | null
+  wrLow: number | null; wrHigh: number | null   // intervalle de confiance 95 % (Wilson)
   maxDD: number
   recovery: number | null
   maxWinStreak: number; maxLossStreak: number
@@ -111,7 +114,20 @@ export function computeStats(trades: Trade[], mode: RMode): Stats {
     score = { value: axes.reduce((a, x) => a + x.value, 0) / axes.length, axes }
   }
 
+  // Sortino : R moyen ÷ écart à la baisse ; SQN (Van Tharp) : √min(n,100) × R moyen ÷ écart-type
+  const downside = counted ? Math.sqrt(rs.reduce((a, r) => a + Math.min(0, r) ** 2, 0) / counted) : 0
+  const sortino = counted && downside > 0 ? mean! / downside : null
+  const sqn = sd ? (Math.sqrt(Math.min(counted, 100)) * mean!) / sd : null
+  const nWL = winsR.length + lossR.length
+  let wrLow: number | null = null, wrHigh: number | null = null
+  if (nWL > 0) {
+    const z = 1.96, p = winsR.length / nWL
+    const den = 1 + z * z / nWL, c = p + z * z / (2 * nWL), h = z * Math.sqrt(p * (1 - p) / nWL + z * z / (4 * nWL * nWL))
+    wrLow = (c - h) / den; wrHigh = (c + h) / den
+  }
+
   return {
+    sortino, sqn, wrLow, wrHigh,
     total: trades.length, counted, wins: winsR.length, losses: lossR.length, be: rs.filter(r => r === 0).length,
     netR, winRate, avgWin, avgLoss, payoff, sumWin, sumLoss, profitFactor,
     expectancy: mean, sharpe: sd ? mean! / sd : null, maxDD, recovery,

@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { FiltersBar, useTradeFilters } from '../lib/filters'
-import { computeStats, SCORE_MIN_TRADES } from '../lib/stats'
-import { BarChart, Donut, Gauge, LineChart } from '../components/charts'
+import { computeStats, SCORE_MIN_TRADES, type Stats } from '../lib/stats'
+import { BarChart, CalendarHeatmap, Donut, Gauge, LineChart } from '../components/charts'
 import { dateFr, nf, pct, rf, tone } from '../lib/format'
 
 
@@ -13,6 +13,13 @@ export function DashboardPage() {
     <div className="page dash">
       <FiltersBar f={f} setF={setF} sessionIds={sessionIds} />
       {error && <p className="error">{error}</p>}
+      {!loading && s.counted > 0 && s.counted < 30 && (
+        <div className="warn">
+          Échantillon de {s.counted} trade{s.counted > 1 ? 's' : ''} : les stats sont encore peu fiables.
+          {s.wrLow !== null && <> Avec ce nombre de trades, ton vrai win rate se situe probablement entre {pct(s.wrLow)} et {pct(s.wrHigh)}.</>}
+          {' '}Vise au moins 30 trades, idéalement 100, avant de tirer des conclusions.
+        </div>
+      )}
 
       <div className={'dash-body' + (loading ? ' loading' : '')}>
         <div className="kpis">
@@ -20,10 +27,11 @@ export function DashboardPage() {
             <div className={'kpi-big ' + tone(s.netR)}>{rf(s.netR)}</div>
             <div className="muted small">{s.counted} trade(s){s.total > s.counted && ` · ${s.total - s.counted} non résolu(s)`}</div>
           </Kpi>
-          <Kpi title="Win rate" info="Gagnants ÷ (gagnants + perdants). Les BE ne comptent pas.">
+          <Kpi title="Win rate" info="Gagnants ÷ (gagnants + perdants). Les BE ne comptent pas. IC 95 % : fourchette où se situe probablement ton vrai win rate, vu le nombre de trades.">
             <Gauge value={s.winRate} />
             <div className="kpi-big">{pct(s.winRate)}</div>
             <div className="muted small">{s.wins} W · {s.losses} L · {s.be} BE</div>
+            {s.wrLow !== null && <div className="muted small">IC 95 % : {pct(s.wrLow)} – {pct(s.wrHigh)}</div>}
           </Kpi>
           <Kpi title="Gain moyen / perte moyenne" info="Gain moyen d'un trade gagnant divisé par la perte moyenne d'un trade perdant.">
             <div className="kpi-big">{nf(s.payoff)}</div>
@@ -64,12 +72,23 @@ export function DashboardPage() {
           </Card>
         </div>
 
+        <div className="charts">
+          <Card title="Distribution des R" info="Nombre de trades par résultat en R (arrondi à 0,5 R).">
+            <BarChart height={180} empty="Aucun trade résolu" data={histogram(s)} />
+          </Card>
+          <Card title="Calendrier" info="Une case par jour tradé : vert si la journée est positive, rouge si elle est négative. Plus la couleur est forte, plus le R du jour est grand. Survole une case pour le détail.">
+            <CalendarHeatmap days={dailyR(s)} />
+          </Card>
+        </div>
+
         <div className="blocks">
-          <Card title="Performance" info="Expectancy : R moyen par trade. Sharpe par trade : R moyen ÷ écart-type des R.">
+          <Card title="Performance" info="Expectancy : R moyen par trade. Sharpe : R moyen ÷ écart-type des R. Sortino : comme le Sharpe mais ne pénalise que les pertes. SQN (Van Tharp) : √(trades, max 100) × R moyen ÷ écart-type ; au-dessus de 2,5 c’est bon, au-dessus de 3 excellent.">
             <Row label="Expectancy" value={rf(s.expectancy)} cls={tone(s.expectancy)} />
             <Row label="Profit factor" value={nf(s.profitFactor)} />
             <Row label="Sharpe par trade" value={nf(s.sharpe)} />
             <Row label="Recovery factor" value={nf(s.recovery)} />
+            <Row label="Sortino par trade" value={nf(s.sortino)} />
+            <Row label="SQN" value={s.sqn === null ? '—' : `${nf(s.sqn)} · ${sqnLabel(s.sqn)}`} />
           </Card>
           <Card title="Gagnants vs perdants" info="Séries : trades consécutifs. Un BE coupe la série.">
             <Row label="Gain moyen" value={rf(s.avgWin)} cls="pos" />
@@ -153,4 +172,29 @@ function ScoreCard({ s }: { s: ReturnType<typeof computeStats> }) {
       )}
     </div>
   )
+}
+
+function sqnLabel(v: number) {
+  if (v < 1.6) return 'faible'
+  if (v < 2) return 'sous la moyenne'
+  if (v < 2.5) return 'moyen'
+  if (v < 3) return 'bon'
+  if (v < 5) return 'excellent'
+  return 'exceptionnel'
+}
+
+function histogram(s: Stats) {
+  const counts = new Map<number, number>()
+  for (const p of s.points) { const b = Math.round(p.r * 2) / 2; counts.set(b, (counts.get(b) ?? 0) + 1) }
+  return [...counts.entries()].sort((a, b) => a[0] - b[0]).map(([b, n]) => ({
+    label: (b > 0 ? '+' : '') + nf(b) + 'R', value: n,
+    color: b > 0 ? 'var(--green)' : b < 0 ? 'var(--red)' : '#6a6a6a',
+    tip: <><b>{n} trade{n > 1 ? 's' : ''}</b><span>Résultat {(b > 0 ? '+' : '') + nf(b)} R</span><span>{pct(n / s.counted)} des trades</span></>,
+  }))
+}
+
+function dailyR(s: Stats) {
+  const m = new Map<string, { r: number; n: number }>()
+  for (const p of s.points) { const d = m.get(p.trade.trade_date) ?? { r: 0, n: 0 }; d.r += p.r; d.n++; m.set(p.trade.trade_date, d) }
+  return m
 }

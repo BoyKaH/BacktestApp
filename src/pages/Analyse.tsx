@@ -5,11 +5,12 @@ import { nf, pct, rf, tone } from '../lib/format'
 import { useSessions } from '../lib/activeSession'
 import { computeStats, type RMode, type Stats } from '../lib/stats'
 import type { Trade } from '../lib/types'
-import { BarChart, LineChart } from '../components/charts'
+import { BandChart, BarChart, LineChart } from '../components/charts'
+import { runMonteCarlo } from '../lib/montecarlo'
 import { computeManagement } from '../lib/management'
 import { Card } from './Dashboard'
 
-type Tab = 'critere' | 'top' | 'gestion' | 'sessions'
+type Tab = 'critere' | 'top' | 'gestion' | 'simulation' | 'sessions'
 type SortKey = 'value' | 'n' | 'wr' | 'net' | 'exp' | 'pf'
 
 const MIN_KEY = 'backtestapp.minTrades'
@@ -29,6 +30,7 @@ export function AnalysePage() {
           <button className={tab === 'critere' ? 'on' : ''} onClick={() => setTab('critere')}>Par critère</button>
           <button className={tab === 'top' ? 'on' : ''} onClick={() => setTab('top')}>Meilleurs / pires</button>
           <button className={tab === 'gestion' ? 'on' : ''} onClick={() => setTab('gestion')}>R max & BE</button>
+          <button className={tab === 'simulation' ? 'on' : ''} onClick={() => setTab('simulation')}>Simulation</button>
           <button className={tab === 'sessions' ? 'on' : ''} onClick={() => setTab('sessions')}>Comparer les sessions</button>
         </div>
         {(tab === 'critere' || tab === 'top') && (
@@ -42,6 +44,7 @@ export function AnalysePage() {
         {tab === 'critere' && <ByCriterion dims={dims} trades={trades} mode={f.mode} minN={minN} />}
         {tab === 'top' && <TopFlop dims={dims} trades={trades} mode={f.mode} minN={minN} />}
         {tab === 'gestion' && <Gestion trades={trades} />}
+        {tab === 'simulation' && <Simulation trades={trades} mode={f.mode} />}
         {tab === 'sessions' && <CompareSessions trades={trades} sessionIds={sessionIds} mode={f.mode} onAll={ids => setF({ ...f, sessionIds: ids })} />}
       </div>
     </div>
@@ -263,4 +266,52 @@ function Gestion({ trades }: { trades: Trade[] }) {
 
 function Row({ label, value, cls = '' }: { label: string; value: string; cls?: string }) {
   return <div className="stat-row"><span className="muted">{label}</span><b className={cls}>{value}</b></div>
+}
+
+function Simulation({ trades, mode }: { trades: Trade[]; mode: RMode }) {
+  const rs = useMemo(() => computeStats(trades, mode).points.map(p => p.r), [trades, mode])
+  const [n, setN] = useState(100)
+  const [risk, setRisk] = useState(1)
+  const [seed, setSeed] = useState(0)
+  const mc = useMemo(() => runMonteCarlo(rs, n), [rs, n, seed]) // eslint-disable-line react-hooks/exhaustive-deps
+  const pc = (r: number) => (risk > 0 ? ` (${(r * risk > 0 ? '+' : '') + nf(r * risk, 1)} %)` : '')
+  const step = mc ? Math.max(1, Math.floor(n / 100)) : 1
+
+  return (
+    <>
+      <p className="muted">
+        On tire au hasard des résultats parmi tes {rs.length} trades pour fabriquer 5 000 séries possibles de {n} trades.
+        Ça montre la fourchette de ce qui peut arriver avec la même stratégie, et surtout le drawdown et la série perdante auxquels t'attendre.
+      </p>
+      <div className="row-form">
+        <label>Nombre de trades simulés<input type="number" min={10} max={2000} value={n} onChange={e => setN(Math.max(10, Math.min(2000, Number(e.target.value) || 10)))} /></label>
+        <label>Risque par trade (% du compte)<input type="number" min={0} step={0.1} value={risk} onChange={e => setRisk(Math.max(0, Number(e.target.value) || 0))} /></label>
+        <button onClick={() => setSeed(seed + 1)}>Relancer</button>
+      </div>
+      {!mc ? <div className="card muted">Il faut au moins 2 trades résolus pour simuler.</div> : <>
+        {rs.length < 30 && <div className="warn">Seulement {rs.length} trades de base : la simulation reproduit ton échantillon, elle ne peut pas corriger un échantillon trop petit.</div>}
+        <div className="blocks">
+          <Card title={`Résultat après ${n} trades`} info="5 % des simulations finissent en dessous du pessimiste, 5 % au-dessus de l'optimiste. Le médian est le cas du milieu.">
+            <Row label="Pessimiste (5 %)" value={rf(mc.final.p5) + pc(mc.final.p5)} cls={tone(mc.final.p5)} />
+            <Row label="Médian" value={rf(mc.final.p50) + pc(mc.final.p50)} cls={tone(mc.final.p50)} />
+            <Row label="Optimiste (95 %)" value={rf(mc.final.p95) + pc(mc.final.p95)} cls={tone(mc.final.p95)} />
+            <Row label="Probabilité de finir négatif" value={pct(mc.probLoss)} />
+          </Card>
+          <Card title="Drawdown à prévoir" info="Plus grosse baisse depuis un sommet pendant la série. 95 % : seule 1 simulation sur 20 fait pire.">
+            <Row label="Drawdown max médian" value={'-' + nf(mc.maxDD.p50) + ' R' + (risk ? ` (-${nf(mc.maxDD.p50 * risk, 1)} %)` : '')} cls="neg" />
+            <Row label="Drawdown max à 95 %" value={'-' + nf(mc.maxDD.p95) + ' R' + (risk ? ` (-${nf(mc.maxDD.p95 * risk, 1)} %)` : '')} cls="neg" />
+            <Row label="Pire simulation" value={'-' + nf(mc.maxDD.worst) + ' R'} cls="neg" />
+          </Card>
+          <Card title="Séries perdantes à prévoir" info="Plus longue suite de pertes consécutives pendant la série de trades simulée.">
+            <Row label="Série perdante max médiane" value={String(mc.maxLossStreak.p50)} />
+            <Row label="Série perdante max à 95 %" value={String(mc.maxLossStreak.p95)} />
+          </Card>
+        </div>
+        <Card title="Trajectoires possibles" info="Zone : 90 % des simulations (entre 5 % et 95 %). Ligne : la trajectoire médiane." wide>
+          <BandChart step={step} low={mc.band.low} mid={mc.band.mid} high={mc.band.high}
+            tip={i => <><b>{rf(mc.band.mid[i])}</b><span>Après {i * step} trades (médiane)</span><span>Entre {rf(mc.band.low[i])} et {rf(mc.band.high[i])}</span></>} />
+        </Card>
+      </>}
+    </>
+  )
 }

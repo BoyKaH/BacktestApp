@@ -92,7 +92,7 @@ export function LineChart({ data, height = 220, color = 'var(--series)', area = 
 
 // Barres positives / négatives (R par mois, par jour…)
 export function BarChart({ data, height = 220, empty = 'Pas de données' }: {
-  data: { label: string; value: number; tip: ReactNode }[]; height?: number; empty?: string
+  data: { label: string; value: number; tip: ReactNode; color?: string }[]; height?: number; empty?: string
 }) {
   const [ref, width] = useWidth<HTMLDivElement>()
   const [hover, setHover] = useState<number | null>(null)
@@ -127,7 +127,7 @@ export function BarChart({ data, height = 220, empty = 'Pas de données' }: {
             : `M${x},${y0}V${top + hgt - r}Q${x},${top + hgt} ${x + r},${top + hgt}H${x + bw - r}Q${x + bw},${top + hgt} ${x + bw},${top + hgt - r}V${y0}Z`
           return (
             <g key={i}>
-              <path d={path} fill={d.value >= 0 ? 'var(--green)' : 'var(--red)'} opacity={hover === null || hover === i ? 1 : 0.55} />
+              <path d={path} fill={d.color ?? (d.value >= 0 ? 'var(--green)' : 'var(--red)')} opacity={hover === null || hover === i ? 1 : 0.55} />
               {i % every === 0 && <text x={cx} y={height - 8} className="tick" textAnchor="middle">{d.label}</text>}
               <rect x={M.left + band * i} y={M.top} width={band} height={ih} fill="transparent"
                 onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)} />
@@ -166,6 +166,85 @@ export function Donut({ value, size = 46 }: { value: number | null; size?: numbe
       <circle cx={size / 2} cy={size / 2} r={r} stroke="var(--red)" strokeOpacity={value === null ? 0.15 : 0.55} strokeWidth={8} fill="none" />
       {value !== null && <circle cx={size / 2} cy={size / 2} r={r} stroke="var(--green)" strokeWidth={8} fill="none" strokeDasharray={`${v * c} ${c}`} />}
     </svg>
+  )
+}
+
+// Bande de percentiles (Monte-Carlo) : zone P5–P95 + médiane
+export function BandChart({ low, mid, high, height = 240, tip, step = 1 }: {
+  low: number[]; mid: number[]; high: number[]; height?: number; tip: (i: number) => ReactNode; step?: number
+}) {
+  const [ref, width] = useWidth<HTMLDivElement>()
+  const [hover, setHover] = useState<number | null>(null)
+  const n = mid.length
+  const ticks = niceTicks(Math.min(0, ...low), Math.max(0, ...high))
+  const yMin = ticks[0], yMax = ticks[ticks.length - 1]
+  const iw = width - M.left - M.right, ih = height - M.top - M.bottom
+  const sx = (i: number) => M.left + (i / Math.max(1, n - 1)) * iw
+  const sy = (y: number) => M.top + (1 - (y - yMin) / (yMax - yMin)) * ih
+  const path = (ys: number[]) => ys.map((y, i) => `${i ? 'L' : 'M'}${sx(i)},${sy(y)}`).join('')
+  const band = path(high) + low.map((y, i) => [i, y] as const).reverse().map(([i, y]) => `L${sx(i)},${sy(y)}`).join('') + 'Z'
+  const xTicks = niceTicks(0, n - 1, 6).filter(t => t >= 0 && t <= n - 1 && Number.isInteger(t))
+  return (
+    <div ref={ref} className="chart">
+      <svg width={width} height={height} role="img">
+        {ticks.map(t => (
+          <g key={t}>
+            <line x1={M.left} x2={width - M.right} y1={sy(t)} y2={sy(t)} className={t === 0 ? 'axis-zero' : 'grid'} />
+            <text x={M.left - 8} y={sy(t)} className="tick" textAnchor="end" dominantBaseline="middle">{t.toLocaleString('fr-FR')}</text>
+          </g>
+        ))}
+        {xTicks.map(t => <text key={t} x={sx(t)} y={height - 8} className="tick" textAnchor="middle">{t * step}</text>)}
+        <path d={band} fill="var(--series)" opacity={0.18} />
+        <path d={path(mid)} fill="none" stroke="var(--series)" strokeWidth={2} />
+        {hover !== null && <line x1={sx(hover)} x2={sx(hover)} y1={M.top} y2={M.top + ih} className="crosshair" />}
+        {hover !== null && <circle cx={sx(hover)} cy={sy(mid[hover])} r={4.5} fill="var(--series)" stroke="var(--card)" strokeWidth={2} />}
+        <rect x={M.left} y={M.top} width={iw} height={ih} fill="transparent"
+          onPointerMove={e => {
+            const px = e.clientX - (e.currentTarget.ownerSVGElement?.getBoundingClientRect().left ?? 0)
+            setHover(Math.max(0, Math.min(n - 1, Math.round(((px - M.left) / iw) * (n - 1)))))
+          }}
+          onPointerLeave={() => setHover(null)} />
+      </svg>
+      {hover !== null && <Tooltip x={sx(hover)} y={sy(high[hover])} w={width}>{tip(hover)}</Tooltip>}
+    </div>
+  )
+}
+
+// Calendrier : une case par jour, couleur selon le R du jour
+export function CalendarHeatmap({ days }: { days: Map<string, { r: number; n: number }> }) {
+  if (days.size === 0) return <div className="chart-empty" style={{ height: 120 }}>Aucun trade résolu</div>
+  const keys = [...days.keys()].sort()
+  const months: string[] = []
+  const [y0, m0] = keys[0].split('-').map(Number), [y1, m1] = keys[keys.length - 1].split('-').map(Number)
+  for (let y = y0, m = m0; y < y1 || (y === y1 && m <= m1); m === 12 ? (y++, m = 1) : m++) months.push(`${y}-${String(m).padStart(2, '0')}`)
+  const maxAbs = Math.max(1, ...[...days.values()].map(d => Math.abs(d.r)))
+  const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
+  return (
+    <div className="calendar">
+      {months.slice(-12).map(mk => {
+        const [y, m] = mk.split('-').map(Number)
+        const first = (new Date(y, m - 1, 1).getDay() + 6) % 7
+        const nDays = new Date(y, m, 0).getDate()
+        const total = [...days].filter(([k]) => k.startsWith(mk)).reduce((a, [, d]) => a + d.r, 0)
+        return (
+          <div key={mk} className="cal-month">
+            <div className="cal-title"><span>{MOIS[m - 1]} {y}</span><b className={total > 0 ? 'pos' : total < 0 ? 'neg' : ''}>{fmt(total)} R</b></div>
+            <div className="cal-grid">
+              {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, i) => <span key={'h' + i} className="cal-head">{d}</span>)}
+              {Array.from({ length: first }, (_, i) => <span key={'e' + i} />)}
+              {Array.from({ length: nDays }, (_, i) => {
+                const key = `${mk}-${String(i + 1).padStart(2, '0')}`
+                const d = days.get(key)
+                const a = d ? 0.25 + 0.75 * Math.min(1, Math.abs(d.r) / maxAbs) : 0
+                const bg = !d ? undefined : d.r > 0 ? `rgba(69,211,155,${a})` : d.r < 0 ? `rgba(239,107,107,${a})` : '#3a3a3a'
+                return <span key={key} className={'cal-day' + (d ? ' has' : '')} style={{ background: bg }}
+                  title={d ? `${i + 1}/${m} : ${fmt(d.r)} R · ${d.n} trade(s)` : undefined}>{i + 1}</span>
+              })}
+            </div>
+          </div>
+        )
+      })}
+    </div>
   )
 }
 
