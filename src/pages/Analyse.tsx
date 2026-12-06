@@ -215,7 +215,10 @@ function CompareSessions({ trades, sessionIds, mode, onAll }: { trades: Trade[];
 
 function Gestion({ trades }: { trades: Trade[] }) {
   const m = useMemo(() => computeManagement(trades), [trades])
-  const best = m.sims.length ? m.sims.reduce((a, b) => (b.expectancy > a.expectancy ? b : a)) : null
+  const [simMode, setSimMode] = useState<'fixe' | 'pct'>('fixe')
+  const sims = simMode === 'fixe' ? m.sims : m.simsPct
+  const best = sims.length ? sims.reduce((a, b) => (b.expectancy > a.expectancy ? b : a)) : null
+  const label = (x: number) => (simMode === 'fixe' ? nf(x) + ' R' : Math.round(x * 100) + ' %')
   return (
     <>
       <p className="muted">
@@ -223,20 +226,24 @@ function Gestion({ trades }: { trades: Trade[] }) {
         {' '}{m.withRMax} trade(s) sur {m.resolved} ont un R max renseigné.
       </p>
       <div className="charts one">
-        <Card title="Et si mon TP était fixe ?" info="Pour chaque cible X, un trade est compté gagnant (+X R) si son R max a atteint X, sinon perdant (-1 R). Seuls les trades avec un R max renseigné sont pris en compte. Hypothèse : sous la cible, le trade finit au SL." wide>
-          {m.sims.length === 0
+        <Card title="Et si je sortais ailleurs ?" info="TP fixe : même cible X R pour tous les trades. % de mon R target : chaque trade sort à X % de la cible que tu avais prévue (100 % = ta cible, au-delà = viser plus loin). Un trade est gagnant si son R max atteint la cible, sinon il est compté au SL (-1 R). Seuls les trades avec un R max renseigné comptent." wide>
+          <div className="seg">
+            <button className={simMode === 'fixe' ? 'on' : ''} onClick={() => setSimMode('fixe')}>TP fixe</button>
+            <button className={simMode === 'pct' ? 'on' : ''} onClick={() => setSimMode('pct')}>% de mon R target</button>
+          </div>
+          {sims.length === 0
             ? <p className="muted">Renseigne le R max observé de tes trades pour voir la simulation.</p>
             : <>
                 <div className="sim-summary">
-                  <span>Meilleure cible : <b className="pos">{nf(best!.target)} R</b></span>
+                  <span>Meilleure sortie : <b className="pos">{label(best!.target)}</b></span>
                   <span>Expectancy simulée : <b className={tone(best!.expectancy)}>{rf(best!.expectancy)}</b></span>
                   <span>Expectancy réelle (mêmes trades) : <b className={tone(m.actualExpectancy)}>{rf(m.actualExpectancy)}</b></span>
                 </div>
-                <BarChart height={200} data={m.sims.map(x => ({
-                  label: nf(x.target) + 'R', value: x.expectancy,
-                  tip: <><b>{rf(x.expectancy)} / trade</b><span>TP à {nf(x.target)} R</span><span>WR {pct(x.winRate)} · {x.wins}W {x.losses}L</span><span>Net {rf(x.netR)}</span></>,
+                <BarChart height={200} data={sims.map(x => ({
+                  label: simMode === 'fixe' ? nf(x.target) + 'R' : Math.round(x.target * 100) + '%', value: x.expectancy,
+                  tip: <><b>{rf(x.expectancy)} / trade</b><span>{simMode === 'fixe' ? `TP à ${nf(x.target)} R` : `Sortie à ${Math.round(x.target * 100)} % du R target`}</span><span>WR {pct(x.winRate)} · {x.wins}W {x.losses}L</span><span>Net {rf(x.netR)}</span></>,
                 }))} />
-                <p className="muted small">Hauteur des barres : expectancy (R moyen par trade) pour chaque cible.</p>
+                <p className="muted small">{simMode === 'fixe' ? "Chaque barre : l'expectancy (R moyen par trade) avec ce TP pour tous les trades." : "Chaque barre : l'expectancy si tu sortais à ce pourcentage de ta cible. Si 75 % fait mieux que 100 %, tu vises souvent trop loin."}</p>
               </>}
         </Card>
       </div>

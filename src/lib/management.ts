@@ -21,6 +21,7 @@ export interface Management {
   losersWithRMax: number
   // Simulation de TP fixe
   sims: TargetSim[]
+  simsPct: TargetSim[]               // sortie à X % du R target de chaque trade (target = X)
   actualExpectancy: number | null
   // BE
   beCount: number
@@ -53,6 +54,18 @@ export function computeManagement(trades: Trade[]): Management {
       sims.push({ target: x, wins, losses, winRate: wins / withRMax.length, netR, expectancy: netR / withRMax.length })
     }
   }
+  // Simulation : sortie à une fraction du R target prévu sur chaque trade.
+  const simsPct: TargetSim[] = []
+  if (withRMax.length) {
+    for (const f of [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2]) {
+      let wins = 0, netR = 0
+      for (const t of withRMax) {
+        const x = f * t.r_target
+        if (t.r_max! >= x) { wins++; netR += x } else netR -= 1
+      }
+      simsPct.push({ target: f, wins, losses: withRMax.length - wins, winRate: wins / withRMax.length, netR, expectancy: netR / withRMax.length })
+    }
+  }
   const actualR = withRMax.map(t => rObtenu(t)!)
 
   const bes = resolved.filter(t => t.outcome === 'BE')
@@ -72,6 +85,7 @@ export function computeManagement(trades: Trade[]): Management {
     losersReached1R: slsMax.filter(t => t.r_max! >= 1).length,
     losersWithRMax: slsMax.length,
     sims,
+    simsPct,
     actualExpectancy: avg(actualR),
     beCount: bes.length,
     beSavedSL,
