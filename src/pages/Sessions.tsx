@@ -30,6 +30,8 @@ export function SessionsPage() {
   const [description, setDescription] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
+  const [confirm, setConfirm] = useState<string | null>(null)   // session dont la suppression attend confirmation
+  const [typed, setTyped] = useState('')
 
   useEffect(() => { countTradesBySession().then(setCounts).catch(e => setError(explain('compter les trades des sessions', e))) }, [sessions])
 
@@ -51,28 +53,20 @@ export function SessionsPage() {
 
   async function remove(s: Session) {
     if (!counts) return
-    const n = counts[s.id]?.n ?? 0
-    const ok = window.confirm(n > 0
-      ? `Supprimer « ${s.name} » et ${n > 1 ? `ses ${n} trades` : 'son trade'} ? C'est définitif.`
-      : `Supprimer « ${s.name} » ?`)
-    if (ok) await run(() => deleteSession(s.id))
+    setConfirm(null)
+    await run(() => deleteSession(s.id))
   }
 
   return (
     <div className="page">
       <PageHead title="Sessions" figure={loaded ? sessions.length : '…'}
         note={loaded ? `session${sessions.length > 1 ? 's' : ''}${archivedN ? ` · ${archivedN} archivée${archivedN > 1 ? 's' : ''}` : ''}` : 'Chargement…'} />
-      <p className="muted lede">Nomme une session comme tu veux (période, version de stratégie, instrument…). Les trades saisis vont dans la session active. Le dashboard pourra combiner plusieurs sessions.</p>
+      <p className="muted lede">Nomme une session comme tu veux (période, version de stratégie, instrument…). Les trades saisis vont dans la session active. Le Dashboard et l'Analyse peuvent combiner plusieurs sessions.</p>
 
-      <form className="card row-form" onSubmit={add}>
-        <input aria-label="Nom de la session" placeholder="Nom de la session, ex. NQ Janvier 2026" value={name} onChange={e => setName(e.target.value)} />
-        <input aria-label="Description de la session" placeholder="Description (optionnel)" value={description} onChange={e => setDescription(e.target.value)} />
-        <button className="primary" disabled={!name.trim()}>Créer la session</button>
-      </form>
       {error && <p className="error" role="alert">{error}</p>}
 
       <div className="list">
-        {sessions.length === 0 && <p className="muted">Aucune session pour l'instant.</p>}
+        {sessions.length === 0 && loaded && <p className="muted">Aucune session pour l'instant : crée la première ci-dessous.</p>}
         {sessions.map(s => (
           <div key={s.id} className={'card list-item' + (s.archived ? ' archived' : '')}>
             {editing === s.id
@@ -92,12 +86,36 @@ export function SessionsPage() {
                     {s.id !== activeId && !s.archived && <button onClick={() => setActiveId(s.id)}>Activer</button>}
                     <button onClick={() => setEditing(s.id)}>Renommer</button>
                     <button onClick={() => run(() => updateSession(s.id, { archived: !s.archived }))}>{s.archived ? 'Désarchiver' : 'Archiver'}</button>
-                    <button className="danger" disabled={!counts} title={counts ? undefined : 'Comptage des trades en cours'} onClick={() => remove(s)}>Supprimer</button>
+                    <button className="danger" disabled={!counts} title={counts ? undefined : 'Comptage des trades en cours'} onClick={() => { setConfirm(s.id); setTyped('') }}>Supprimer</button>
                   </div>
+                  {confirm === s.id && (
+                    <form className="delete-confirm warn" onSubmit={e => { e.preventDefault(); void remove(s) }}>
+                      <p>
+                        {(counts?.[s.id]?.n ?? 0) > 0
+                          ? <>Supprimer « {s.name} » efface aussi {(counts?.[s.id]?.n ?? 0) > 1 ? `ses ${counts?.[s.id]?.n} trades` : 'son trade'}, définitivement. Pour les garder hors de vue, <b>archive</b> la session à la place.</>
+                          : <>Supprimer « {s.name} » ? Elle ne contient aucun trade.</>}
+                      </p>
+                      {(counts?.[s.id]?.n ?? 0) > 0 && (
+                        <label>Tape le nom de la session pour confirmer
+                          <input value={typed} onChange={e => setTyped(e.target.value)} autoFocus autoComplete="off" />
+                        </label>
+                      )}
+                      <div className="actions">
+                        <button className="danger" disabled={(counts?.[s.id]?.n ?? 0) > 0 && typed.trim() !== s.name}>Supprimer définitivement</button>
+                        <button type="button" onClick={() => setConfirm(null)}>Annuler</button>
+                      </div>
+                    </form>
+                  )}
                 </>}
           </div>
         ))}
       </div>
+
+      <form className="card row-form" onSubmit={add} aria-label="Nouvelle session">
+        <input aria-label="Nom de la session" placeholder="Nom de la nouvelle session, ex. NQ Janvier 2026" value={name} onChange={e => setName(e.target.value)} />
+        <input aria-label="Description de la session" placeholder="Description (optionnel)" value={description} onChange={e => setDescription(e.target.value)} />
+        <button className="primary" disabled={!name.trim()}>Créer la session</button>
+      </form>
     </div>
   )
 }

@@ -83,7 +83,7 @@ export function DashboardPage() {
           </Card>
         </div>
 
-        <Card wide title="Détail" info="Sharpe : R moyen ÷ écart-type des R. Sortino : comme le Sharpe, mais ne pénalise que les pertes. SQN (Van Tharp) : √(trades, max 100) × R moyen ÷ écart-type ; au-dessus de 2,5 c'est bon, au-dessus de 3 excellent. Recovery factor : net R ÷ drawdown max. Séries : trades consécutifs, un BE coupe la série. Mois : calculé sur les mois qui ont au moins un trade résolu.">
+        <Card wide title="Détail" info="Régularité, gains et pertes, rythme mensuel. Les définitions des indicateurs sont dépliables sous les chiffres.">
           <div className="detail">
             <section>
               <h4>Régularité</h4>
@@ -109,6 +109,17 @@ export function DashboardPage() {
               <Row label="Mois sous 50 % de WR" value={`${s.monthsUnder50} / ${s.months.length}`} />
             </section>
           </div>
+          <details className="defs">
+            <summary>Définitions</summary>
+            <dl>
+              <dt>Sharpe</dt><dd>R moyen ÷ écart-type des R.</dd>
+              <dt>Sortino</dt><dd>Comme le Sharpe, mais ne pénalise que les pertes.</dd>
+              <dt>SQN (Van Tharp)</dt><dd>√(trades, max 100) × R moyen ÷ écart-type. Au-dessus de 2,5 c'est bon, au-dessus de 3 excellent.</dd>
+              <dt>Recovery factor</dt><dd>Net R ÷ drawdown max.</dd>
+              <dt>Séries</dt><dd>Trades consécutifs : un BE coupe la série.</dd>
+              <dt>Mois</dt><dd>Calculés sur les mois qui ont au moins un trade résolu.</dd>
+            </dl>
+          </details>
         </Card>
       </div>}
     </div>

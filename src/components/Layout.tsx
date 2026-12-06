@@ -7,7 +7,6 @@ import { useSessions } from '../lib/activeSession'
 type Theme = 'auto' | 'light' | 'dark'
 const THEME_KEY = 'backtest:theme'
 const THEME_LABEL: Record<Theme, string> = { auto: 'Auto', light: 'Clair', dark: 'Sombre' }
-const NEXT: Record<Theme, Theme> = { auto: 'light', light: 'dark', dark: 'auto' }
 
 function readTheme(): Theme {
   try {
@@ -74,8 +73,8 @@ export function Layout() {
   const themeRef = useRef(theme)
   const { navRef, box, live } = useNavPuck()
 
-  function cycleTheme() {
-    const next = NEXT[themeRef.current]
+  function chooseTheme(next: Theme) {
+    if (next === themeRef.current) return
     themeRef.current = next
     // flushSync : le DOM doit avoir changé quand le navigateur prend l'image d'arrivée du fondu.
     const swap = () => { applyTheme(next); flushSync(() => setTheme(next)) }
@@ -106,10 +105,12 @@ export function Layout() {
               {open.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </label>
-          <button type="button" onClick={cycleTheme} aria-label={`Thème : ${THEME_LABEL[theme]}. Passer à ${THEME_LABEL[NEXT[theme]]}`}>
-            Thème : {THEME_LABEL[theme]}
-          </button>
-          <button type="button" onClick={() => supabase.auth.signOut()}>Se déconnecter</button>
+          <div className="seg theme-seg" role="group" aria-label="Thème">
+            {(Object.keys(THEME_LABEL) as Theme[]).map(t => (
+              <button key={t} type="button" className={theme === t ? 'on' : ''} aria-pressed={theme === t} onClick={() => chooseTheme(t)}>{THEME_LABEL[t]}</button>
+            ))}
+          </div>
+          <button type="button" className="quiet logout" onClick={() => supabase.auth.signOut()}>Se déconnecter</button>
         </div>
       </header>
       <main><Suspense fallback={<div className="page" aria-busy="true" />}><Outlet /></Suspense></main>

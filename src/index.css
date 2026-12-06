@@ -567,3 +567,12 @@ html { background-image: var(--grain); }
 .empty-state { padding: 20px 24px; }
 .empty-state p { margin: 0; }
 .empty-title { font-weight: 600; margin-bottom: 4px !important; }
+.defs { margin-top: 14px; font-size: 13px; }
+.defs summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.defs dl { margin: 8px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; }
+.defs dt { font-weight: 600; }
+.defs dd { margin: 0; color: var(--muted); }
+.delete-confirm { flex: 1 0 100%; display: flex; flex-direction: column; gap: 10px; margin: 8px 0 0; }
+.delete-confirm p { margin: 0; }
+.theme-seg { margin: 0; align-self: center; }
+.logout { margin-left: 6px; }

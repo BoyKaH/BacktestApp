@@ -13,7 +13,7 @@ function tvLinks(text: string | null) {
   const out: { label: string; url: string }[] = []
   const re = /([^\n]*?)\s*(https?:\/\/\S+)/g
   let m: RegExpExecArray | null
-  while ((m = re.exec(text))) out.push({ label: m[1].replace(/[:\-–\s]+$/, '').trim() || 'TV', url: m[2] })
+  while ((m = re.exec(text))) out.push({ label: m[1].replace(/[:\-–\s]+$/, '').trim() || 'Capture', url: m[2] })
   return out
 }
 
@@ -25,7 +25,7 @@ export function TradesTable({ trades, fields, editingId, flashId = null, onEdit,
   onEdit: (t: Trade) => void
   onDelete: (t: Trade) => void
 }) {
-  if (trades.length === 0) return <div className="card muted">Aucune observation dans cette séance. Remplis le formulaire pour noter la première.</div>
+  if (trades.length === 0) return <div className="card muted">Aucune observation dans cette session. Remplis le formulaire pour noter la première.</div>
 
   // numérotation chronologique, affichage du plus récent au plus ancien
   const rows = trades.map((t, i) => ({ t, n: i + 1 })).reverse()
@@ -37,9 +37,9 @@ export function TradesTable({ trades, fields, editingId, flashId = null, onEdit,
           <tr>
             <th className="sticky-col actions-col"><span className="sr-only">Actions</span></th>
             <th className="sticky-col num-col">n°</th>
-            <th>Date</th><th>Jour</th><th>Heure</th><th>Sens</th><th>TV</th>
+            <th>Date</th><th>Jour</th><th>Heure</th><th>Sens</th><th>Captures</th>
             {fields.map(f => <th key={f.id}>{f.label}</th>)}
-            <th>R target</th><th>Issue</th><th>Sans BE</th><th>R obtenu</th><th>R sans BE</th><th>R max</th><th>Commentaire</th>
+            <th>R target</th><th>Issue</th><th>Issue sans BE</th><th>R obtenu</th><th>R sans BE</th><th>R max</th><th>Commentaire</th>
           </tr>
         </thead>
         <tbody>

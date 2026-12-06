@@ -79,7 +79,12 @@ export function FiltersBar({ f, setF, sessionIds, dims, trades, totalInPeriod, p
       <div className="filter-group">
         <span className="muted small">Sessions</span>
         <div className="chips">
-          {shown.map(x => <button key={x.id} className={'chip' + (sessionIds.includes(x.id) ? ' on' : '')} aria-pressed={sessionIds.includes(x.id)} onClick={() => toggleSession(x.id)}>{x.name}</button>)}
+          {shown.map(x => {
+            const last = sessionIds.length === 1 && sessionIds[0] === x.id
+            return <button key={x.id} className={'chip' + (sessionIds.includes(x.id) ? ' on' : '')} aria-pressed={sessionIds.includes(x.id)}
+              aria-disabled={last || undefined} title={last ? 'Au moins une session doit rester sélectionnée' : undefined}
+              onClick={() => { if (!last) toggleSession(x.id) }}>{x.name}</button>
+          })}
           {shown.length > 1 && <button className="chip ghost-chip" onClick={() => setF({ ...f, sessionIds: shown.map(x => x.id) })}>Toutes</button>}
         </div>
       </div>

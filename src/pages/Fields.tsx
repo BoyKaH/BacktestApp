@@ -90,7 +90,7 @@ export function FieldsPage() {
       {!loading && fields.length === 0 && (
         <div className="card empty">
           <p>Aucune colonne personnalisée.</p>
-          <button className="primary" onClick={() => run(() => loadTemplate(0), { what: 'charger le modèle ICT' })}>Charger le modèle ICT de mon Excel</button>
+          <button className="primary" onClick={() => run(() => loadTemplate(0), { what: 'charger le modèle ICT' })}>Charger le modèle ICT (ton fichier Excel)</button>
           <span className="muted small"> ou crée tes colonnes une par une ci-dessous.</span>
         </div>
       )}

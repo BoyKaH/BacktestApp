@@ -194,11 +194,11 @@ Appliqué par `data-theme=dark`, ou par `prefers-color-scheme: dark` quand le th
 
 ### Hierarchy
 - **Display** (600, 40px, interligne 1, -0.02em, Plex Mono; 32px sous 900px): le numéro d'observation « n° 13 », seul.
-- **Measure** (600, 17px, Plex Mono): les mesures de la séance dans l'en-tête (n, net, win rate, expectancy).
+- **Measure** (600, 17px, Plex Mono): les mesures de la session dans l'en-tête (n, net, win rate, expectancy).
 - **Annotation** (400, 12px, Plex Mono, graphite): « · n = 21 · [41–80 %] » à côté d'une mesure.
 - **Title** (600, 15px, graphite): « Observation » devant le numéro, et le titre de modification.
 - **Body** (400, 13px, chiffres tabulaires): libellés de champs (600 en encre texte), pastilles, tableau.
-- **Label** (700, 12px, 0.08em, MAJUSCULES, graphite): les titres de section eux-mêmes (Contexte, Résultat, Observations de la séance).
+- **Label** (700, 12px, 0.08em, MAJUSCULES, graphite): les titres de section eux-mêmes (Contexte, Résultat, Observations de la session).
 
 ### Named Rules
 **The Numeral Voice Rule.** IBM Plex Mono ne porte que des chiffres de mesure : numéro d'observation, mesures et bande de mesures du Dashboard, annotations n et intervalle, colonne n° et valeurs R du tableau, aperçu R du Résultat, lignes de statistiques, colonnes chiffrées de l'Analyse, info-bulles des graphiques, jours du calendrier. Les mots restent en system-ui (classe utilitaire `.num`).
@@ -241,7 +241,7 @@ Angles presque droits, deux rayons seulement : 4px pour tout ce qui est surface 
 
 ### Buttons
 - **Shape:** bordure 1px, angles 4px, comme les champs.
-- **Primary:** cobalt plein, texte blanc, 600. Le bouton d'enregistrement fait 15px, padding 11px 14px, et nomme la session : « Ajouter à « Nom de la séance » ».
+- **Primary:** cobalt plein, texte blanc, 600. Le bouton d'enregistrement fait 15px, padding 11px 14px, et nomme la session : « Ajouter à « Nom de la session » ».
 - **Quiet:** sans fond, filet en bordure, texte cobalt 13px. Pour les actions secondaires d'en-tête de section.
 - **Link:** sans bordure, graphite souligné ; en vermillon pour renvoyer au champ en erreur.
 - **Icon:** icônes SVG au trait 14px (crayon, croix), jamais de glyphe ; la croix de suppression en vermillon.
@@ -279,7 +279,7 @@ Laisser un critère vide est permis (parfois il n'y a rien à mettre) ; l'interf
 Le seul grand moment de l'app, sur le geste répété le plus souvent. Quand un enregistrement réussit, une fiche d'observation (« n° 13 · Long · TP · +2 R » : n° et R en Plex Mono 600, sens en graphite, étiquette d'issue) quitte le bouton d'enregistrement : elle apparaît en se soulevant (10px, inclinaison de -1,2°, 20 % du temps), puis vole en expo-out (`cubic-bezier(.16, 1, .3, 1)`) se poser sur sa ligne du tableau, à sa hauteur, et s'efface pendant que la ligne flashe en vert. Si la ligne est hors de l'écran, la fiche rejoint le n° d'observation en rétrécissant de moitié ; si les deux sont hors de vue, elle se soulève de 28px et s'efface sur place. 680ms (520ms sur place), Web Animations, aucune attente : le trade est déjà enregistré et le focus déjà rendu au Sens. Mouvement réduit ou navigateur sans `Element.animate` : pas de fiche. Module `lib/landing.ts`.
 
 ### Compteur à rouleaux
-Le n° d'observation et les quatre mesures de la séance roulent vers leur nouvelle valeur : chaque chiffre est une bande 0–9 qui glisse (640ms, expo-out), les unités d'abord puis 45ms de décalage par rang vers la gauche, après 520ms d'attente pour démarrer quand la fiche arrive. Signes, virgules et unités changent sans rouler ; les espaces restent insécables. Le décalage est en pourcentage de la bande, donc un changement de corps ne relance pas le roulement. Le texte réel est donné aux lecteurs d'écran, les bandes sont `aria-hidden`. Mouvement réduit : la valeur change sans rouler. Composant `Roll`.
+Le n° d'observation et les quatre mesures de la session roulent vers leur nouvelle valeur : chaque chiffre est une bande 0–9 qui glisse (640ms, expo-out), les unités d'abord puis 45ms de décalage par rang vers la gauche, après 520ms d'attente pour démarrer quand la fiche arrive. Signes, virgules et unités changent sans rouler ; les espaces restent insécables. Le décalage est en pourcentage de la bande, donc un changement de corps ne relance pas le roulement. Le texte réel est donné aux lecteurs d'écran, les bandes sont `aria-hidden`. Mouvement réduit : la valeur change sans rouler. Composant `Roll`.
 
 ### Observations table
 - **Style:** 13px, sans retour à la ligne, en-têtes graphite 500 collants, lignes séparées par un filet doux, survol en teinte de survol. Colonnes actions et « n° » collantes à gauche, le numéro en Plex Mono et en graphite.
@@ -305,7 +305,7 @@ Dans les listes, le chiffre propre à chaque ligne se lit en Plex Mono : nombre 
 Gagnants, perdants et BE s'écrivent toujours en chiffres colorés Plex Mono (« 27 W · 24 L · 13 BE », ou TP / SL / BE quand on compte les issues saisies), en vert, vermillon et ocre ; le BE disparaît s'il vaut zéro. Là où il y a de la place (bande de mesures, lignes de Sessions), une barre de 6px les précède : trois segments proportionnels séparés de 2px de papier, 160px max (150px dans Sessions). La barre ne remplace jamais les chiffres. Dans un échantillon trop petit, les chiffres passent en graphite pâle. Composants `OutcomeCounts` et `OutcomeBar`.
 
 ### Measure header (signature)
-L'observation en cours (« Observation n° 13 » en display), le nom de la séance, puis la confirmation d'enregistrement en vert 600 14px (`role=status`, « Observation n° 13 enregistrée · +2,0 R ») ; à droite, la liste de mesures. Fermée par le filet d'encre de 2px.
+L'observation en cours (« Observation n° 13 » en display), le nom de la session, puis la confirmation d'enregistrement en vert 600 14px (`role=status`, « Observation n° 13 enregistrée · +2,0 R ») ; à droite, la liste de mesures. Fermée par le filet d'encre de 2px.
 
 ## Do's and Don'ts
 

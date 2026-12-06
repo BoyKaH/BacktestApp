@@ -145,7 +145,7 @@ export function SaisiePage() {
         editing={editing} onSubmit={submit} onCancelEdit={() => setEditing(null)} />
 
       <section className="observations" aria-labelledby="obs-table-title">
-        <h2 id="obs-table-title" className="sec-title">Observations de la séance</h2>
+        <h2 id="obs-table-title" className="sec-title">Observations de la session</h2>
         <TradesTable trades={trades} fields={visibleFields} editingId={editing?.id ?? null} flashId={flashId}
           onEdit={t => { setStatus(null); setEditing(t) }} onDelete={remove} />
       </section>
@@ -153,7 +153,7 @@ export function SaisiePage() {
   )
 }
 
-// Les chiffres de la séance, chacun avec le n sur lequel il repose.
+// Les chiffres de la session, chacun avec le n sur lequel il repose.
 function SessionMeasures({ trades, loaded }: { trades: Trade[]; loaded: boolean }) {
   const s = useMemo(() => computeStats(trades, 'be'), [trades])
   const unresolved = s.total - s.counted

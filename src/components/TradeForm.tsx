@@ -305,7 +305,7 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
 
         {lastTrade && !editing && (() => {
           const r = rObtenu(lastTrade)
-          return <p className="last-trade muted small">Dernier trade de la séance : {lastTrade.direction} · {lastTrade.outcome}{r === null ? '' : <> · <b className={r < 0 ? 'neg' : r > 0 ? 'pos' : ''}>{fmtR(r)}</b></>}</p>
+          return <p className="last-trade muted small">Dernier trade de la session : {lastTrade.direction} · {lastTrade.outcome}{r === null ? '' : <> · <b className={r < 0 ? 'neg' : r > 0 ? 'pos' : ''}>{fmtR(r)}</b></>}</p>
         })()}
 
         <button className="primary submit" disabled={busy}>
