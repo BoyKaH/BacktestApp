@@ -4,7 +4,7 @@ import { DownIcon, GripIcon, LeftIcon, RightIcon, UpIcon, XIcon } from '../compo
 import { PageHead } from '../components/PageHead'
 import { explain } from '../lib/errors'
 import { cell, colOf, gridOptions, isGrouped, parseGrid, plain, rowOf, SEP, type Grid } from '../lib/grid'
-import { saveTimeframes, sortByList, usedIn, useTimeframes } from '../lib/timeframes'
+import { LINKABLE, LISTS, linkedTo, saveList, setLink, sortByList, usedIn, useLists, useTimeframes, type LinkKey } from '../lib/lists'
 import { FIELD_TYPE_LABELS, type CustomValue, type Field, type FieldType } from '../lib/types'
 
 const hasOptions = (t: FieldType) => t === 'select' || t === 'multiselect'
@@ -96,41 +96,52 @@ export function FieldsPage() {
 
       <NewField position={nextPosition} run={run} onCreated={id => setOpenId(id)} />
 
-      <TimeframesCard fields={fields} run={run} />
+      <section className="shared-lists" aria-labelledby="shared-lists-title">
+        <h2 id="shared-lists-title" className="sec-title">Listes communes</h2>
+        <p className="muted small lede">Une valeur modifiée ici l'est dans toutes les colonnes reliées et dans les trades déjà saisis.</p>
+        <div className="list">
+          {LISTS.map(l => <SharedListCard key={l.key} list={l} fields={fields} run={run} />)}
+        </div>
+      </section>
     </div>
   )
 }
 
-// Liste commune des timeframes : seule source des lignes des grilles « par timeframe ».
-function TimeframesCard({ fields, run }: { fields: Field[]; run: Run }) {
-  const timeframes = useTimeframes()
+function SharedListCard({ list, fields, run }: { list: (typeof LISTS)[number]; fields: Field[]; run: Run }) {
+  const s = useLists()
+  const values = s.lists[list.key]
   const [open, setOpen] = useState(false)
+  const users = linkedTo(fields, s, list.key)
 
-  const onChange: OnValues = (values, _exclusive, renames = {}) => {
-    const removed = timeframes.filter(t => !values.includes(t) && !(t in renames))
+  const onChange: OnValues = (next, _exclusive, renames = {}) => {
+    const removed = values.filter(t => !next.includes(t) && !(t in renames))
     for (const t of removed) {
-      const users = usedIn(fields, t)
-      if (users.length && !window.confirm(`Retirer « ${t} » ? La ligne ${t} disparaîtra de ${users.map(f => `« ${f.label} »`).join(', ')}. Les trades déjà saisis gardent leur valeur.`)) return
+      const using = usedIn(fields, s, list.key, t)
+      if (using.length && !window.confirm(`Retirer « ${t} » de la liste ? Il ne sera plus proposé dans ${using.map(f => `« ${f.label} »`).join(', ')}. Les trades déjà saisis gardent leur valeur.`)) return
     }
-    run(() => saveTimeframes(values, renames, removed))
+    run(() => saveList(list.key, next, renames, removed))
   }
 
   return (
     <div className="card field">
       <div className="field-head">
         <button className="field-title" onClick={() => setOpen(!open)}>
-          <span className="item-title">Timeframes</span>
-          {!open && <span className="muted small">{timeframes.join(' · ')}</span>}
+          <span className="item-title">{list.label}</span>
+          <span className="muted small">{users.length ? `${users.length} colonne${users.length > 1 ? 's' : ''}` : 'aucune colonne reliée'}</span>
         </button>
         <div className="actions">
           <button onClick={() => setOpen(!open)}>{open ? 'Fermer' : 'Modifier'}</button>
         </div>
       </div>
+      {!open && <p className="muted small shared-preview">{values.join(' · ') || 'Liste vide'}</p>}
       {open && (
         <div className="field-editor">
           <div className="options">
-            <div className="muted small">Lignes proposées dans les colonnes par timeframe, dans cet ordre. Renommer met à jour les grilles et les trades.</div>
-            <OptionList values={timeframes} exclusive={[]} multiple={false} onChange={onChange} addLabel="Ajouter un timeframe"
+            <div className="muted small">
+              {list.hint}{users.length > 0 && ` Reliée à : ${users.map(f => f.label).join(', ')}.`}
+              {list.key !== 'timeframes' && ' Pour relier une colonne : Modifier la colonne, puis « Liste commune ».'}
+            </div>
+            <OptionList values={values} exclusive={[]} multiple={false} onChange={onChange} addLabel="Ajouter une valeur"
               clean={v => (v.includes(SEP.trim()) ? '' : v)} />
           </div>
         </div>
@@ -170,6 +181,9 @@ function FieldEditor({ field, fields, run }: { field: Field; fields: Field[]; ru
   const [converting, setConverting] = useState(false)
   const save = (patch: Partial<Omit<Field, 'id'>>) => run(() => updateField(field.id, patch))
   const grouped = hasOptions(field.type) && isGrouped(field.options)
+  const s = useLists()
+  const link = s.links[field.id] ?? null
+  const linked = link ? s.lists[link] : null
 
   const setValues: OnValues = (values, exclusive, renames) => run(async () => {
     if (renames && Object.keys(renames).length) await renameOptionsInTrades(field.id, renames)
@@ -185,18 +199,44 @@ function FieldEditor({ field, fields, run }: { field: Field; fields: Field[]; ru
             {(Object.keys(FIELD_TYPE_LABELS) as FieldType[]).map(t => <option key={t} value={t}>{FIELD_TYPE_LABELS[t]}</option>)}
           </select>
         </label>
+        {hasOptions(field.type) && (
+          <label>Liste commune
+            <select value={link ?? ''} onChange={e => run(() => setLink(field, (e.target.value || null) as LinkKey | null))}>
+              <option value="">Aucune (valeurs propres)</option>
+              {LINKABLE.map(l => <option key={l.key} value={l.key}>{l.label}</option>)}
+            </select>
+          </label>
+        )}
         <label className="inline"><input type="checkbox" checked={field.required} onChange={e => save({ required: e.target.checked })} /> Obligatoire</label>
       </div>
 
-      {grouped && <GridEditor field={field} run={run} />}
+      {grouped && <GridEditor field={field} run={run} linked={linked} linkLabel={LINKABLE.find(l => l.key === link)?.label} />}
 
       {hasOptions(field.type) && !grouped && !converting && (
         <div className="options">
           <div className="options-head">
-            <span className="muted small">Valeurs possibles{field.type === 'multiselect' && ' · « exclusive » = ne peut pas être combinée avec une autre (ex. Aucune)'}</span>
+            <span className="muted small">
+              {linked ? `Valeurs de la liste « ${LINKABLE.find(l => l.key === link)?.label} » proposées dans cette colonne` : 'Valeurs possibles'}
+              {!linked && field.type === 'multiselect' && ' · « exclusive » = ne peut pas être combinée avec une autre (ex. Aucune)'}
+            </span>
             <button className="link small" onClick={() => setConverting(true)}>Organiser par timeframe…</button>
           </div>
-          <OptionList values={field.options} exclusive={field.exclusive} multiple={field.type === 'multiselect'} onChange={setValues} />
+          {linked ? (
+            <>
+              <div className="chips">
+                {linked.map(v => {
+                  const on = field.options.includes(v)
+                  return <button type="button" key={v} className={'chip' + (on ? ' on' : '')} aria-pressed={on}
+                    onClick={() => setValues(on ? field.options.filter(x => x !== v) : sortByList([...field.options, v], linked), field.exclusive)}>{v}</button>
+                })}
+              </div>
+              <div className="muted small grid-rest-head">Valeurs hors liste{field.type === 'multiselect' && ' · « exclusive » = ne peut pas être combinée avec une autre (ex. Aucune)'}</div>
+              <OptionList values={field.options.filter(v => !linked.includes(v))} exclusive={field.exclusive} multiple={field.type === 'multiselect'}
+                onChange={(rest, exclusive, renames) => setValues([...field.options.filter(v => linked.includes(v)), ...rest], exclusive, renames)} />
+            </>
+          ) : (
+            <OptionList values={field.options} exclusive={field.exclusive} multiple={field.type === 'multiselect'} onChange={setValues} />
+          )}
         </div>
       )}
 
@@ -260,17 +300,18 @@ function OptionInput({ value, label, onRename, className = 'grow' }: { value: st
 
 // Grille timeframe × type : les lignes viennent de la liste commune des timeframes (dans son ordre),
 // les colonnes (types) se renomment ici (les trades suivent), chaque case se coche ou non.
-function GridEditor({ field, run }: { field: Field; run: Run }) {
+function GridEditor({ field, run, linked, linkLabel }: { field: Field; run: Run; linked: string[] | null; linkLabel?: string }) {
   const timeframes = useTimeframes()
   const parsed = parseGrid(field.options)
-  const g = { ...parsed, rows: sortByList(parsed.rows, timeframes) }
+  const g = { ...parsed, rows: sortByList(parsed.rows, timeframes), cols: linked ? sortByList(parsed.cols, linked) : parsed.cols }
   const [newCol, setNewCol] = useState('')
   const addable = timeframes.filter(t => !g.rows.includes(t))
+  const addableCols = linked ? linked.filter(c => !g.cols.includes(c)) : []
 
   function commit(next: Grid, exclusive = field.exclusive, renames: Record<string, string> = {}) {
     return run(async () => {
       if (Object.keys(renames).length) await renameOptionsInTrades(field.id, renames)
-      const options = gridOptions({ ...next, rows: sortByList(next.rows, timeframes) })
+      const options = gridOptions({ ...next, rows: sortByList(next.rows, timeframes), cols: linked ? sortByList(next.cols, linked) : next.cols })
       await updateField(field.id, { options, exclusive: exclusive.filter(x => options.includes(x)) })
     })
   }
@@ -295,9 +336,9 @@ function GridEditor({ field, run }: { field: Field; run: Run }) {
     if (!v || g.rows.includes(v)) return
     commit({ ...g, rows: [...g.rows, v], cells: new Set([...g.cells, ...g.cols.map(c => cell(v, c))]) })
   }
-  function addCol(e: FormEvent) {
-    e.preventDefault()
-    const v = newCol.trim()
+  function addCol(e?: FormEvent, picked?: string) {
+    e?.preventDefault()
+    const v = (picked ?? newCol).trim()
     if (!okName(v, g.cols)) return
     commit({ ...g, cols: [...g.cols, v], cells: new Set([...g.cells, ...g.rows.map(r => cell(r, v))]) })
     setNewCol('')
@@ -307,7 +348,7 @@ function GridEditor({ field, run }: { field: Field; run: Run }) {
 
   return (
     <div className="options">
-      <div className="muted small">Par timeframe · une ligne par timeframe (liste commune, en bas de page), une colonne par type. Décoche une case pour ne pas la proposer à la saisie.</div>
+      <div className="muted small">Par timeframe · une ligne par timeframe (liste commune, en bas de page), une colonne par type{linkLabel ? ` (liste « ${linkLabel} »)` : ''}. Décoche une case pour ne pas la proposer à la saisie.</div>
       <div className="grid-edit-wrap">
         <table className="grid-edit">
           <thead>
@@ -315,16 +356,22 @@ function GridEditor({ field, run }: { field: Field; run: Run }) {
               <th scope="col"><span className="sr-only">Timeframe</span></th>
               {g.cols.map((c, j) => (
                 <th key={c} scope="col">
-                  <OptionInput className="grid-name" value={c} label={`Type ${c}`} onRename={v => renameCol(c, v)} />
+                  {linked ? <span className="grid-col-name">{c}{!linked.includes(c) && <span className="badge muted-badge" title="Pas dans la liste commune">hors liste</span>}</span>
+                    : <OptionInput className="grid-name" value={c} label={`Type ${c}`} onRename={v => renameCol(c, v)} />}
                   <span className="grid-tools">
-                    <button className="icon" disabled={j === 0} onClick={() => commit({ ...g, cols: swap(g.cols, j, j - 1) })} title="Vers la gauche" aria-label={`Déplacer ${c} vers la gauche`}><LeftIcon /></button>
-                    <button className="icon" disabled={j === g.cols.length - 1} onClick={() => commit({ ...g, cols: swap(g.cols, j, j + 1) })} title="Vers la droite" aria-label={`Déplacer ${c} vers la droite`}><RightIcon /></button>
+                    {!linked && <><button className="icon" disabled={j === 0} onClick={() => commit({ ...g, cols: swap(g.cols, j, j - 1) })} title="Vers la gauche" aria-label={`Déplacer ${c} vers la gauche`}><LeftIcon /></button>
+                    <button className="icon" disabled={j === g.cols.length - 1} onClick={() => commit({ ...g, cols: swap(g.cols, j, j + 1) })} title="Vers la droite" aria-label={`Déplacer ${c} vers la droite`}><RightIcon /></button></>}
                     <button className="icon danger" disabled={g.cols.length < 2} onClick={() => dropCol(c)} title="Retirer" aria-label={`Retirer le type ${c}`}><XIcon /></button>
                   </span>
                 </th>
               ))}
               <th scope="col">
-                <form onSubmit={addCol}><input className="grid-name" aria-label="Nouveau type" placeholder="+ type" value={newCol} onChange={e => setNewCol(e.target.value)} /></form>
+                {linked ? (addableCols.length > 0 && (
+                  <select className="grid-name" aria-label="Ajouter un type" value="" onChange={e => addCol(undefined, e.target.value)}>
+                    <option value="">+ type</option>
+                    {addableCols.map(t => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                )) : <form onSubmit={addCol}><input className="grid-name" aria-label="Nouveau type" placeholder="+ type" value={newCol} onChange={e => setNewCol(e.target.value)} /></form>}
               </th>
             </tr>
           </thead>

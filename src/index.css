@@ -219,6 +219,11 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; }
 .grid-tools button.icon, .grid-edit button.icon { border-color: transparent; background: none; }
 input.grid-name { width: 12ch; padding: 4px 6px; font-size: 13px; }
 .grid-edit thead input.grid-name { width: 100%; min-width: 9ch; text-align: center; }
+.shared-lists { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.shared-lists > .lede { margin-bottom: 4px; }
+.shared-preview { margin: 6px 0 0; }
+.grid-col-name { display: block; font-weight: 600; white-space: nowrap; padding: 0 4px; }
+.grid-col-name .badge { margin-left: 4px; }
 .grid-row-name { display: inline-block; min-width: 7ch; font-weight: 600; color: var(--muted); }
 .grid-edit tbody th .badge { margin: 0 4px 0 0; }
 select.grid-name { width: auto; }
