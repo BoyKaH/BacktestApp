@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { TradeInput } from '../lib/api'
 import { rObtenu, rSansBe } from '../lib/r'
 import type { CustomValue, Field, Outcome, OutcomeNoBe, Trade } from '../lib/types'
@@ -47,10 +47,15 @@ export function TradeForm({ fields, sessionId, editing, onSubmit, onCancelEdit }
   const [d, setD] = useState<Draft>(() => emptyDraft())
   const [busy, setBusy] = useState(false)
   const [errors, setErrors] = useState<string[]>([])
+  const formRef = useRef<HTMLFormElement>(null)
 
   useEffect(() => {
     setD(editing ? fromTrade(editing) : emptyDraft())
     setErrors([])
+    if (editing) {
+      formRef.current?.parentElement?.scrollTo({ top: 0, behavior: 'smooth' })
+      formRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    }
   }, [editing])
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD(p => ({ ...p, [k]: v }))
@@ -99,7 +104,7 @@ export function TradeForm({ fields, sessionId, editing, onSubmit, onCancelEdit }
   }
 
   return (
-    <form className="card trade-form" onSubmit={submit}
+    <form ref={formRef} className="card trade-form" onSubmit={submit}
       onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submit() }}>
       <div className="form-title">
         <h3>{editing ? 'Modifier le trade' : 'Nouveau trade'}</h3>
@@ -148,6 +153,7 @@ export function TradeForm({ fields, sessionId, editing, onSubmit, onCancelEdit }
 
       <label>Commentaire<textarea rows={2} value={d.comment} onChange={e => set('comment', e.target.value)} /></label>
 
+      <div className="form-footer">
       <div className="r-preview">
         <span>R obtenu <b className={preview && (rObtenu(preview) ?? 0) < 0 ? 'neg' : 'pos'}>{fmtR(preview && rObtenu(preview))}</b></span>
         <span>R sans BE <b className={preview && (rSansBe(preview) ?? 0) < 0 ? 'neg' : 'pos'}>{fmtR(preview && rSansBe(preview))}</b></span>
@@ -156,6 +162,7 @@ export function TradeForm({ fields, sessionId, editing, onSubmit, onCancelEdit }
       {errors.length > 0 && <p className="error">À compléter : {errors.join(', ')}</p>}
       <button className="primary" disabled={busy}>{editing ? 'Enregistrer les modifications' : 'Ajouter le trade'}</button>
       <span className="muted small center">Ctrl + Entrée pour valider</span>
+      </div>
     </form>
   )
 }

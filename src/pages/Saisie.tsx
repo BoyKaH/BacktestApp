@@ -5,6 +5,7 @@ import { useSessions } from '../lib/activeSession'
 import type { Field, Trade } from '../lib/types'
 import { TradeForm } from '../components/TradeForm'
 import { TradesTable } from '../components/TradesTable'
+import { rObtenu } from '../lib/r'
 
 export function SaisiePage() {
   const { sessions, activeId } = useSessions()
@@ -55,11 +56,25 @@ export function SaisiePage() {
       <section>
         <div className="section-head">
           <h2>{session.name}</h2>
-          <span className="muted">{trades.length} trade(s)</span>
+          <SessionSummary trades={trades} />
         </div>
         {error && <p className="error">{error}</p>}
         <TradesTable trades={trades} fields={visibleFields} editingId={editing?.id ?? null} onEdit={setEditing} onDelete={remove} />
       </section>
+    </div>
+  )
+}
+
+function SessionSummary({ trades }: { trades: Trade[] }) {
+  const rs = trades.map(rObtenu).filter((r): r is number => r !== null)
+  const net = rs.reduce((a, b) => a + b, 0)
+  const wins = rs.filter(r => r > 0).length, losses = rs.filter(r => r < 0).length
+  const wr = wins + losses ? Math.round((wins / (wins + losses)) * 100) : null
+  return (
+    <div className="summary">
+      <span>{trades.length} trade(s)</span>
+      <span>Net <b className={net < 0 ? 'neg' : net > 0 ? 'pos' : ''}>{(net > 0 ? '+' : '') + net.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} R</b></span>
+      <span>Win rate hors BE <b>{wr === null ? '—' : wr + ' %'}</b></span>
     </div>
   )
 }

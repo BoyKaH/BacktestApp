@@ -21,14 +21,18 @@ export function FieldsPage() {
     try { await fn(); await reload() } catch (e) { setError((e as Error).message) }
   }
 
-  async function move(i: number, dir: -1 | 1) {
-    const j = i + dir
-    if (j < 0 || j >= fields.length) return
-    const a = fields[i], b = fields[j]
-    await run(async () => {
-      await updateField(a.id, { position: b.position })
-      await updateField(b.id, { position: a.position })
-    })
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [overId, setOverId] = useState<string | null>(null)
+
+  // Réordonne : déplace la colonne `id` à l'index `to`, puis renumérote.
+  async function reorder(id: string, to: number) {
+    const from = fields.findIndex(f => f.id === id)
+    if (from < 0 || to < 0 || to >= fields.length || from === to) return
+    const next = [...fields]
+    const [it] = next.splice(from, 1)
+    next.splice(to, 0, it)
+    setFields(next.map((f, i) => ({ ...f, position: i })))
+    await run(() => Promise.all(next.map((f, i) => (f.position !== i ? updateField(f.id, { position: i }) : null))))
   }
 
   const nextPosition = fields.reduce((m, f) => Math.max(m, f.position), -1) + 1
@@ -51,11 +55,16 @@ export function FieldsPage() {
 
       <div className="list">
         {fields.map((f, i) => (
-          <div key={f.id} className={'card field' + (f.active ? '' : ' archived')}>
+          <div key={f.id} className={'card field' + (f.active ? '' : ' archived') + (overId === f.id && dragId !== f.id ? ' drop-target' : '') + (dragId === f.id ? ' dragging' : '')}
+            onDragOver={e => { if (dragId) { e.preventDefault(); setOverId(f.id) } }}
+            onDrop={e => { e.preventDefault(); if (dragId) reorder(dragId, i); setDragId(null); setOverId(null) }}>
             <div className="field-head">
+              <span className="handle" draggable title="Glisser pour réordonner"
+                onDragStart={e => { setDragId(f.id); e.dataTransfer.effectAllowed = 'move' }}
+                onDragEnd={() => { setDragId(null); setOverId(null) }}>⋮⋮</span>
               <div className="order">
-                <button className="icon" disabled={i === 0} onClick={() => move(i, -1)} title="Monter">▲</button>
-                <button className="icon" disabled={i === fields.length - 1} onClick={() => move(i, 1)} title="Descendre">▼</button>
+                <button className="icon" disabled={i === 0} onClick={() => reorder(f.id, i - 1)} title="Monter">▲</button>
+                <button className="icon" disabled={i === fields.length - 1} onClick={() => reorder(f.id, i + 1)} title="Descendre">▼</button>
               </div>
               <button className="field-title" onClick={() => setOpenId(openId === f.id ? null : f.id)}>
                 <span className="item-title">{f.label}</span>
@@ -65,6 +74,7 @@ export function FieldsPage() {
                 {!f.active && <span className="badge muted-badge">masquée</span>}
               </button>
               <div className="actions">
+                <button onClick={() => setOpenId(openId === f.id ? null : f.id)}>{openId === f.id ? 'Fermer' : 'Modifier'}</button>
                 <button onClick={() => run(() => updateField(f.id, { active: !f.active }))}>{f.active ? 'Masquer' : 'Afficher'}</button>
                 <button className="danger" onClick={() => {
                   if (window.confirm(`Supprimer la colonne « ${f.label} » ? Les valeurs déjà saisies pour cette colonne ne seront plus visibles. Pour la retirer du formulaire en gardant l'historique, utilise plutôt « Masquer ».`))

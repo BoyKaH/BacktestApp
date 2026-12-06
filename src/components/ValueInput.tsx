@@ -1,6 +1,7 @@
 import type { CustomValue, Field } from '../lib/types'
 
-const CHIP_LIMIT = 10
+const CHIP_LIMIT = 16
+const SEP = ' — '
 
 // Boutons « pastilles » : un clic suffit, plus rapide qu'une liste déroulante.
 export function Chips({ options, value, onChange, multiple, exclusive = [] }: {
@@ -17,13 +18,33 @@ export function Chips({ options, value, onChange, multiple, exclusive = [] }: {
     if (exclusive.includes(o)) return onChange([o])
     onChange([...selected.filter(x => !exclusive.includes(x)), o])
   }
-  return (
-    <div className="chips">
-      {options.map(o => (
-        <button type="button" key={o} className={'chip' + (selected.includes(o) ? ' on' : '')} onClick={() => toggle(o)}>{o}</button>
-      ))}
-    </div>
+  const chip = (o: string, text = o) => (
+    <button type="button" key={o} className={'chip' + (selected.includes(o) ? ' on' : '')} onClick={() => toggle(o)}>{text}</button>
   )
+
+  // Valeurs du type « Daily — FVG » : affichées en grille, une ligne par préfixe.
+  const grouped = options.filter(o => o.includes(SEP))
+  if (grouped.length >= 6) {
+    const groups = new Map<string, string[]>()
+    for (const o of grouped) {
+      const g = o.slice(0, o.indexOf(SEP))
+      groups.set(g, [...(groups.get(g) ?? []), o])
+    }
+    const rest = options.filter(o => !o.includes(SEP))
+    return (
+      <div className="chip-grid">
+        {[...groups].map(([g, opts]) => (
+          <div key={g} className="chip-row">
+            <span className="chip-row-label">{g}</span>
+            <div className="chips">{opts.map(o => chip(o, o.slice(o.indexOf(SEP) + SEP.length)))}</div>
+          </div>
+        ))}
+        {rest.length > 0 && <div className="chip-row"><span className="chip-row-label">Autres</span><div className="chips">{rest.map(o => chip(o))}</div></div>}
+      </div>
+    )
+  }
+
+  return <div className="chips">{options.map(o => chip(o))}</div>
 }
 
 export function ValueInput({ field, value, onChange }: { field: Field; value: CustomValue | undefined; onChange: (v: CustomValue) => void }) {
