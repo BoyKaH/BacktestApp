@@ -1,0 +1,40 @@
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { listSessions } from './api'
+import type { Session } from './types'
+
+interface Ctx {
+  sessions: Session[]
+  activeId: string | null
+  setActiveId: (id: string | null) => void
+  reload: () => Promise<void>
+}
+
+const SessionsContext = createContext<Ctx | null>(null)
+const KEY = 'backtestapp.activeSession'
+
+export function SessionsProvider({ children }: { children: ReactNode }) {
+  const [sessions, setSessions] = useState<Session[]>([])
+  const [activeId, setActive] = useState<string | null>(() => localStorage.getItem(KEY))
+
+  const setActiveId = useCallback((id: string | null) => {
+    setActive(id)
+    if (id) localStorage.setItem(KEY, id)
+    else localStorage.removeItem(KEY)
+  }, [])
+
+  const reload = useCallback(async () => {
+    const s = await listSessions()
+    setSessions(s)
+    setActive(cur => (cur && s.some(x => x.id === cur) ? cur : s.find(x => !x.archived)?.id ?? null))
+  }, [])
+
+  useEffect(() => { reload().catch(console.error) }, [reload])
+
+  return <SessionsContext.Provider value={{ sessions, activeId, setActiveId, reload }}>{children}</SessionsContext.Provider>
+}
+
+export function useSessions() {
+  const ctx = useContext(SessionsContext)
+  if (!ctx) throw new Error('useSessions hors du SessionsProvider')
+  return ctx
+}

@@ -1,0 +1,50 @@
+export type FieldType = 'select' | 'multiselect' | 'checkbox' | 'number' | 'text'
+
+export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
+  select: 'Choix unique',
+  multiselect: 'Choix multiples',
+  checkbox: 'Case à cocher',
+  number: 'Nombre',
+  text: 'Texte libre',
+}
+
+export interface Session {
+  id: string
+  name: string
+  description: string | null
+  archived: boolean
+  created_at: string
+}
+
+export interface Field {
+  id: string
+  label: string
+  type: FieldType
+  options: string[]
+  exclusive: string[]
+  required: boolean
+  position: number
+  active: boolean
+}
+
+export type Outcome = 'TP' | 'SL' | 'BE' | 'Non résolu'
+export type OutcomeNoBe = 'TP' | 'SL' | 'Non résolu'
+
+export type CustomValue = string | string[] | boolean | number | null
+
+export interface Trade {
+  id: string
+  session_id: string
+  trade_date: string
+  trade_time: string | null
+  direction: 'Long' | 'Short'
+  tv_links: string | null
+  r_target: number
+  outcome: Outcome
+  outcome_no_be: OutcomeNoBe | null
+  r_max: number | null
+  end_time: string | null
+  comment: string | null
+  custom: Record<string, CustomValue>
+  created_at: string
+}

@@ -1,0 +1,97 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { countTradesBySession, createSession, deleteSession, updateSession } from '../lib/api'
+import { useSessions } from '../lib/activeSession'
+import type { Session } from '../lib/types'
+
+export function SessionsPage() {
+  const { sessions, activeId, setActiveId, reload } = useSessions()
+  const [counts, setCounts] = useState<Record<string, number>>({})
+  const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
+
+  useEffect(() => { countTradesBySession().then(setCounts).catch(e => setError(e.message)) }, [sessions])
+
+  async function run(fn: () => Promise<unknown>) {
+    setError(null)
+    try { await fn(); await reload() } catch (e) { setError((e as Error).message) }
+  }
+
+  async function add(e: FormEvent) {
+    e.preventDefault()
+    if (!name.trim()) return
+    await run(async () => {
+      const s = await createSession(name.trim(), description.trim() || null)
+      setActiveId(s.id)
+      setName('')
+      setDescription('')
+    })
+  }
+
+  async function remove(s: Session) {
+    const n = counts[s.id] ?? 0
+    const ok = window.confirm(n > 0
+      ? `Supprimer « ${s.name} » et ses ${n} trade(s) ? C'est définitif.`
+      : `Supprimer « ${s.name} » ?`)
+    if (ok) await run(() => deleteSession(s.id))
+  }
+
+  return (
+    <div className="page">
+      <h2>Sessions de backtest</h2>
+      <p className="muted">Nomme une session comme tu veux (période, version de stratégie, instrument…). Les trades saisis vont dans la session active. Le dashboard pourra combiner plusieurs sessions.</p>
+
+      <form className="card row-form" onSubmit={add}>
+        <input placeholder="Nom de la session, ex. NQ Janvier 2026" value={name} onChange={e => setName(e.target.value)} />
+        <input placeholder="Description (optionnel)" value={description} onChange={e => setDescription(e.target.value)} />
+        <button className="primary" disabled={!name.trim()}>Créer</button>
+      </form>
+      {error && <p className="error">{error}</p>}
+
+      <div className="list">
+        {sessions.length === 0 && <p className="muted">Aucune session pour l'instant.</p>}
+        {sessions.map(s => (
+          <div key={s.id} className={'card list-item' + (s.archived ? ' archived' : '')}>
+            {editing === s.id
+              ? <EditSession session={s} onDone={() => setEditing(null)} run={run} />
+              : <>
+                  <div className="grow">
+                    <div className="item-title">
+                      {s.name}
+                      {s.id === activeId && <span className="badge">active</span>}
+                      {s.archived && <span className="badge muted-badge">archivée</span>}
+                    </div>
+                    {s.description && <div className="muted">{s.description}</div>}
+                    <div className="muted small">{counts[s.id] ?? 0} trade(s) · créée le {new Date(s.created_at).toLocaleDateString('fr-FR')}</div>
+                  </div>
+                  <div className="actions">
+                    {s.id !== activeId && !s.archived && <button onClick={() => setActiveId(s.id)}>Activer</button>}
+                    <button onClick={() => setEditing(s.id)}>Renommer</button>
+                    <button onClick={() => run(() => updateSession(s.id, { archived: !s.archived }))}>{s.archived ? 'Désarchiver' : 'Archiver'}</button>
+                    <button className="danger" onClick={() => remove(s)}>Supprimer</button>
+                  </div>
+                </>}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function EditSession({ session, onDone, run }: { session: Session; onDone: () => void; run: (fn: () => Promise<unknown>) => Promise<void> }) {
+  const [name, setName] = useState(session.name)
+  const [description, setDescription] = useState(session.description ?? '')
+  return (
+    <form className="row-form grow" onSubmit={async e => {
+      e.preventDefault()
+      await run(() => updateSession(session.id, { name: name.trim() || session.name, description: description.trim() || null }))
+      onDone()
+    }}>
+      <input value={name} onChange={e => setName(e.target.value)} autoFocus />
+      <input value={description} placeholder="Description" onChange={e => setDescription(e.target.value)} />
+      <button className="primary">Enregistrer</button>
+      <button type="button" onClick={onDone}>Annuler</button>
+    </form>
+  )
+}
