@@ -16,6 +16,7 @@ export interface Stats {
   sumWin: number; sumLoss: number
   profitFactor: number | null
   expectancy: number | null
+  expLow: number | null; expHigh: number | null   // intervalle de confiance 95 % de l'expectancy (moyenne ± 1,96 σ/√n)
   sharpe: number | null
   sortino: number | null
   sqn: number | null
@@ -111,6 +112,8 @@ export function computeStats(trades: Trade[], mode: RMode): Stats {
 
   return {
     sortino, sqn, wrLow, wrHigh,
+    expLow: sd !== null && mean !== null ? mean - 1.96 * sd / Math.sqrt(counted) : null,
+    expHigh: sd !== null && mean !== null ? mean + 1.96 * sd / Math.sqrt(counted) : null,
     total: trades.length, counted, wins: winsR.length, losses: lossR.length, be: rs.filter(r => r === 0).length,
     netR, winRate, avgWin, avgLoss, payoff, sumWin, sumLoss, profitFactor,
     expectancy: mean, sharpe: sd ? mean! / sd : null, maxDD, recovery,

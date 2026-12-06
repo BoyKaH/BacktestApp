@@ -15,15 +15,22 @@ import { PageHead } from '../components/PageHead'
 type Tab = 'critere' | 'gestion' | 'simulation' | 'sessions'
 type SortKey = 'value' | 'n' | 'wr' | 'net' | 'exp' | 'pf'
 
-const MIN_KEY = 'backtestapp.minTrades'
+const MIN_KEY = 'backtestapp.minTrades.v2'   // v2 : le seuil par défaut passe de 5 à 20
+const MIN_DEFAULT = 20
+const TAB_KEY = 'backtestapp.analyse.tab'
+const DIM_KEY = 'backtestapp.analyse.dim'
+const TABS: Tab[] = ['critere', 'gestion', 'simulation', 'sessions']
+const remember = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* stockage indisponible : la vue ne sera pas retenue */ } }
+const recall = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const TOP = 5   // valeurs affichées dans chaque classement
 
 export function AnalysePage() {
   const { f, setF, sessionIds, trades, totalInPeriod, periodTrades, dims, loading, error } = useTradeFilters()
-  const [tab, setTab] = useState<Tab>('critere')
+  const [tab, setTabState] = useState<Tab>(() => { const v = recall(TAB_KEY) as Tab | null; return v && TABS.includes(v) ? v : 'critere' })
+  const setTab = (t: Tab) => { setTabState(t); remember(TAB_KEY, t) }
   const all = useMemo(() => computeStats(trades, f.mode), [trades, f.mode])
   const wait = loading && trades.length === 0
-  const [minN, setMinN] = useState(() => Number(localStorage.getItem(MIN_KEY) ?? 5))
+  const [minN, setMinN] = useState(() => Number(recall(MIN_KEY)) || MIN_DEFAULT)
 
   return (
     <div className="page dash">
@@ -41,7 +48,7 @@ export function AnalysePage() {
         {tab === 'critere' && (
           <label className="inline small muted">Échantillon minimum
             <input type="number" min={1} value={minN} style={{ width: 64 }}
-              onChange={e => { const v = Math.max(1, Number(e.target.value) || 1); setMinN(v); localStorage.setItem(MIN_KEY, String(v)) }} /> trades
+              onChange={e => { const v = Math.max(1, Number(e.target.value) || 1); setMinN(v); remember(MIN_KEY, String(v)) }} /> trades
           </label>
         )}
       </div>
@@ -59,7 +66,8 @@ export function AnalysePage() {
 }
 
 function ByCriterion({ dims, trades, mode, minN }: { dims: Dimension[]; trades: Trade[]; mode: RMode; minN: number }) {
-  const [key, setKey] = useState('weekday')
+  const [key, setKeyState] = useState(() => recall(DIM_KEY) ?? 'weekday')
+  const setKey = (k: string) => { setKeyState(k); remember(DIM_KEY, k) }
   const [sort, setSort] = useState<{ k: SortKey; desc: boolean }>({ k: 'value', desc: false })
   const dim = dims.find(d => d.key === key) ?? dims[0]
   const groups = useMemo(() => (dim ? groupBy(trades, dim, mode) : []), [dim, trades, mode])
@@ -100,7 +108,7 @@ function ByCriterion({ dims, trades, mode, minN }: { dims: Dimension[]; trades: 
                   <td>{s.counted}{s.total > s.counted && <span className="muted"> (+{s.total - s.counted})</span>}</td>
                   <td>{pct(s.winRate)}<span className="small"><span className="muted"> · </span><OutcomeCounts win={s.wins} loss={s.losses} be={s.be} /></span></td>
                   <td className={tone(s.netR)}><b>{rf(s.netR)}</b></td>
-                  <td className={tone(s.expectancy)}>{rf(s.expectancy)}</td>
+                  <td className={tone(s.expectancy)}>{rf(s.expectancy)}{s.expLow !== null && <span className="muted small" title="Intervalle de confiance à 95 %"> · {rf(s.expLow)} à {rf(s.expHigh)}</span>}</td>
                   <td>{nf(s.profitFactor)}</td>
                   <td className="bar-col">
                     <div className="hbar">
@@ -116,7 +124,7 @@ function ByCriterion({ dims, trades, mode, minN }: { dims: Dimension[]; trades: 
       </div>
       <p className="muted small">
         {dim.multi && 'Choix multiples : un trade compte dans chaque valeur cochée, donc les lignes se recoupent. '}
-        Les lignes grisées ont moins de {minN} trades résolus : trop peu pour tracer leur barre. Le nombre entre parenthèses compte les trades non résolus.
+        Les lignes grisées ont moins de {minN} trades résolus : trop peu pour tracer leur barre. Après l'expectancy, l'intervalle de confiance à 95 % : plus il est large, moins le chiffre est fiable. Le nombre entre parenthèses compte les trades non résolus.
       </p>
     </>
   )
@@ -126,10 +134,14 @@ function TopFlop({ dims, trades, mode, minN }: { dims: Dimension[]; trades: Trad
   const rows = useMemo(() => {
     const out: { dim: string; value: string; s: Stats }[] = []
     for (const d of dims) for (const g of groupBy(trades, d, mode)) {
-      if (g.value !== NONE && g.stats.counted >= minN && g.stats.expectancy !== null) out.push({ dim: d.label, value: g.value, s: g.stats })
+      if (g.value !== NONE && g.stats.counted >= minN && g.stats.expLow !== null) out.push({ dim: d.label, value: g.value, s: g.stats })
     }
-    return out.sort((a, b) => b.s.expectancy! - a.s.expectancy!)
+    return out
   }, [dims, trades, mode, minN])
+  // On classe sur la borne prudente de l'intervalle, pas sur la moyenne : une valeur à 8 trades
+  // ne passe plus devant une valeur à 60 trades sur un coup de chance.
+  const best = useMemo(() => [...rows].sort((a, b) => b.s.expLow! - a.s.expLow!).slice(0, TOP), [rows])
+  const worst = useMemo(() => [...rows].sort((a, b) => a.s.expHigh! - b.s.expHigh!).filter(r => !best.includes(r)).slice(0, TOP), [rows, best])
   const base = useMemo(() => computeStats(trades, mode).expectancy, [trades, mode])
 
   const list = (items: typeof rows, title: string, info: string) => (
@@ -138,7 +150,7 @@ function TopFlop({ dims, trades, mode, minN }: { dims: Dimension[]; trades: Trad
       {items.map(r => (
         <div key={r.dim + r.value} className="stat-row">
           <span><span className="muted small">{r.dim} · </span>{r.value}</span>
-          <span><span className="muted small">{r.s.counted} trades · WR {pct(r.s.winRate)} · </span><b className={tone(r.s.expectancy)}>{rf(r.s.expectancy)}</b></span>
+          <span><span className="muted small">{r.s.counted} trades · de {rf(r.s.expLow)} à {rf(r.s.expHigh)} · </span><b className={tone(r.s.expectancy)}>{rf(r.s.expectancy)}</b></span>
         </div>
       ))}
     </Card>
@@ -146,8 +158,8 @@ function TopFlop({ dims, trades, mode, minN }: { dims: Dimension[]; trades: Trad
   return (
     <>
       <div className="blocks two-cols">
-        {list(rows.slice(0, TOP), 'Ce qui marche le mieux', `Les ${TOP} valeurs, tous critères confondus, avec la meilleure expectancy (R moyen par trade), parmi celles qui ont au moins ${minN} trades. Expectancy globale de la sélection : ${rf(base)}.`)}
-        {list(rows.slice(-TOP).reverse().filter(r => !rows.slice(0, TOP).includes(r)), 'Ce qui marche le moins', `Les ${TOP} valeurs avec la pire expectancy, parmi celles qui ont au moins ${minN} trades. Expectancy globale de la sélection : ${rf(base)}.`)}
+        {list(best, 'Ce qui marche le mieux', `Les ${TOP} valeurs, tous critères confondus, dont le résultat est le plus solide : classées sur la borne basse de l'intervalle de confiance à 95 % de l'expectancy (R moyen par trade), pas sur la moyenne. Une valeur avec peu de trades a un intervalle large et descend. Seules comptent les valeurs avec au moins ${minN} trades. Expectancy globale de la sélection : ${rf(base)}.`)}
+        {list(worst, 'Ce qui marche le moins', `Les ${TOP} valeurs dont le résultat est le plus nettement mauvais : classées sur la borne haute de l'intervalle de confiance à 95 % de l'expectancy. Seules comptent les valeurs avec au moins ${minN} trades. Expectancy globale de la sélection : ${rf(base)}.`)}
       </div>
     </>
   )
@@ -166,8 +178,8 @@ function CompareSessions({ trades, sessionIds, mode, onAll }: { trades: Trade[];
     )
   }
 
-  const metrics: { label: string; get: (s: Stats) => number | null; fmt: (v: number | null) => string; better: 'high' | 'low' }[] = [
-    { label: 'Trades', get: s => s.counted, fmt: v => nf(v), better: 'high' },
+  const metrics: { label: string; get: (s: Stats) => number | null; fmt: (v: number | null) => string; better: 'high' | 'low' | null }[] = [
+    { label: 'Trades', get: s => s.counted, fmt: v => nf(v), better: null },
     { label: 'Net R', get: s => s.netR, fmt: rf, better: 'high' },
     { label: 'Win rate hors BE', get: s => s.winRate, fmt: pct, better: 'high' },
     { label: 'Expectancy', get: s => s.expectancy, fmt: rf, better: 'high' },
@@ -193,7 +205,7 @@ function CompareSessions({ trades, sessionIds, mode, onAll }: { trades: Trade[];
             {metrics.map(m => {
               const vals = cols.map(c => m.get(c.stats))
               const valid = vals.filter((v): v is number => v !== null && Number.isFinite(v))
-              const best = valid.length > 1 && new Set(valid).size > 1 ? (m.better === 'high' ? Math.max(...valid) : Math.min(...valid)) : null
+              const best = m.better && valid.length > 1 && new Set(valid).size > 1 ? (m.better === 'high' ? Math.max(...valid) : Math.min(...valid)) : null
               return (
                 <tr key={m.label}>
                   <td className="muted">{m.label}</td>
