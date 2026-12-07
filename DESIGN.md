@@ -277,6 +277,9 @@ Angles presque droits, deux rayons seulement : 4px pour tout ce qui est surface 
 
 - **Carnet Journal:** la coque passe en vert foncé (`--ink` #153a2c, `--ink-2` #235442), décidé le 2026-12-07. Seule la coque change : cobalt et couleurs de résultat gardent leur sens. Le carnet est aussi écrit dans le titre des pages (« · Journal ») et dans l'onglet du navigateur.
 
+### Trade à compléter (Journal)
+Décidé le 2026-12-07 : date et sens suffisent pour enregistrer. Le résultat tient dans un seul champ, « Résultat (R) » (positif gagnant, négatif perdant, 0 break-even, vide pas encore noté), avec un bouton +/− pour les pavés numériques sans signe moins. Ni R target, ni R max, ni issue sans BE. Un trade est « à compléter » s'il lui manque le résultat, les captures ou une colonne cochée « À remplir » ; le commentaire ne compte jamais. Il porte une teinte ocre (à surveiller) et nomme ce qui manque : chaque nom ouvre le trade sur ce champ. En tête de Saisie, « n trades à compléter » les affiche seuls. Un trade sans résultat reste hors des statistiques.
+
 ### Critères vides
 Laisser un critère vide est permis (parfois il n'y a rien à mettre) ; l'interface rappelle seulement ceux qui le sont, au cas où. Sans rouge ni ocre : ce n'est ni une erreur ni un résultat.
 - **Marque d'état:** avant chaque libellé de critère, un anneau de 8px (filet 1,5px graphite pâle) tant qu'il est vide, un point cobalt plein dès qu'il a une réponse. Le libellé d'un critère renseigné passe en graphite 500 ; un critère vide garde son libellé en encre 600, donc ce qui reste à voir ressort à mesure que le formulaire se remplit. Les lecteurs d'écran entendent « (vide) ».

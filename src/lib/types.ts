@@ -39,7 +39,9 @@ export interface Trade {
   trade_time: string | null
   direction: 'Long' | 'Short'
   tv_links: string | null
-  r_target: number
+  r_target: number | null      // vide dans le journal
+  /** Journal : résultat réalisé en R, saisi à la main. Absent en backtest. */
+  result_r?: number | null
   outcome: Outcome
   outcome_no_be: OutcomeNoBe | null
   r_max: number | null

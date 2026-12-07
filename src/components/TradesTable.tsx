@@ -3,6 +3,7 @@ import { rObtenu, rSansBe } from '../lib/r'
 import { PencilIcon, XIcon } from './Icons'
 import type { Field, Trade } from '../lib/types'
 import { formatValue } from './ValueInput'
+import { missingOf } from '../lib/incomplete'
 
 const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
 const jour = (iso: string) => JOURS[new Date(iso + 'T12:00:00').getDay()]
@@ -18,8 +19,12 @@ function tvLinks(text: string | null) {
   return out
 }
 
-export function TradesTable({ noun = 'observation', trades, fields, editingId, flashId = null, onEdit, onDelete }: {
+export function TradesTable({ noun = 'observation', onlyTodo = false, onComplete, trades, fields, editingId, flashId = null, onEdit, onDelete }: {
   noun?: 'observation' | 'trade'
+  /** Journal : n'afficher que les trades à compléter. */
+  onlyTodo?: boolean
+  /** Journal : ouvre un trade sur le champ manquant. */
+  onComplete?: (t: Trade, key: string) => void
   trades: Trade[]
   fields: Field[]
   editingId: string | null
@@ -30,8 +35,10 @@ export function TradesTable({ noun = 'observation', trades, fields, editingId, f
   const [openId, setOpenId] = useState<string | null>(null)   // carte dépliée (téléphone)
   if (trades.length === 0) return <div className="card muted">{noun === 'trade' ? 'Aucun trade dans cette session. Remplis le formulaire pour noter le premier.' : 'Aucune observation dans cette session. Remplis le formulaire pour noter la première.'}</div>
 
+  const journal = noun === 'trade'
   // numérotation chronologique, affichage du plus récent au plus ancien
-  const rows = trades.map((t, i) => ({ t, n: i + 1 })).reverse()
+  const rows = trades.map((t, i) => ({ t, n: i + 1, todo: journal ? missingOf(t, fields) : [] }))
+    .filter(r => !onlyTodo || r.todo.length > 0).reverse()
 
   return (
     <div className="table-wrap card">
@@ -40,16 +47,16 @@ export function TradesTable({ noun = 'observation', trades, fields, editingId, f
           <tr>
             <th className="sticky-col actions-col"><span className="sr-only">Actions</span></th>
             <th className="sticky-col num-col">n°</th>
-            <th>Date</th><th>Jour</th><th>Heure</th><th>Sens</th><th>Captures</th>
+            <th>Date</th><th>Jour</th><th>Heure</th><th>Sens</th>{journal && <th>À compléter</th>}<th>Captures</th>
             {fields.map(f => <th key={f.id}>{f.label}</th>)}
-            <th>R target</th><th>Issue</th><th>Issue sans BE</th><th>R obtenu</th><th>R sans BE</th><th>R max</th><th>Commentaire</th>
+            {journal ? <><th>Résultat</th><th>Commentaire</th></> : <><th>R target</th><th>Issue</th><th>Issue sans BE</th><th>R obtenu</th><th>R sans BE</th><th>R max</th><th>Commentaire</th></>}
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ t, n }) => {
+          {rows.map(({ t, n, todo }) => {
             const r = rObtenu(t), rs = rSansBe(t)
             return (
-              <tr key={t.id} data-id={t.id} className={(t.id === editingId ? 'editing' : t.id === flashId ? 'flash' : '') + (openId === t.id ? ' open' : '')} onDoubleClick={() => onEdit(t)} title="Double-clic pour modifier">
+              <tr key={t.id} data-id={t.id} className={(t.id === editingId ? 'editing' : t.id === flashId ? 'flash' : '') + (openId === t.id ? ' open' : '') + (todo.length ? ' todo' : '')} onDoubleClick={() => onEdit(t)} title="Double-clic pour modifier">
                 <td className="sticky-col actions-col">
                   <div className="row-actions">
                     <button className="more-btn" aria-expanded={openId === t.id} onClick={() => setOpenId(openId === t.id ? null : t.id)}>{openId === t.id ? 'Moins' : 'Détails'}</button>
@@ -62,14 +69,17 @@ export function TradesTable({ noun = 'observation', trades, fields, editingId, f
                 <td className="opt" data-label="Jour">{jour(t.trade_date)}</td>
                 <td className="c-time">{t.trade_time?.slice(0, 5)}</td>
                 <td className="c-dir">{t.direction}</td>
+                {journal && <td className="c-todo wrap">
+                  {todo.map(m => <button key={m.key} type="button" className="todo-chip" onClick={() => onComplete?.(t, m.key)} aria-label={`Compléter ${m.label} du trade ${n}`}>{m.label}</button>)}
+                </td>}
                 <td className="links opt" data-label="Captures">{tvLinks(t.tv_links).map((l, i) => <a key={i} href={l.url} target="_blank" rel="noreferrer">{l.label}</a>)}</td>
                 {fields.map(f => <td key={f.id} data-label={f.label} className={f.type === 'multiselect' ? 'wrap multi opt' : 'wrap opt'}>{formatValue(f, t.custom[f.id])}</td>)}
-                <td className="num opt" data-label="R target">{t.r_target}</td>
+                {!journal && <><td className="num opt" data-label="R target">{t.r_target}</td>
                 <td className="c-out"><span className={'tag tag-' + t.outcome.replace(' ', '')}>{t.outcome}</span></td>
-                <td className="opt" data-label="Issue sans BE">{t.outcome_no_be ?? ''}</td>
+                <td className="opt" data-label="Issue sans BE">{t.outcome_no_be ?? ''}</td></>}
                 <td className={'c-r num ' + (r === null ? '' : r < 0 ? 'neg' : r > 0 ? 'pos' : '')}><b>{fmtR(r)}</b></td>
-                <td data-label="R sans BE" className={'opt num ' + (rs === null ? '' : rs < 0 ? 'neg' : rs > 0 ? 'pos' : '')}>{fmtR(rs)}</td>
-                <td className="num opt" data-label="R max">{t.r_max ?? ''}</td>
+                {!journal && <><td data-label="R sans BE" className={'opt num ' + (rs === null ? '' : rs < 0 ? 'neg' : rs > 0 ? 'pos' : '')}>{fmtR(rs)}</td>
+                <td className="num opt" data-label="R max">{t.r_max ?? ''}</td></>}
                 <td className="wrap comment opt" data-label="Commentaire">{t.comment}</td>
               </tr>
             )

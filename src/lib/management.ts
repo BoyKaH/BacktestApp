@@ -60,7 +60,7 @@ export function computeManagement(trades: Trade[]): Management {
     for (const f of [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2]) {
       let wins = 0, netR = 0
       for (const t of withRMax) {
-        const x = f * t.r_target
+        const x = f * t.r_target!
         if (t.r_max! >= x) { wins++; netR += x } else netR -= 1
       }
       simsPct.push({ target: f, wins, losses: withRMax.length - wins, winRate: wins / withRMax.length, netR, expectancy: netR / withRMax.length })
@@ -71,14 +71,14 @@ export function computeManagement(trades: Trade[]): Management {
   const bes = resolved.filter(t => t.outcome === 'BE')
   const beSavedSL = bes.filter(t => t.outcome_no_be === 'SL').length
   const beMissed = bes.filter(t => t.outcome_no_be === 'TP')
-  const beMissedR = beMissed.reduce((a, t) => a + t.r_target, 0)
+  const beMissedR = beMissed.reduce((a, t) => a + t.r_target!, 0)
 
   return {
     resolved: resolved.length,
     withRMax: withRMax.length,
     tpCount: tps.length,
-    avgLeftOnTable: avg(tpsMax.map(t => Math.max(0, t.r_max! - t.r_target))),
-    exitEfficiency: avg(tpsMax.filter(t => t.r_max! > 0).map(t => Math.min(1, t.r_target / t.r_max!))),
+    avgLeftOnTable: avg(tpsMax.map(t => Math.max(0, t.r_max! - t.r_target!))),
+    exitEfficiency: avg(tpsMax.filter(t => t.r_max! > 0).map(t => Math.min(1, t.r_target! / t.r_max!))),
     avgRMaxWinners: avg(tpsMax.map(t => t.r_max!)),
     slCount: sls.length,
     avgRMaxLosers: avg(slsMax.map(t => t.r_max!)),

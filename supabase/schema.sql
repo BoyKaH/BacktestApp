@@ -41,7 +41,8 @@ create table if not exists public.trades (
   trade_time    time,
   direction     text not null check (direction in ('Long','Short')),
   tv_links      text,
-  r_target      numeric not null check (r_target > 0),
+  r_target      numeric check (r_target > 0),   -- vide dans le journal
+  result_r      numeric,                       -- journal : résultat réalisé en R
   outcome       text not null check (outcome in ('TP','SL','BE','Non résolu')),
   outcome_no_be text check (outcome_no_be in ('TP','SL','Non résolu')),
   r_max         numeric,

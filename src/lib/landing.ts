@@ -2,7 +2,7 @@
 // sur sa ligne du tableau (ou, si la ligne est hors de vue, sur le n° d'observation).
 // Purement décoratif : le trade est déjà enregistré, le focus est déjà rendu au formulaire.
 
-export interface Slip { no: number; direction: string; outcome: string; r: string | null; tone: string }
+export interface Slip { no: number; direction: string; outcome: string; label?: string; r: string | null; tone: string }
 
 const TOPBAR = 56
 
@@ -29,7 +29,7 @@ export function flySlip(slip: Slip, from: DOMRect, row: Element | null, counter:
   el.append(
     span('slip-no', `n° ${slip.no}`),
     span('slip-dir', slip.direction),
-    span('slip-tag tag-' + slip.outcome.replace(/\s/g, ''), slip.outcome),
+    span('slip-tag tag-' + slip.outcome.replace(/\s/g, ''), slip.label ?? slip.outcome),
   )
   if (slip.r) el.append(span('slip-r ' + slip.tone, slip.r))
   document.body.append(el)

@@ -674,3 +674,24 @@ html { background-image: var(--grain); }
   .filters-toggle { display: block; width: 100%; text-align: left; }
   .filters:not(.unfolded) > :not(.filters-toggle) { display: none; }
 }
+/* ── Journal : trades à compléter ──────────────────────────────── */
+/* Ocre = à surveiller (même sens que « masquée » et « hors liste » dans Colonnes). */
+.todo-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; width: 100%; text-align: left; padding: 10px 14px; background: var(--be-soft); border-color: var(--be); color: var(--text); }
+.todo-bar b { color: var(--be); }
+.todo-bar span { font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }
+.trades tr.todo td { background: color-mix(in srgb, var(--be-soft) 55%, var(--surface)); }
+.trades td.c-todo { min-width: 160px; max-width: 280px; }
+.todo-chip { margin: 2px 6px 2px 0; padding: 2px 8px; font-size: 12px; font-weight: 600; background: var(--be-soft); border-color: var(--be); color: var(--be); }
+.fld label { font-size: 13px; }
+.result-row { display: flex; gap: 8px; }
+.result-row input { flex: 1; min-width: 0; }
+.sign-btn { font-weight: 600; min-width: 52px; }
+.result-read { margin: 6px 0 0; font-size: 13px; }
+#obs-table-title { scroll-margin-top: calc(var(--topbar-h, 53px) + 11px); }
+@media (max-width: 720px), (max-height: 500px) and (pointer: coarse) {
+  .observations .trades tr.todo { border-color: var(--be); background: color-mix(in srgb, var(--be-soft) 55%, var(--surface)); }
+  .observations .trades tr.todo td { background: none; }
+  .observations .trades td.c-todo { order: 6; flex-basis: 100%; max-width: none; padding-top: 8px; }
+  .observations .trades td.c-todo:empty { display: none; }
+  .observations .trades td.c-todo:not(:empty)::before { content: 'Manque : '; color: var(--muted); font-size: 13px; }
+}

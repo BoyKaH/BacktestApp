@@ -6,7 +6,7 @@ import { nTrades } from './format'
 import { XIcon } from '../components/Icons'
 import { useSessions } from './activeSession'
 import type { RMode } from './stats'
-import { modeKey } from './mode'
+import { getMode, modeKey } from './mode'
 import type { Field, Trade } from './types'
 
 // Filtres partagés entre Dashboard et Analyse (mémorisés dans le navigateur).
@@ -106,13 +106,13 @@ export function FiltersBar({ f, setF, sessionIds, dims, trades, totalInPeriod, p
           </>}
         </div>
       </div>
-      <div className="filter-group">
+      {getMode() === 'backtest' && <div className="filter-group">
         <span className="muted small">Résultats</span>
         <div className="chips">
           <button className={'chip' + (f.mode === 'be' ? ' on' : '')} aria-pressed={f.mode === 'be'} onClick={() => setF({ ...f, mode: 'be' })}>Avec BE</button>
           <button className={'chip' + (f.mode === 'sansbe' ? ' on' : '')} aria-pressed={f.mode === 'sansbe'} onClick={() => setF({ ...f, mode: 'sansbe' })}>Sans BE</button>
         </div>
-      </div>
+      </div>}
       <CriteriaFilter f={f} setF={setF} dims={dims} shown={trades.length} total={totalInPeriod} periodTrades={periodTrades} />
     </div>
   )

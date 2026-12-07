@@ -57,7 +57,7 @@ export function DashboardPage() {
           <Card title="Courbe d'équité" info="R cumulé, trade après trade, dans l'ordre chronologique." wide>
             <LineChart area="sign" empty="Aucun trade résolu" data={s.points.map(p => ({
               x: p.n, y: p.cum,
-              tip: <><b>{rf(p.cum)}</b><span>Trade {p.n} · {dateFr(p.trade.trade_date)}</span><span className={tone(p.r)}>{rf(p.r)} ({p.trade.outcome})</span></>,
+              tip: <><b>{rf(p.cum)}</b><span>Trade {p.n} · {dateFr(p.trade.trade_date)}</span><span className={tone(p.r)}>{rf(p.r)}{p.trade.result_r == null && ` (${p.trade.outcome})`}</span></>,
             }))} />
           </Card>
           <Card title="Drawdown" info="Distance en R entre le R cumulé et son plus haut précédent.">

@@ -5,6 +5,7 @@ import { rObtenu, rSansBe } from '../lib/r'
 import type { CustomValue, Field, Outcome, OutcomeNoBe, Trade } from '../lib/types'
 import { Chips, isEmpty, isGrouped, ValueInput } from './ValueInput'
 import { explain } from '../lib/errors'
+import { useMode } from '../lib/mode'
 
 interface Draft {
   trade_date: string
@@ -17,6 +18,7 @@ interface Draft {
   r_max: string
   end_time: string
   comment: string
+  result: string        // journal : résultat en R
   custom: Record<string, CustomValue>
 }
 
@@ -28,14 +30,14 @@ const SHOWN_BLANKS = 4
 function emptyDraft(keep?: Partial<Draft>): Draft {
   return {
     trade_date: keep?.trade_date ?? today(), trade_time: '', direction: null, tv_links: '',
-    r_target: keep?.r_target ?? '', outcome: null, outcome_no_be: null, r_max: '', end_time: '', comment: '', custom: {},
+    r_target: keep?.r_target ?? '', outcome: null, outcome_no_be: null, r_max: '', end_time: '', comment: '', result: '', custom: {},
   }
 }
 
 function fromTrade(t: Trade): Draft {
   return {
     trade_date: t.trade_date, trade_time: t.trade_time?.slice(0, 5) ?? '', direction: t.direction, tv_links: t.tv_links ?? '',
-    r_target: String(t.r_target), outcome: t.outcome, outcome_no_be: t.outcome_no_be, r_max: t.r_max === null ? '' : String(t.r_max),
+    r_target: t.r_target === null ? '' : String(t.r_target), result: String(rObtenu(t) ?? ''), outcome: t.outcome, outcome_no_be: t.outcome_no_be, r_max: t.r_max === null ? '' : String(t.r_max),
     end_time: t.end_time?.slice(0, 5) ?? '', comment: t.comment ?? '', custom: { ...t.custom },
   }
 }
@@ -45,7 +47,7 @@ interface StoredDraft { d: Draft; at: number }
 const draftKey = (sessionId: string) => `backtest:draft:${sessionId}`
 
 function isDirty(d: Draft) {
-  return Boolean(d.direction || d.trade_time || d.tv_links.trim() || d.outcome || d.r_max.trim() || d.end_time || d.comment.trim()
+  return Boolean(d.direction || d.trade_time || d.tv_links.trim() || d.outcome || d.r_max.trim() || d.end_time || d.comment.trim() || d.result?.trim()
     || Object.values(d.custom).some(v => !isEmpty(v)))
 }
 
@@ -68,15 +70,25 @@ const heure = (ts: number) => new Date(ts).toLocaleTimeString('fr-FR', { hour: '
 
 interface Missing { key: string; label: string }
 
-export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, onSubmit, onCancelEdit }: {
+/** « 1,8 », « -1 », « +2 » → nombre ; vide → null ; sinon NaN. */
+function parseR(text: string): number | null {
+  const s = text.trim().replace(/\s/g, '').replace(',', '.').replace('−', '-')
+  if (s === '') return null
+  return /^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(s) ? Number(s) : NaN
+}
+
+export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, focusKey = null, onSubmit, onCancelEdit }: {
   fields: Field[]
   sessionId: string
   sessionName: string
   lastTrade: Trade | null
   editing: Trade | null
+  /** Champ à viser à l'ouverture d'une modification (trade « à compléter »). */
+  focusKey?: string | null
   onSubmit: (t: TradeInput, id: string | null) => Promise<void>
   onCancelEdit: () => void
 }) {
+  const journal = useMode() === 'journal'
   const [d, setD] = useState<Draft>(() => emptyDraft())
   const [busy, setBusy] = useState(false)
   const [missing, setMissing] = useState<Missing[]>([])
@@ -95,7 +107,8 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
       setD(fromTrade(editing))
       setRestoredAt(null)
       setHydratedFor(null)
-      formRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+      if (focusKey) requestAnimationFrame(() => requestAnimationFrame(() => focusField(focusKey)))
+      else formRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
       return
     }
     const stored = readDraft(sessionId)
@@ -107,7 +120,7 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
       setRestoredAt(null)
     }
     setHydratedFor(sessionId)
-  }, [editing, sessionId])
+  }, [editing, sessionId, focusKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sauvegarde du brouillon à chaque changement (jamais pendant une modification).
   useEffect(() => {
@@ -121,6 +134,13 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
 
   const rTarget = Number(d.r_target.replace(',', '.'))
   const preview = d.outcome && rTarget > 0 ? { outcome: d.outcome, r_target: rTarget, outcome_no_be: d.outcome_no_be } : null
+  const result = parseR(d.result ?? '')
+  // Journal : ce qui sera signalé « à compléter » si on enregistre maintenant.
+  const later: Missing[] = !journal ? [] : [
+    ...(result === null ? [{ key: 'result', label: 'Résultat' }] : []),
+    ...(!d.tv_links.trim() ? [{ key: 'tv_links', label: 'Captures' }] : []),
+    ...fields.filter(f => f.required && isEmpty(d.custom[f.id])).map(f => ({ key: f.id, label: f.label })),
+  ]
   const invalid = new Set(missing.map(m => m.key))
   // Critères laissés vides : pas une erreur (parfois il n'y a rien à mettre), un rappel au cas où.
   const blanks = fields.filter(f => isEmpty(d.custom[f.id]))
@@ -153,9 +173,14 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
     const miss: Missing[] = []
     if (!d.trade_date) miss.push({ key: 'trade_date', label: 'Date' })
     if (!d.direction) miss.push({ key: 'direction', label: 'Sens' })
-    for (const f of fields) if (f.required && isEmpty(d.custom[f.id])) miss.push({ key: f.id, label: f.label })
-    if (!(rTarget > 0)) miss.push({ key: 'r_target', label: 'R target (> 0)' })
-    if (!d.outcome) miss.push({ key: 'outcome', label: 'Issue du trade' })
+    if (journal) {
+      // Journal : la date et le sens suffisent ; le reste peut attendre.
+      if (Number.isNaN(result)) miss.push({ key: 'result', label: 'Résultat (un nombre, ex. 1,8 ou -1)' })
+    } else {
+      for (const f of fields) if (f.required && isEmpty(d.custom[f.id])) miss.push({ key: f.id, label: f.label })
+      if (!(rTarget > 0)) miss.push({ key: 'r_target', label: 'R target (> 0)' })
+      if (!d.outcome) miss.push({ key: 'outcome', label: 'Issue du trade' })
+    }
     setMissing(miss)
     setFailure(null)
     if (miss.length) { focusField(miss[0].key); return }
@@ -172,11 +197,10 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
         trade_time: d.trade_time || null,
         direction: d.direction!,
         tv_links: d.tv_links.trim() || null,
-        r_target: rTarget,
-        outcome: d.outcome!,
-        outcome_no_be: d.outcome === 'BE' ? d.outcome_no_be : null,
-        r_max: Number.isFinite(rMax) ? rMax : null,
-        end_time: d.outcome === 'Non résolu' ? d.end_time || null : null,
+        ...(journal
+          // L'issue se déduit du signe du résultat ; « Non résolu » tant qu'il est vide.
+          ? { result_r: result, r_target: null, outcome: result === null ? 'Non résolu' as const : result > 0 ? 'TP' as const : result < 0 ? 'SL' as const : 'BE' as const, outcome_no_be: null, r_max: null, end_time: null }
+          : { r_target: rTarget, outcome: d.outcome!, outcome_no_be: d.outcome === 'BE' ? d.outcome_no_be : null, r_max: Number.isFinite(rMax) ? rMax : null, end_time: d.outcome === 'Non résolu' ? d.end_time || null : null }),
         comment: d.comment.trim() || null,
         custom,
       }, editing?.id ?? null)
@@ -229,7 +253,7 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
           <Group label="Sens *" fieldKey="direction" invalid={invalid.has('direction')}>
             <Chips options={['Long', 'Short']} shortcuts={{ l: 'Long', s: 'Short' }} value={d.direction} onChange={v => set('direction', v as Draft['direction'])} />
           </Group>
-          <label className="links-fld">Screenshots TradingView
+          <label className="links-fld" data-field="tv_links">Screenshots TradingView
             <textarea rows={2} placeholder={'H1 : https://www.tradingview.com/x/...\nm1 : https://...'} value={d.tv_links} onChange={e => set('tv_links', e.target.value)} />
           </label>
         </div>
@@ -239,7 +263,7 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
           : (
             <div className="criteria">
               {fields.map(f => (
-                <Group key={f.id} fieldKey={f.id} label={f.label + (f.required ? ' *' : '')} invalid={invalid.has(f.id)} blank={isEmpty(d.custom[f.id])}
+                <Group key={f.id} fieldKey={f.id} label={f.label + (f.required && !journal ? ' *' : '')} invalid={invalid.has(f.id)} blank={isEmpty(d.custom[f.id])}
                   wide={(f.type === 'select' || f.type === 'multiselect') && isGrouped(f.options)}>
                   {labelId => <ValueInput field={f} labelId={labelId} value={d.custom[f.id]} onChange={v => setCustom(f.id, v)} />}
                 </Group>
@@ -251,6 +275,21 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
       <aside className="resultat" aria-labelledby="res-title">
         <h2 id="res-title" className="sec-title">Résultat</h2>
 
+        {journal ? (
+          <div className="fld" data-field="result">
+            <label htmlFor="result-r">Résultat (R)</label>
+            <div className="result-row">
+              {/* Le clavier décimal des téléphones n'a pas de signe moins : ce bouton l'ajoute. */}
+              <button type="button" className="sign-btn" aria-label="Changer le signe : gain ou perte"
+                onClick={() => set('result', (d.result ?? '').trim().startsWith('-') ? d.result.trim().slice(1) : '-' + (d.result ?? '').trim().replace(/^\+/, ''))}>+/−</button>
+              <input id="result-r" inputMode="decimal" value={d.result ?? ''} placeholder="ex. 1,8" aria-invalid={invalid.has('result') || undefined} onChange={e => set('result', e.target.value)} />
+            </div>
+            <p className="result-read" role="status">
+              {result === null ? <span className="muted">Pas encore noté</span> : Number.isNaN(result) ? <span className="neg">Un nombre, ex. 1,8 ou -1</span>
+                : <b className={result > 0 ? 'pos' : result < 0 ? 'neg' : ''}>{result > 0 ? 'Gagnant' : result < 0 ? 'Perdant' : 'Break-even'} · {fmtR(result)}</b>}
+            </p>
+          </div>
+        ) : <>
         <div className="two">
           <label data-field="r_target">R target *
             <input inputMode="decimal" value={d.r_target} placeholder="ex. 2" aria-invalid={invalid.has('r_target') || undefined} onChange={e => set('r_target', e.target.value)} />
@@ -272,15 +311,25 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
         {d.outcome === 'Non résolu' && (
           <label>Fin d'observation<input type="time" value={d.end_time} onChange={e => set('end_time', e.target.value)} /></label>
         )}
+        </>}
 
         <label>Commentaire<textarea rows={3} value={d.comment} onChange={e => set('comment', e.target.value)} /></label>
 
-        <div className="r-preview">
+        {!journal && <div className="r-preview">
           <span>R obtenu <b className={preview && (rObtenu(preview) ?? 0) < 0 ? 'neg' : preview ? 'pos' : ''}>{fmtR(preview && rObtenu(preview))}</b></span>
           <span>R sans BE <b className={preview && (rSansBe(preview) ?? 0) < 0 ? 'neg' : preview ? 'pos' : ''}>{fmtR(preview && rSansBe(preview))}</b></span>
-        </div>
+        </div>}
 
-        {fields.length > 0 && missing.length === 0 && (
+        {journal && missing.length === 0 && (later.length === 0
+          ? <p className="blanks done">Rien à compléter.</p>
+          : (
+            <p className="blanks">
+              <span className="blanks-lead">À compléter plus tard ({later.length}) :</span>{' '}
+              {later.map((m, i) => <span key={m.key}>{i > 0 && ', '}<button type="button" className="link blank-link" onClick={() => focusField(m.key)}>{m.label}</button></span>)}
+            </p>
+          ))}
+
+        {!journal && fields.length > 0 && missing.length === 0 && (
           optionalBlanks.length === 0
             ? <p className="blanks done">Tous les critères sont renseignés.</p>
             : (
@@ -305,7 +354,7 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
 
         {lastTrade && !editing && (() => {
           const r = rObtenu(lastTrade)
-          return <p className="last-trade muted small">Dernier trade de la session : {lastTrade.direction} · {lastTrade.outcome}{r === null ? '' : <> · <b className={r < 0 ? 'neg' : r > 0 ? 'pos' : ''}>{fmtR(r)}</b></>}</p>
+          return <p className="last-trade muted small">Dernier trade de la session : {lastTrade.direction}{!journal && ` · ${lastTrade.outcome}`}{r === null ? '' : <> · <b className={r < 0 ? 'neg' : r > 0 ? 'pos' : ''}>{fmtR(r)}</b></>}</p>
         })()}
 
         <button className="primary submit" disabled={busy}>

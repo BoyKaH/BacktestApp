@@ -1,5 +1,6 @@
 import { computeStats, type RMode, type Stats } from './stats'
 import type { Field, Trade } from './types'
+import { getMode } from './mode'
 import { colOf, inGrid, isGrouped, parseGrid, rowOf } from './grid'
 
 export const NONE = 'Non renseigné'
@@ -21,8 +22,8 @@ export function buildDimensions(fields: Field[]): Dimension[] {
       key: 'hour', label: 'Heure', order: Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0') + 'h'),
       values: t => [t.trade_time ? t.trade_time.slice(0, 2) + 'h' : NONE],
     },
-    { key: 'r_target', label: 'R target', order: [], values: t => [String(t.r_target).replace('.', ',') + ' R'] },
   ]
+  if (getMode() === 'backtest') dims.push({ key: 'r_target', label: 'R target', order: [], values: t => [String(t.r_target).replace('.', ',') + ' R'] })
   for (const f of fields) {
     if (f.type === 'number') continue
     if (f.type === 'checkbox') {

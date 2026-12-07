@@ -11,6 +11,7 @@ import { pct, rf, tone } from '../lib/format'
 import { Roll } from '../components/Roll'
 import { flySlip, type Slip } from '../lib/landing'
 import { explain } from '../lib/errors'
+import { missingOf } from '../lib/incomplete'
 import { useMode } from '../lib/mode'
 
 export function SaisiePage() {
@@ -23,6 +24,8 @@ export function SaisiePage() {
   const [trades, setTrades] = useState<Trade[]>(() => peekTrades(ids) ?? [])
   const [loaded, setLoaded] = useState(() => Boolean(peekFields() && peekTrades(ids)))
   const [editing, setEditing] = useState<Trade | null>(null)
+  const [focusKey, setFocusKey] = useState<string | null>(null)
+  const [onlyTodo, setOnlyTodo] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [flashId, setFlashId] = useState<string | null>(null)
@@ -43,6 +46,7 @@ export function SaisiePage() {
     setEditing(null)
     setStatus(null)
     setUndo(null)
+    setOnlyTodo(false)
     const f = peekFields(), t = peekTrades(ids)
     if (f) setFields(f)
     if (t) setTrades(t)
@@ -75,6 +79,7 @@ export function SaisiePage() {
 
   const editIndex = editing ? trades.findIndex(t => t.id === editing.id) : -1
   const obsNo = editIndex >= 0 ? editIndex + 1 : trades.length + 1
+  const todo = journal ? trades.filter(t => missingOf(t, visibleFields).length > 0).length : 0
 
   async function submit(t: TradeInput, id: string | null) {
     const from = document.querySelector('.resultat .submit')?.getBoundingClientRect() ?? null
@@ -95,7 +100,7 @@ export function SaisiePage() {
     setFlashId(saved.id)
     window.clearTimeout(flashTimer.current)
     flashTimer.current = window.setTimeout(() => setFlashId(null), 2400)
-    if (from) setLanding({ id: saved.id, from, slip: { no: n, direction: saved.direction, outcome: saved.outcome, r: r === null ? null : rf(r), tone: tone(r) } })
+    if (from) setLanding({ id: saved.id, from, slip: { no: n, direction: saved.direction, outcome: saved.outcome, label: journal ? (r === null ? 'À noter' : r > 0 ? 'Gain' : r < 0 ? 'Perte' : 'BE') : undefined, r: r === null ? null : rf(r), tone: tone(r) } })
   }
 
   // Suppression sans boîte de dialogue : c'est fait tout de suite, et « Annuler » la recrée pendant 10 s.
@@ -142,16 +147,28 @@ export function SaisiePage() {
         <SessionMeasures trades={trades} loaded={loaded} />
       </header>
 
+      {todo > 0 && (
+        <button type="button" className="todo-bar" aria-pressed={onlyTodo}
+          onClick={() => {
+            const next = !onlyTodo
+            setOnlyTodo(next)
+            if (next) requestAnimationFrame(() => document.getElementById('obs-table-title')?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+          }}>
+          <b>{todo} trade{todo > 1 ? 's' : ''} à compléter</b>
+          <span>{onlyTodo ? 'Revoir tous les trades' : 'Les afficher seuls'}</span>
+        </button>
+      )}
+
       {error && <p className="error" role="alert">{error}</p>}
 
       <TradeForm fields={visibleFields} sessionId={session.id} sessionName={session.name}
         lastTrade={trades.length ? trades[trades.length - 1] : null}
-        editing={editing} onSubmit={submit} onCancelEdit={() => setEditing(null)} />
+        editing={editing} focusKey={focusKey} onSubmit={submit} onCancelEdit={() => setEditing(null)} />
 
       <section className="observations" aria-labelledby="obs-table-title">
         <h2 id="obs-table-title" className="sec-title">{Obs}s de la session</h2>
-        <TradesTable noun={obs} trades={trades} fields={visibleFields} editingId={editing?.id ?? null} flashId={flashId}
-          onEdit={t => { setStatus(null); setEditing(t) }} onDelete={remove} />
+        <TradesTable noun={obs} onlyTodo={onlyTodo && todo > 0} onComplete={(t, key) => { setStatus(null); setFocusKey(key); setEditing(t) }} trades={trades} fields={visibleFields} editingId={editing?.id ?? null} flashId={flashId}
+          onEdit={t => { setStatus(null); setFocusKey(null); setEditing(t) }} onDelete={remove} />
       </section>
     </div>
   )

@@ -6,7 +6,7 @@ import { explain } from '../lib/errors'
 import { cell, colOf, gridOptions, inGrid, isGrouped, parseGrid, plain, rowOf, SEP, type Grid } from '../lib/grid'
 import { nTrades } from '../lib/format'
 import { copyLinks, LINKABLE, LISTS, linkedTo, saveList, setLink, sortByList, usedIn, useLists, useTimeframes, type LinkKey, type ListKey, type Store } from '../lib/lists'
-import { useMode } from '../lib/mode'
+import { useMode, getMode } from '../lib/mode'
 import { FIELD_TYPE_LABELS, type CustomValue, type Field, type FieldType } from '../lib/types'
 
 const hasOptions = (t: FieldType) => t === 'select' || t === 'multiselect'
@@ -84,7 +84,9 @@ export function FieldsPage() {
         <p className="save-status" role="status">{pending > 0 ? 'Enregistrement…' : savedAt ? `Enregistré à ${heure(savedAt)}` : ''}</p>
       </PageHead>
       <p className="muted lede">
-        Ces colonnes forment le formulaire de saisie et les colonnes du tableau. Les champs de base (date, heure, sens, liens TradingView, R target, issue, issue sans BE, R max, commentaire) sont toujours présents, car ils servent aux stats.
+        Ces colonnes forment le formulaire de saisie et les colonnes du tableau. {journal
+          ? 'Les champs de base (date, heure, sens, liens TradingView, résultat, commentaire) sont toujours présents. Seuls la date et le sens sont nécessaires pour enregistrer ; une colonne « à remplir » restée vide marque le trade à compléter.'
+          : 'Les champs de base (date, heure, sens, liens TradingView, R target, issue, issue sans BE, R max, commentaire) sont toujours présents, car ils servent aux stats.'}
       </p>
       {error && <p className="error" role="alert">{error}</p>}
       {failure && <p className="error" role="alert">{failure.msg} <button className="link" onClick={failure.retry}>Réessayer</button></p>}
@@ -119,7 +121,7 @@ export function FieldsPage() {
                 <span className="badge">{FIELD_TYPE_LABELS[f.type]}</span>
                 {hasOptions(f.type) && <span className="muted small">{f.options.length} valeur{f.options.length > 1 ? 's' : ''}</span>}
                 {listsOf(f, lists).map(k => <span key={k} className="badge list-badge" title={`Valeurs reliées à la liste commune « ${listLabel(k)} »`}>{listLabel(k)}</span>)}
-                {f.required && <span className="badge req-badge">obligatoire</span>}
+                {f.required && <span className="badge req-badge">{getMode() === 'journal' ? 'à remplir' : 'obligatoire'}</span>}
                 {!f.active && <span className="badge be-badge">masquée</span>}
                 <span className={'chev' + (openId === f.id ? ' open' : '')} aria-hidden="true"><DownIcon /></span>
               </button>
@@ -381,7 +383,7 @@ function FieldEditor({ field, fields, run, customs, usage, onDelete }: {
             </select>
           </label>
         )}
-        <label className="inline"><input type="checkbox" checked={field.required} onChange={e => save({ required: e.target.checked }, `rendre « ${field.label} » ${e.target.checked ? 'obligatoire' : 'facultative'}`)} /> Obligatoire</label>
+        <label className="inline"><input type="checkbox" checked={field.required} onChange={e => save({ required: e.target.checked }, `rendre « ${field.label} » ${e.target.checked ? 'obligatoire' : 'facultative'}`)} /> {getMode() === 'journal' ? 'À remplir' : 'Obligatoire'}</label>
       </div>
 
       {pendingType && (
