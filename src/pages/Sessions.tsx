@@ -6,18 +6,20 @@ import { PageHead } from '../components/PageHead'
 import { explain } from '../lib/errors'
 import { OutcomeBar, OutcomeCounts } from '../components/Outcomes'
 import { useMode } from '../lib/mode'
+import { dateFr } from '../lib/format'
 
 const ZERO: SessionCount = { n: 0, tp: 0, sl: 0, be: 0 }
 
 // Mesure de ligne : le nombre de trades, puis leur répartition TP / SL / BE.
-function RowMeasure({ c }: { c: SessionCount | null }) {
+function RowMeasure({ c, journal }: { c: SessionCount | null; journal: boolean }) {
   if (!c) return <div className="row-measure"><p><span className="num">…</span> trades</p></div>
   return (
     <div className="row-measure">
       <p><span className="num">{c.n}</span> trade{c.n > 1 ? 's' : ''}</p>
       {c.n > 0 && <>
         <OutcomeBar win={c.tp} loss={c.sl} be={c.be} />
-        <p className="small"><OutcomeCounts win={c.tp} loss={c.sl} be={c.be} labels={['TP', 'SL', 'BE']} /></p>
+        <p className="small"><OutcomeCounts win={c.tp} loss={c.sl} be={c.be} labels={journal ? [c.tp > 1 ? 'gains' : 'gain', c.sl > 1 ? 'pertes' : 'perte', 'BE'] : ['TP', 'SL', 'BE']} /></p>
+        {!journal && c.last && <p className="small">Tu en étais {c.last.contract && <>sur <b className="num">{c.last.contract}</b>, </>}au <span className="num">{dateFr(c.last.trade_date)}</span></p>}
       </>}
     </div>
   )
@@ -53,6 +55,17 @@ export function SessionsPage() {
     })
   }
 
+  // Archiver la session active : la saisie passe à une autre, sinon les trades iraient dans l'archive.
+  async function archive(s: Session) {
+    if (!s.archived && s.id === activeId) setActiveId(sessions.find(x => x.id !== s.id && !x.archived)?.id ?? null)
+    await run(() => updateSession(s.id, { archived: !s.archived }))
+  }
+
+  function cancelDelete(id: string) {
+    setConfirm(null)
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-delete="${id}"]`)?.focus())
+  }
+
   async function remove(s: Session) {
     if (!counts) return
     setConfirm(null)
@@ -83,12 +96,12 @@ export function SessionsPage() {
                     {s.description && <div className="muted">{s.description}</div>}
                     <div className="muted small">créée le {new Date(s.created_at).toLocaleDateString('fr-FR')}</div>
                   </div>
-                  <RowMeasure c={counts ? counts[s.id] ?? ZERO : null} />
+                  <RowMeasure c={counts ? counts[s.id] ?? ZERO : null} journal={journal} />
                   <div className="actions">
                     {s.id !== activeId && !s.archived && <button onClick={() => setActiveId(s.id)}>Activer</button>}
                     <button onClick={() => setEditing(s.id)}>Renommer</button>
-                    <button onClick={() => run(() => updateSession(s.id, { archived: !s.archived }))}>{s.archived ? 'Désarchiver' : 'Archiver'}</button>
-                    <button className="danger" disabled={!counts} title={counts ? undefined : 'Comptage des trades en cours'} onClick={() => { setConfirm(s.id); setTyped('') }}>Supprimer</button>
+                    <button onClick={() => archive(s)}>{s.archived ? 'Désarchiver' : 'Archiver'}</button>
+                    <button className="danger" data-delete={s.id} disabled={!counts} title={counts ? undefined : 'Comptage des trades en cours'} onClick={() => { setConfirm(s.id); setTyped('') }}>Supprimer</button>
                   </div>
                   {confirm === s.id && (
                     <form className="delete-confirm warn" onSubmit={e => { e.preventDefault(); void remove(s) }}>
@@ -104,7 +117,7 @@ export function SessionsPage() {
                       )}
                       <div className="actions">
                         <button className="danger" disabled={(counts?.[s.id]?.n ?? 0) > 0 && typed.trim() !== s.name}>Supprimer définitivement</button>
-                        <button type="button" onClick={() => setConfirm(null)}>Annuler</button>
+                        <button type="button" onClick={() => cancelDelete(s.id)}>Annuler</button>
                       </div>
                     </form>
                   )}

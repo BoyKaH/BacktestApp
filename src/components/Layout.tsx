@@ -126,6 +126,9 @@ export function Layout() {
   const [theme, setTheme] = useState<Theme>(readTheme)
   const themeRef = useRef(theme)
   const { navRef, box, live } = useNavPuck()
+  // Une nouvelle page commence en haut.
+  const { pathname } = useLocation()
+  useLayoutEffect(() => { window.scrollTo(0, 0) }, [pathname])
 
   // La barre d'état du téléphone prend la couleur de la coque (carnet et thème).
   useEffect(() => {

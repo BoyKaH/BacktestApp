@@ -9,6 +9,8 @@ function cause(raw: string): string {
     return 'Ta connexion a expiré : recharge la page et reconnecte-toi.'
   if (m.includes('row-level security') || m.includes('permission denied'))
     return "La base a refusé l'opération (droits d'accès). Recharge la page ; si ça recommence, reconnecte-toi."
+  if (m.includes('contract') && (m.includes('does not exist') || m.includes('could not find')))
+    return "La base n'est pas encore prête pour le contrat : colle supabase/migrations/2026-12-07-backtest-contrat.sql dans Supabase → SQL Editor, puis recharge la page."
   if (m.includes('result_r') || (m.includes('r_target') && m.includes('null value')))
     return "La base n'est pas encore prête pour le résultat du journal : colle supabase/migrations/2026-12-07-journal-resultat.sql dans Supabase → SQL Editor, puis recharge la page."
   if (m.includes('mode') && (m.includes('does not exist') || m.includes('could not find')))

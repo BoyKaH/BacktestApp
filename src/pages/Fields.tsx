@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { copyFieldsFrom, createField, deleteField, listAllCustom, listFields, loadTemplate, renameOptionsInTrades, rewriteTrades, updateField } from '../lib/api'
 import { DownIcon, GripIcon, LeftIcon, RightIcon, UpIcon, XIcon } from '../components/Icons'
 import { PageHead } from '../components/PageHead'
+import { useConfirm } from '../components/Confirm'
 import { explain } from '../lib/errors'
 import { cell, colOf, gridOptions, inGrid, isGrouped, parseGrid, plain, rowOf, SEP, type Grid } from '../lib/grid'
 import { nTrades } from '../lib/format'
@@ -16,6 +17,7 @@ export function FieldsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
+  const [confirm, confirmBox] = useConfirm()
   // Liste survolée dans le panneau : ses colonnes s'éclairent dans la liste de gauche.
   const [hlList, setHlList] = useState<ListKey | null>(null)
   const lists = useLists()
@@ -132,9 +134,10 @@ export function FieldsPage() {
             {openId === f.id && <FieldEditor field={f} fields={fields} run={run} customs={customs} usage={usage?.get(f.id)}
               onDelete={() => {
                 const n = usage?.get(f.id)?.filled ?? 0
-                if (window.confirm(`Supprimer la colonne « ${f.label} » ?${n ? ` ${nTrades(n)} y ${n > 1 ? 'ont' : 'a'} une valeur : elle ne sera plus visible nulle part.` : ''} Pour la retirer du formulaire en gardant l'historique, utilise plutôt « Masquer ».`))
-                  run(() => deleteField(f.id), { what: `supprimer la colonne « ${f.label} »` })
+                confirm(`Supprimer la colonne « ${f.label} » ?${n ? ` ${nTrades(n)} y ${n > 1 ? 'ont' : 'a'} une valeur : elle ne sera plus visible nulle part.` : ''} Pour la retirer du formulaire en gardant l'historique, utilise plutôt « Masquer ».`,
+                  'Supprimer la colonne', () => run(() => deleteField(f.id), { what: `supprimer la colonne « ${f.label} »` }))
               }} />}
+            {openId === f.id && confirmBox}
           </div>
         ))}
       </div>
@@ -190,13 +193,16 @@ function SharedListCard({ list, fields, run, onHighlight }: { list: (typeof LIST
   const users = linkedTo(fields, s, list.key)
   const candidates = users.length ? [] : linkCandidates(fields, s, list.key)
 
+  const [confirm, confirmBox] = useConfirm()
   const onChange: OnValues = (next, _exclusive, renames = {}) => {
     const removed = values.filter(t => !next.includes(t) && !(t in renames))
-    for (const t of removed) {
+    const save = () => run(() => saveList(list.key, next, renames, removed), { what: `enregistrer la liste « ${list.label} »` })
+    const warnings = removed.flatMap(t => {
       const using = usedIn(fields, s, list.key, t)
-      if (using.length && !window.confirm(`Retirer « ${t} » de la liste ? Il ne sera plus proposé dans ${using.map(f => `« ${f.label} »`).join(', ')}. Les trades déjà saisis gardent leur valeur.`)) return
-    }
-    run(() => saveList(list.key, next, renames, removed), { what: `enregistrer la liste « ${list.label} »` })
+      return using.length ? [`Retirer « ${t} » de la liste ? Il ne sera plus proposé dans ${using.map(f => `« ${f.label} »`).join(', ')}. Les trades déjà saisis gardent leur valeur.`] : []
+    })
+    if (warnings.length) confirm(warnings.join(' '), 'Retirer', save)
+    else save()
   }
 
   return (
@@ -235,6 +241,7 @@ function SharedListCard({ list, fields, run, onHighlight }: { list: (typeof LIST
             </div>
             <OptionList values={values} exclusive={[]} multiple={false} onChange={onChange} addLabel="Ajouter une valeur"
               clean={v => (v.includes(SEP.trim()) ? '' : v)} />
+            {confirmBox}
           </div>
         </div>
       )}
@@ -331,7 +338,6 @@ type OnValues = (values: string[], exclusive: string[], renames?: Record<string,
 function FieldEditor({ field, fields, run, customs, usage, onDelete }: {
   field: Field; fields: Field[]; run: Run; customs: Custom[] | null; usage: Usage | undefined; onDelete: () => void
 }) {
-  const [label, setLabel] = useState(field.label)
   const [converting, setConverting] = useState(false)
   // Le type ne change qu'après confirmation : on montre d'abord ce que deviennent les trades.
   const [pendingType, setPendingType] = useState<FieldType | null>(null)
@@ -353,6 +359,7 @@ function FieldEditor({ field, fields, run, customs, usage, onDelete }: {
       await updateField(field.id, { type: to, ...(options ? { options } : {}) })
     }, { what: `changer le type de « ${field.label} »` })
   }
+  const [confirm, confirmBox] = useConfirm()
   const grouped = hasOptions(field.type) && isGrouped(field.options)
   const s = useLists()
   const link = s.links[field.id] ?? null
@@ -369,7 +376,13 @@ function FieldEditor({ field, fields, run, customs, usage, onDelete }: {
   return (
     <div className="field-editor">
       <div className="row-form">
-        <label className="grow">Nom<input value={label} onChange={e => setLabel(e.target.value)} onBlur={() => label.trim() && label !== field.label && save({ label: label.trim() }, 'renommer la colonne')} /></label>
+        <label className="grow">Nom
+          <OptionInput value={field.label} label="Nom de la colonne" onRename={v => {
+            if (!v) return 'Un nom vide n\u2019est pas possible : l\u2019ancien nom est gardé.'
+            if (fields.some(f => f.id !== field.id && f.label === v)) return `Une colonne « ${v} » existe déjà.`
+            if (v !== field.label) save({ label: v }, 'renommer la colonne')
+          }} />
+        </label>
         <label>Type
           <select value={pendingType ?? field.type} onChange={e => { const t = e.target.value as FieldType; setPendingType(t === field.type ? null : t) }}>
             {(Object.keys(FIELD_TYPE_LABELS) as FieldType[]).map(t => <option key={t} value={t}>{FIELD_TYPE_LABELS[t]}</option>)}
@@ -416,11 +429,13 @@ function FieldEditor({ field, fields, run, customs, usage, onDelete }: {
                   return <button type="button" key={v} className={'chip' + (on ? ' on' : '')} aria-pressed={on}
                     onClick={() => {
                       const n = on ? count(v) : 0
-                      if (n && !window.confirm(`Ne plus proposer « ${v} » dans « ${field.label} » ? ${used(n)}.`)) return
-                      setValues(on ? field.options.filter(x => x !== v) : sortByList([...field.options, v], linked), field.exclusive)
+                      const apply = () => setValues(on ? field.options.filter(x => x !== v) : sortByList([...field.options, v], linked), field.exclusive)
+                      if (n) confirm(`Ne plus proposer « ${v} » dans « ${field.label} » ? ${used(n)}.`, 'Ne plus proposer', apply)
+                      else apply()
                     }}>{v}</button>
                 })}
               </div>
+              {confirmBox}
               <div className="muted small grid-rest-head">Valeurs hors liste{field.type === 'multiselect' && ' · « exclusive » = ne peut pas être combinée avec une autre (ex. Aucune)'}</div>
               <OptionList values={field.options.filter(v => !linked.includes(v))} exclusive={field.exclusive} multiple={field.type === 'multiselect'} count={count}
                 onChange={(rest, exclusive, renames) => setValues([...field.options.filter(v => linked.includes(v)), ...rest], exclusive, renames)} />
@@ -449,6 +464,8 @@ function OptionList({ values, exclusive, multiple, onChange, clean = v => v, add
   count?: (v: string) => number
 }) {
   const [newOption, setNewOption] = useState('')
+  const [refused, setRefused] = useState<string | null>(null)
+  const [confirm, confirmBox] = useConfirm()
   function move(i: number, dir: -1 | 1) {
     const j = i + dir
     if (j < 0 || j >= values.length) return
@@ -464,7 +481,9 @@ function OptionList({ values, exclusive, multiple, onChange, clean = v => v, add
           <button className="icon" disabled={i === values.length - 1} onClick={() => move(i, 1)} title="Descendre" aria-label={`Descendre la valeur ${o}`}><DownIcon /></button>
           <OptionInput value={o} label={`Valeur ${i + 1}`} onRename={raw => {
             const v = clean(raw)
-            if (!v || v === o || values.includes(v)) return
+            if (!v) return raw ? `« ${raw} » n'est pas un nom possible ici (le tiret « — » est réservé aux grilles).` : 'Un nom vide n\u2019est pas possible : pour l\u2019enlever, utilise la croix.'
+            if (v === o) return
+            if (values.includes(v)) return `« ${v} » existe déjà.`
             onChange(values.map(x => x === o ? v : x), exclusive.map(x => x === o ? v : x), { [o]: v })
           }} />
           {multiple && (
@@ -473,30 +492,47 @@ function OptionList({ values, exclusive, multiple, onChange, clean = v => v, add
           )}
           <button className="icon danger" title="Retirer" aria-label={`Retirer la valeur ${o}`} onClick={() => {
             const n = count?.(o) ?? 0
-            if (n && !window.confirm(`Retirer « ${o} » ? Elle ne sera plus proposée à la saisie. ${used(n)}.`)) return
-            onChange(values.filter(x => x !== o), exclusive)
+            const drop = () => onChange(values.filter(x => x !== o), exclusive)
+            if (n) confirm(`Retirer « ${o} » ? Elle ne sera plus proposée à la saisie. ${used(n)}.`, 'Retirer', drop)
+            else drop()
           }}><XIcon /></button>
         </div>
       ))}
+      {confirmBox}
       <form className="option-row" onSubmit={e => {
         e.preventDefault()
         const v = clean(newOption.trim())
-        if (!v || values.includes(v)) return
+        if (!v) return setRefused('Ce nom n\u2019est pas possible ici (le tiret « — » est réservé aux grilles).')
+        if (values.includes(v)) return setRefused(`« ${v} » est déjà dans la liste.`)
         onChange([...values, v], exclusive)
         setNewOption('')
+        setRefused(null)
       }}>
-        <input aria-label={addLabel} placeholder={addLabel} value={newOption} onChange={e => setNewOption(e.target.value)} />
+        <input aria-label={addLabel} placeholder={addLabel} value={newOption} onChange={e => { setNewOption(e.target.value); setRefused(null) }} />
         <button disabled={!newOption.trim()}>Ajouter</button>
       </form>
+      {refused && <p className="field-msg neg" role="alert">{refused}</p>}
     </>
   )
 }
 
-function OptionInput({ value, label, onRename, className = 'grow' }: { value: string; label: string; onRename: (v: string) => void; className?: string }) {
+function OptionInput({ value, label, onRename, className = 'grow' }: {
+  value: string; label: string; className?: string
+  /** Renvoie la raison du refus, ou rien si le nom est pris. */
+  onRename: (v: string) => string | void
+}) {
   const [v, setV] = useState(value)
+  const [refused, setRefused] = useState<string | null>(null)
   useEffect(() => setV(value), [value])
-  return <input className={className} aria-label={label} value={v} onChange={e => setV(e.target.value)} onBlur={() => onRename(v.trim())}
-    onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+  return (
+    <span className={'name-field ' + className}>
+      <input className={className} aria-label={label} aria-invalid={refused ? true : undefined} value={v}
+        onChange={e => { setV(e.target.value); setRefused(null) }}
+        onBlur={() => { const why = onRename(v.trim()); if (why) { setRefused(why); setV(value) } }}
+        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur() } }} />
+      {refused && <span className="field-msg neg" role="alert">{refused}</span>}
+    </span>
+  )
 }
 
 // Grille timeframe × type : les lignes viennent de la liste commune des timeframes (dans son ordre),
@@ -530,9 +566,12 @@ function GridEditor({ field, run, linked, linkLabel, customs, count }: {
   const tradesWith = (pred: (v: string) => boolean) => (customs ?? []).filter(c => strs(c[field.id]).some(v => inGrid(v) && pred(v))).length
   const swap = (list: string[], i: number, j: number) => { const o = [...list]; [o[i], o[j]] = [o[j], o[i]]; return o }
   const okName = (v: string, list: string[]) => !!v && !v.includes(SEP.trim()) && !list.includes(v)
+  const [confirm, confirmBox] = useConfirm()
+  const whyNot = (v: string, list: string[]) => !v ? 'Un nom vide n\u2019est pas possible.' : list.includes(v) ? `« ${v} » existe déjà.` : 'Le tiret « — » est réservé aux grilles.'
 
   function renameCol(c0: string, v: string) {
-    if (!okName(v, g.cols)) return
+    if (v === c0) return
+    if (!okName(v, g.cols)) return whyNot(v, g.cols)
     const renames: Record<string, string> = {}
     const cells = new Set<string>()
     for (const c of g.cells) if (colOf(c) === c0) { renames[c] = cell(rowOf(c), v); cells.add(renames[c]) } else cells.add(c)
@@ -542,11 +581,11 @@ function GridEditor({ field, run, linked, linkLabel, customs, count }: {
     const cells = new Set(g.cells)
     const on = cells.has(cell(r, c))
     const n = on ? count(cell(r, c)) : 0
-    if (n && !window.confirm(`Ne plus proposer « ${cell(r, c)} » ? ${used(n)}.`)) return
     if (on) cells.delete(cell(r, c)); else cells.add(cell(r, c))
     // La grille se déduit des valeurs : une ligne dont on décoche la dernière case disparaît, on garde donc au moins une case.
     if (!cells.size) return
-    commit({ ...g, cells })
+    if (n) confirm(`Ne plus proposer « ${cell(r, c)} » ? ${used(n)}.`, 'Ne plus proposer', () => commit({ ...g, cells }))
+    else commit({ ...g, cells })
   }
   function addRow(v: string) {
     if (!v || g.rows.includes(v)) return
@@ -559,16 +598,16 @@ function GridEditor({ field, run, linked, linkLabel, customs, count }: {
     commit({ ...g, cols: [...g.cols, v], cells: new Set([...g.cells, ...g.rows.map(r => cell(r, v))]) })
     setNewCol('')
   }
-  function confirmDrop(what: string, cells: number, n: number) {
-    return window.confirm(`Retirer ${what} de « ${field.label} » ? ${cells} case${cells > 1 ? 's' : ''} ne ser${cells > 1 ? 'ont' : 'a'} plus proposée${cells > 1 ? 's' : ''} à la saisie.${n ? ` ${nTrades(n)} en utilise${n > 1 ? 'nt' : ''} et les garde${n > 1 ? 'nt' : ''}.` : ''}`)
+  function confirmDrop(what: string, cells: number, n: number, drop: () => void) {
+    confirm(`Retirer ${what} de « ${field.label} » ? ${cells} case${cells > 1 ? 's' : ''} ne ser${cells > 1 ? 'ont' : 'a'} plus proposée${cells > 1 ? 's' : ''} à la saisie.${n ? ` ${nTrades(n)} en utilise${n > 1 ? 'nt' : ''} et les garde${n > 1 ? 'nt' : ''}.` : ''}`, 'Retirer', drop)
   }
   function dropRow(r: string) {
-    if (!confirmDrop(`le timeframe « ${r} »`, [...g.cells].filter(c => rowOf(c) === r).length, tradesWith(v => rowOf(v) === r))) return
-    commit({ ...g, rows: g.rows.filter(x => x !== r), cells: new Set([...g.cells].filter(c => rowOf(c) !== r)) })
+    confirmDrop(`le timeframe « ${r} »`, [...g.cells].filter(c => rowOf(c) === r).length, tradesWith(v => rowOf(v) === r),
+      () => commit({ ...g, rows: g.rows.filter(x => x !== r), cells: new Set([...g.cells].filter(c => rowOf(c) !== r)) }))
   }
   function dropCol(c0: string) {
-    if (!confirmDrop(`le type « ${c0} »`, [...g.cells].filter(c => colOf(c) === c0).length, tradesWith(v => colOf(v) === c0))) return
-    commit({ ...g, cols: g.cols.filter(x => x !== c0), cells: new Set([...g.cells].filter(c => colOf(c) !== c0)) })
+    confirmDrop(`le type « ${c0} »`, [...g.cells].filter(c => colOf(c) === c0).length, tradesWith(v => colOf(v) === c0),
+      () => commit({ ...g, cols: g.cols.filter(x => x !== c0), cells: new Set([...g.cells].filter(c => colOf(c) !== c0)) }))
   }
 
   return (
@@ -630,6 +669,7 @@ function GridEditor({ field, run, linked, linkLabel, customs, count }: {
         </table>
       </div>
 
+      {confirmBox}
       <div className="muted small grid-rest-head">Valeurs hors grille{field.type === 'multiselect' && ' · « exclusive » = ne peut pas être combinée avec une autre'}</div>
       <OptionList values={g.rest} exclusive={field.exclusive} multiple={field.type === 'multiselect'} clean={plain} count={count}
         onChange={(rest, exclusive, renames) => commit({ ...g, rest }, exclusive, renames)} />
@@ -665,6 +705,7 @@ function GridConvert({ field, fields, run, onCancel }: { field: Field; fields: F
   const [customs, setCustoms] = useState<Record<string, CustomValue>[] | null>(null)
 
   useEffect(() => { listAllCustom().then(setCustoms).catch(() => setCustoms([])) }, [])
+  const [confirm, confirmBox] = useConfirm()
 
   function pickSource(id: string) {
     setSource(id)
@@ -691,7 +732,9 @@ function GridConvert({ field, fields, run, onCancel }: { field: Field; fields: F
 
   function apply() {
     if (orderedRows.length === 0 || types.length === 0) return
-    if (!window.confirm(`Transformer « ${field.label} » en grille ${orderedRows.length} timeframes × ${types.length} types ?${changed ? `\n\n${changed} trade${changed > 1 ? 's' : ''} déjà saisi${changed > 1 ? 's' : ''} ser${changed > 1 ? 'ont' : 'a'} converti${changed > 1 ? 's' : ''}.` : ''}`)) return
+    confirm(`Transformer « ${field.label} » en grille ${orderedRows.length} timeframes × ${types.length} types ?${changed ? ` ${changed} trade${changed > 1 ? 's' : ''} déjà saisi${changed > 1 ? 's' : ''} ser${changed > 1 ? 'ont' : 'a'} converti${changed > 1 ? 's' : ''}.` : ''}`, 'Transformer', convertNow)
+  }
+  function convertNow() {
     run(async () => {
       await rewriteTrades(c => {
         const v = c[field.id], tf = tfOf(c)
@@ -746,6 +789,7 @@ function GridConvert({ field, fields, run, onCancel }: { field: Field; fields: F
         <label className="inline small"><input type="checkbox" checked={hideSource} onChange={e => setHideSource(e.target.checked)} /> Masquer ensuite « {src.label} » (ses données restent)</label>
       )}
 
+      {confirmBox}
       <p className="muted small">
         {customs === null ? 'Lecture des trades…'
           : changed === 0 ? 'Aucun trade déjà saisi à convertir.'

@@ -38,7 +38,7 @@ export function DashboardPage() {
           </Kpi>
           <Kpi title="Expectancy" info="R moyen par trade résolu : ce que rapporte un trade en moyenne.">
             <span className={'kpi-big ' + (wait ? '' : tone(s.expectancy))}>{wait ? '…' : rf(s.expectancy)}</span>
-            {!wait && <span className="kpi-note">par trade · n = {s.counted}</span>}
+            {!wait && <span className="kpi-note">par trade · n = {s.counted}{s.expLow !== null && ` · [${rf(s.expLow)} à ${rf(s.expHigh)}]`}</span>}
           </Kpi>
           <Kpi title="Win rate hors BE" info="Gagnants ÷ (gagnants + perdants). Les BE ne comptent pas. Entre crochets, l'IC 95 % : fourchette où se situe probablement ton vrai win rate, vu le nombre de trades.">
             <span className="kpi-big">{wait ? '…' : pct(s.winRate)}</span>
@@ -47,9 +47,11 @@ export function DashboardPage() {
           </Kpi>
           <Kpi title="Profit factor" info="Somme des gains ÷ somme des pertes. Au-dessus de 1, la stratégie gagne.">
             <span className={'kpi-big ' + (wait || s.profitFactor === null ? '' : tone(s.profitFactor - 1))}>{wait ? '…' : nf(s.profitFactor)}</span>
+            {!wait && <span className="kpi-note">n = {s.counted}</span>}
           </Kpi>
           <Kpi title="Drawdown max" info="La plus grosse baisse du R cumulé depuis un plus haut, sur la sélection.">
             <span className={'kpi-big ' + (wait || !s.maxDD ? '' : 'neg')}>{wait ? '…' : s.maxDD ? '-' + nf(s.maxDD) + ' R' : '0 R'}</span>
+            {!wait && <span className="kpi-note">n = {s.counted}</span>}
           </Kpi>
         </dl>
 
@@ -78,7 +80,7 @@ export function DashboardPage() {
           <Card title="Distribution des R" info="Nombre de trades par résultat en R (arrondi à 0,5 R).">
             <BarChart label="Nombre de trades par résultat en R" height={180} empty="Aucun trade résolu" data={histogram(s)} />
           </Card>
-          <Card title="Calendrier" info="Une case par jour tradé : vert si la journée est positive, rouge si elle est négative. Plus la couleur est forte, plus le R du jour est grand. Survole une case pour le détail.">
+          <Card title="Calendrier" info="Une case par jour tradé : vert si la journée est positive, rouge si elle est négative. Plus la couleur est forte, plus le R du jour est grand. Touche ou survole une case pour le détail.">
             <CalendarHeatmap days={dailyR(s)} />
           </Card>
         </div>
@@ -86,14 +88,14 @@ export function DashboardPage() {
         <Card wide title="Détail" info="Régularité, gains et pertes, rythme mensuel. Les définitions des indicateurs sont dépliables sous les chiffres.">
           <div className="detail">
             <section>
-              <h4>Régularité</h4>
+              <h3>Régularité</h3>
               <Row label="Sharpe par trade" value={nf(s.sharpe)} />
               <Row label="Sortino par trade" value={nf(s.sortino)} />
               <Row label="SQN" value={s.sqn === null ? '—' : `${nf(s.sqn)} · ${sqnLabel(s.sqn)}`} />
               <Row label="Recovery factor" value={nf(s.recovery)} />
             </section>
             <section>
-              <h4>Gagnants et perdants</h4>
+              <h3>Gagnants et perdants</h3>
               <Row label="Gain moyen" value={rf(s.avgWin)} cls={s.avgWin === null ? '' : 'pos'} />
               <Row label="Perte moyenne" value={s.avgLoss === null ? '—' : '-' + nf(s.avgLoss) + ' R'} cls={s.avgLoss === null ? '' : 'neg'} />
               <Row label="Gain moyen ÷ perte moyenne" value={nf(s.payoff)} />
@@ -102,7 +104,7 @@ export function DashboardPage() {
               <Row label="Série en cours sans perte" value={`${s.currentNoLoss} trade${s.currentNoLoss > 1 ? 's' : ''} · ${s.currentNoLosingDay} jour${s.currentNoLosingDay > 1 ? 's' : ''}`} />
             </section>
             <section>
-              <h4>Mois</h4>
+              <h3>Mois</h3>
               <Row label="R moyen par mois" value={rf(s.avgRPerMonth)} cls={tone(s.avgRPerMonth)} />
               <Row label="Trades moyens par mois" value={nf(s.avgTradesPerMonth, 1)} />
               <Row label="Mois perdants" value={`${s.losingMonths} / ${s.months.length}`} />

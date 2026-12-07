@@ -19,6 +19,8 @@ export function Chips({ options, value, onChange, multiple, exclusive = [], shor
 }) {
   const selected = Array.isArray(value) ? value : value ? [value] : []
   const [focused, setFocused] = useState<string | null>(null)
+  // Grille : un chiffre choisit la ligne, le suivant la colonne.
+  const [row, setRow] = useState<number | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   const tabStop = focused && options.includes(focused) ? focused : selected.find(o => options.includes(o)) ?? options[0]
   // Jusqu'à 9 options hors matrice : les chiffres 1 à 9 cochent directement.
@@ -46,6 +48,23 @@ export function Chips({ options, value, onChange, multiple, exclusive = [], shor
     const move: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
     const here = buttons[i]
     const grid = here.dataset.r !== undefined
+    if (grid && /^[1-9]$/.test(e.key)) {
+      e.preventDefault()
+      const k = Number(e.key) - 1
+      if (row === null) {
+        const first = buttons.find(b => Number(b.dataset.r) === k)
+        if (first) { setRow(k); first.focus() }
+      } else {
+        const hit = buttons.find(b => Number(b.dataset.r) === row && Number(b.dataset.c) === k)
+        if (hit) { hit.focus(); hit.click() }
+        setRow(null)
+      }
+      return
+    }
+    if (grid && row !== null) {
+      setRow(null)
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return }
+    }
     if (grid && (e.key in move || e.key === 'Home' || e.key === 'End')) {
       // Matrice : gauche/droite parcourent la ligne, haut/bas gardent la colonne.
       e.preventDefault()
@@ -85,7 +104,7 @@ export function Chips({ options, value, onChange, multiple, exclusive = [], shor
   }
 
   const chip = (o: string, text = o, pos?: { r: number; c: number }) => {
-    const k = keyOf(o)
+    const k = keyOf(o) || (pos && row === pos.r && pos.c < 9 ? String(pos.c + 1) : undefined)
     return (
       <button type="button" key={o} className={'chip' + (selected.includes(o) ? ' on' : '')} aria-pressed={selected.includes(o)}
         tabIndex={o === tabStop ? 0 : -1} aria-label={text === o ? undefined : o} aria-keyshortcuts={k ? k.toUpperCase() : undefined}
@@ -107,16 +126,17 @@ export function Chips({ options, value, onChange, multiple, exclusive = [], shor
     // ordre de focus = ordre d'affichage
     return (
       <div className="chip-matrix" ref={ref} onKeyDown={onKeyDown}
+        onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setRow(null) }}
         style={{ gridTemplateColumns: `max-content repeat(${cols.length}, max-content)` }}>
-        {[...groups].map(([g, opts], row) => (
+        {[...groups].map(([g, opts], i) => (
           <div key={g} className="chip-mrow" role="presentation">
-            <span className="chip-row-label" aria-hidden="true" style={{ gridRow: row + 1, gridColumn: 1 }}>{g}</span>
-            {opts.map(o => <span key={o} className="chip-cell" style={{ gridRow: row + 1, gridColumn: cols.indexOf(tail(o)) + 2 }}>{chip(o, tail(o), { r: row, c: cols.indexOf(tail(o)) })}</span>)}
+            <span className="chip-row-label" aria-hidden="true" style={{ gridRow: i + 1, gridColumn: 1 }}>{i < 9 && <kbd>{i + 1}</kbd>}{g}</span>
+            {opts.map(o => <span key={o} className="chip-cell" style={{ gridRow: i + 1, gridColumn: cols.indexOf(tail(o)) + 2 }}>{chip(o, tail(o), { r: i, c: cols.indexOf(tail(o)) })}</span>)}
           </div>
         ))}
         {rest.length > 0 && (
           <div className="chip-mrow" role="presentation">
-            <span className="chip-row-label" aria-hidden="true" style={{ gridRow: groups.size + 1, gridColumn: 1 }}>Autres</span>
+            <span className="chip-row-label" aria-hidden="true" style={{ gridRow: groups.size + 1, gridColumn: 1 }}>{groups.size < 9 && <kbd>{groups.size + 1}</kbd>}Autres</span>
             <div className="chips" style={{ gridRow: groups.size + 1, gridColumn: '2 / -1' }}>{rest.map((o, c) => chip(o, o, { r: groups.size, c }))}</div>
           </div>
         )}

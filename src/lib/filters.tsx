@@ -12,7 +12,8 @@ import type { Field, Trade } from './types'
 // Filtres partagés entre Dashboard et Analyse (mémorisés dans le navigateur).
 const KEY = 'backtestapp.dashboard'
 export type Range = 'all' | '30' | '90' | '365' | 'custom'
-export interface Filters { sessionIds: string[]; range: Range; from: string; to: string; mode: RMode; criteria?: Record<string, string[]> }
+/** `active` : la session active au moment du choix. Si elle change ensuite en haut, la sélection la suit. */
+export interface Filters { sessionIds: string[]; range: Range; from: string; to: string; mode: RMode; criteria?: Record<string, string[]>; active?: string | null }
 
 const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('sv-SE') }
 
@@ -22,13 +23,14 @@ function load(): Filters | null {
 
 export function useTradeFilters() {
   const { sessions, activeId, loaded: sessionsLoaded } = useSessions()
-  const [f, setF] = useState<Filters>(() => load() ?? { sessionIds: [], range: 'all', from: '', to: '', mode: 'be' })
+  const [f, setFilters] = useState<Filters>(() => load() ?? { sessionIds: [], range: 'all', from: '', to: '', mode: 'be' })
+  const setF = (next: Filters) => setFilters(next.sessionIds === f.sessionIds ? next : { ...next, active: activeId })
   const [error, setError] = useState<string | null>(null)
 
   const sessionIds = useMemo(() => {
-    const valid = f.sessionIds.filter(id => sessions.some(s => s.id === id))
+    const valid = f.active === activeId ? f.sessionIds.filter(id => sessions.some(s => s.id === id)) : []
     return valid.length ? valid : activeId ? [activeId] : []
-  }, [f.sessionIds, sessions, activeId])
+  }, [f.sessionIds, f.active, sessions, activeId])
 
   // Données déjà lues : la page s'affiche aussitôt, la relecture suit en arrière-plan.
   const [trades, setTrades] = useState<Trade[]>(() => peekTrades(sessionIds) ?? [])
@@ -122,14 +124,20 @@ function CriteriaFilter({ f, setF, dims, shown, total, periodTrades }: { f: Filt
   const [open, setOpen] = useState(false)
   const [dimKey, setDimKey] = useState<string>('')
   const ref = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const select = useRef<HTMLSelectElement>(null)
+  const close = () => { setOpen(false); trigger.current?.focus() }
+  useEffect(() => { if (open) select.current?.focus() }, [open])
   const criteria = f.criteria ?? {}
   const active = Object.entries(criteria).filter(([k, v]) => v.length && dims.some(d => d.key === k))
 
   useEffect(() => {
     if (!open) return
-    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
+    const away = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
+    document.addEventListener('mousedown', away)
+    document.addEventListener('keydown', key)
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', key) }
   }, [open])
 
   const setValues = (k: string, v: string[]) => setF({ ...f, criteria: { ...criteria, [k]: v } })
@@ -149,13 +157,13 @@ function CriteriaFilter({ f, setF, dims, shown, total, periodTrades }: { f: Filt
             </span>
           )
         })}
-        <button className="chip ghost-chip" onClick={() => setOpen(!open)}>+ Filtrer</button>
+        <button ref={trigger} className="chip ghost-chip" aria-expanded={open} onClick={() => setOpen(!open)}>+ Filtrer</button>
         {active.length > 1 && <button className="chip link-chip" onClick={() => setF({ ...f, criteria: {} })}>Tout effacer</button>}
       </div>
       {open && dim && (
         <div className="crit-pop">
           <label>Critère
-            <select value={dim.key} onChange={e => setDimKey(e.target.value)}>
+            <select ref={select} value={dim.key} onChange={e => setDimKey(e.target.value)}>
               {dims.map(d => <option key={d.key} value={d.key}>{d.label}{(criteria[d.key] ?? []).length ? ' •' : ''}</option>)}
             </select>
           </label>
@@ -167,7 +175,7 @@ function CriteriaFilter({ f, setF, dims, shown, total, periodTrades }: { f: Filt
           </div>
           <div className="crit-foot">
             <span className="muted small">Plusieurs valeurs = l'une OU l'autre. Plusieurs critères = tous à la fois.</span>
-            <button className="primary" onClick={() => setOpen(false)}>OK</button>
+            <button className="primary" onClick={close}>OK</button>
           </div>
         </div>
       )}

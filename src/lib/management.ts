@@ -4,7 +4,16 @@ import type { Trade } from './types'
 // R max observé = plus haut atteint en faveur du trade (en R) avant le SL
 // ou la fin d'observation.
 
-export interface TargetSim { target: number; wins: number; losses: number; winRate: number; expectancy: number; netR: number }
+export interface TargetSim { target: number; wins: number; losses: number; winRate: number; expectancy: number; netR: number; low: number | null; high: number | null }
+
+/** Intervalle à 95 % de l'expectancy d'une sortie à X R : chaque trade vaut son gain ou -1 R. */
+function interval(rs: number[]) {
+  const n = rs.length
+  if (n < 2) return { low: null, high: null }
+  const mean = rs.reduce((a, b) => a + b, 0) / n
+  const half = 1.96 * Math.sqrt(rs.reduce((a, r) => a + (r - mean) ** 2, 0) / (n - 1) / n)
+  return { low: mean - half, high: mean + half }
+}
 
 export interface Management {
   resolved: number
@@ -51,7 +60,7 @@ export function computeManagement(trades: Trade[]): Management {
       const wins = withRMax.filter(t => t.r_max! >= x).length
       const losses = withRMax.length - wins
       const netR = wins * x - losses
-      sims.push({ target: x, wins, losses, winRate: wins / withRMax.length, netR, expectancy: netR / withRMax.length })
+      sims.push({ target: x, wins, losses, winRate: wins / withRMax.length, netR, expectancy: netR / withRMax.length, ...interval(withRMax.map(t => (t.r_max! >= x ? x : -1))) })
     }
   }
   // Simulation : sortie à une fraction du R target prévu sur chaque trade.
@@ -63,7 +72,7 @@ export function computeManagement(trades: Trade[]): Management {
         const x = f * t.r_target!
         if (t.r_max! >= x) { wins++; netR += x } else netR -= 1
       }
-      simsPct.push({ target: f, wins, losses: withRMax.length - wins, winRate: wins / withRMax.length, netR, expectancy: netR / withRMax.length })
+      simsPct.push({ target: f, wins, losses: withRMax.length - wins, winRate: wins / withRMax.length, netR, expectancy: netR / withRMax.length, ...interval(withRMax.map(t => (t.r_max! >= f * t.r_target! ? f * t.r_target! : -1))) })
     }
   }
   const actualR = withRMax.map(t => rObtenu(t)!)

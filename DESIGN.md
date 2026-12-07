@@ -343,6 +343,18 @@ Gagnants, perdants et BE s'écrivent toujours en chiffres colorés Plex Mono («
 ### Measure header (signature)
 L'observation en cours (« Observation n° 13 » en display), le nom de la session, puis la confirmation d'enregistrement en vert 600 14px (`role=status`, « Observation n° 13 enregistrée · +2,0 R ») ; à droite, la liste de mesures. Fermée par le filet d'encre de 2px.
 
+### Contrat et reprise (Backtest)
+Champ « Contrat » (texte en majuscules, propositions tirées de la session) à côté de l'heure ; il reste d'un trade à l'autre, comme la date, qui vient du dernier trade **saisi** (jamais d'aujourd'hui). Sous le nom de la session et dans chaque ligne de Sessions : « Tu en étais sur MNQH2026, au 05/01/2026 ». La colonne du tableau n'apparaît qu'une fois un contrat noté.
+
+### Journal au téléphone
+Ordre : date, sens, résultat, captures, commentaire, enregistrer, puis « Colonnes » repliées (ouvertes en modification). C'est la seule exception à « pas de critère dans un accordéon » : au téléphone, le résultat passe avant.
+
+### Confirmer et refuser sur place
+Pas de boîte du navigateur : une confirmation `.warn` s'écrit sous le geste, le focus sur « Annuler ». Un nom refusé (vide, déjà pris) dit pourquoi sous le champ. Abandonner une modification changée demande une deuxième pression.
+
+### Ce que les chiffres ont le droit de dire
+Chaque chiffre porte son n ; l'expectancy porte son intervalle. Vert et vermillon dans les classements seulement quand tout l'intervalle est du même côté de zéro ; sinon « Pas encore concluant », en gris. Une session sans trade n'a ni chiffre ni meilleur résultat.
+
 ## Do's and Don'ts
 
 ### Do:

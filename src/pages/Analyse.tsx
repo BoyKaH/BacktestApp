@@ -43,6 +43,7 @@ export function AnalysePage() {
   const all = useMemo(() => computeStats(trades, f.mode), [trades, f.mode])
   const wait = loading && trades.length === 0
   const [minN, setMinN] = useState(() => Number(recall(MIN_KEY)) || MIN_DEFAULT)
+  const changeMin = (v: number) => { setMinN(v); remember(MIN_KEY, String(v)) }
 
   return (
     <div className="page dash">
@@ -60,7 +61,7 @@ export function AnalysePage() {
         {tab === 'critere' && (
           <label className="inline small muted">Échantillon minimum
             <input type="number" min={1} value={minN} style={{ width: 64 }}
-              onChange={e => { const v = Math.max(1, Number(e.target.value) || 1); setMinN(v); remember(MIN_KEY, String(v)) }} /> trades
+              onChange={e => changeMin(Math.max(1, Number(e.target.value) || 1))} /> trades
           </label>
         )}
       </div>
@@ -68,10 +69,13 @@ export function AnalysePage() {
         {tab === 'critere' && (!loading && all.counted === 0
           ? <EmptyState shown={trades.length} inPeriod={totalInPeriod} total={trades.length} sessions={sessionIds.length} />
           : <>
+          <ByCriterion dims={dims} trades={trades} mode={f.mode} minN={minN} onMin={changeMin} />
           <TopFlop dims={dims} trades={trades} mode={f.mode} minN={minN} />
-          <ByCriterion dims={dims} trades={trades} mode={f.mode} minN={minN} />
         </>)}
-        {tab === 'gestion' && <Gestion trades={trades} />}
+        {tab === 'gestion' && <>
+          {f.mode === 'sansbe' && <p className="muted small">Cet onglet compare toujours avec et sans BE : le filtre « Résultats » ne s'y applique pas.</p>}
+          <Gestion trades={trades} />
+        </>}
         {tab === 'simulation' && <Simulation trades={trades} mode={f.mode} />}
         {tab === 'sessions' && <CompareSessions trades={trades} sessionIds={sessionIds} mode={f.mode} onAll={ids => setF({ ...f, sessionIds: ids })} />}
       </div>
@@ -79,11 +83,16 @@ export function AnalysePage() {
   )
 }
 
-function ByCriterion({ dims, trades, mode, minN }: { dims: Dimension[]; trades: Trade[]; mode: RMode; minN: number }) {
-  const [key, setKeyState] = useState(() => recall(DIM_KEY) ?? 'weekday')
+function ByCriterion({ dims, trades, mode, minN, onMin }: { dims: Dimension[]; trades: Trade[]; mode: RMode; minN: number; onMin: (v: number) => void }) {
+  const [key, setKeyState] = useState<string | null>(() => recall(DIM_KEY))
   const setKey = (k: string) => { setKeyState(k); remember(DIM_KEY, k) }
   const [sort, setSort] = useState<{ k: SortKey; desc: boolean }>({ k: 'value', desc: false })
-  const dim = dims.find(d => d.key === key) ?? dims[0]
+  // Sans choix de ta part : le critère qui a le plus de valeurs assez fournies pour être lues.
+  const fallback = useMemo(() => {
+    const score = (d: Dimension) => groupBy(trades, d, mode).filter(g => g.value !== NONE && g.stats.counted >= minN).length
+    return dims.reduce<{ d: Dimension; n: number } | null>((best, d) => { const n = score(d); return !best || n > best.n ? { d, n } : best }, null)?.d
+  }, [dims, trades, mode, minN])
+  const dim = dims.find(d => d.key === key) ?? fallback
   const groups = useMemo(() => (dim ? groupBy(trades, dim, mode) : []), [dim, trades, mode])
 
   const sorted = useMemo(() => {
@@ -93,6 +102,7 @@ function ByCriterion({ dims, trades, mode, minN }: { dims: Dimension[]; trades: 
   }, [groups, sort])
 
   if (!dim) return null
+  const biggest = Math.max(0, ...groups.map(g => g.stats.counted))
   const maxAbs = Math.max(0.01, ...groups.filter(g => g.stats.counted >= minN).map(g => Math.abs(g.stats.expectancy ?? 0)))
   const th = (k: SortKey, label: string) => (
     <th className={'sortable' + (sort.k === k ? ' sorted' : '')} aria-sort={sort.k === k ? (sort.desc ? 'descending' : 'ascending') : 'none'}>
@@ -107,6 +117,12 @@ function ByCriterion({ dims, trades, mode, minN }: { dims: Dimension[]; trades: 
       <div className="chips dim-chips">
         {dims.map(d => <button key={d.key} className={'chip' + (d.key === dim.key ? ' on' : '')} aria-pressed={d.key === dim.key} onClick={() => { setKey(d.key); setSort({ k: 'value', desc: false }) }}>{d.label}</button>)}
       </div>
+      {biggest > 0 && biggest < minN && (
+        <p className="warn">
+          Aucune valeur de « {dim.label} » n'atteint {minN} trades (la plus fournie en a {biggest}) : tout reste grisé, sans barre.{' '}
+          <button type="button" className="link" onClick={() => onMin(biggest)}>Abaisser le minimum à {biggest}</button>
+        </p>
+      )}
       <div className="card table-wrap">
         <table className="trades breakdown">
           <thead>
@@ -156,26 +172,35 @@ function TopFlop({ dims, trades, mode, minN }: { dims: Dimension[]; trades: Trad
   }, [dims, trades, mode, minN])
   // On classe sur la borne prudente de l'intervalle, pas sur la moyenne : une valeur à 8 trades
   // ne passe plus devant une valeur à 60 trades sur un coup de chance.
-  const best = useMemo(() => [...rows].sort((a, b) => b.s.expLow! - a.s.expLow!).slice(0, TOP), [rows])
-  const worst = useMemo(() => [...rows].sort((a, b) => a.s.expHigh! - b.s.expHigh!).filter(r => !best.includes(r)).slice(0, TOP), [rows, best])
+  // Concluant : tout l'intervalle est du même côté de zéro. Sinon la moyenne peut n'être que de la chance.
+  const best = useMemo(() => rows.filter(r => r.s.expectancy! > 0).sort((a, b) => b.s.expLow! - a.s.expLow!).slice(0, TOP), [rows])
+  const worst = useMemo(() => rows.filter(r => r.s.expectancy! < 0).sort((a, b) => a.s.expHigh! - b.s.expHigh!).slice(0, TOP), [rows])
   const base = useMemo(() => computeStats(trades, mode).expectancy, [trades, mode])
 
-  const list = (items: typeof rows, title: string, info: string) => (
-    <Card title={title} info={info}>
-      {items.length === 0 && <p className="muted small">Pas assez de trades : il faut au moins {minN} trades par valeur.</p>}
-      {items.map(r => (
-        <div key={r.dim + r.value} className="stat-row">
-          <span><span className="muted small">{r.dim} · </span>{r.value}</span>
-          <span><span className="muted small">{r.s.counted} trades · de {rf(r.s.expLow)} à {rf(r.s.expHigh)} · </span><b className={tone(r.s.expectancy)}>{rf(r.s.expectancy)}</b></span>
-        </div>
-      ))}
-    </Card>
+  const line = (r: (typeof rows)[number], sure: boolean) => (
+    <div key={r.dim + r.value} className="stat-row">
+      <span><span className="muted small">{r.dim} · </span>{r.value}</span>
+      <span><span className="muted small">{r.s.counted} trades · de {rf(r.s.expLow)} à {rf(r.s.expHigh)} · </span><b className={sure ? tone(r.s.expectancy) : 'muted'}>{rf(r.s.expectancy)}</b></span>
+    </div>
   )
+  const list = (items: typeof rows, title: string, info: string, conclusive: (r: (typeof rows)[number]) => boolean) => {
+    const sure = items.filter(conclusive), open = items.filter(r => !conclusive(r))
+    return (
+      <Card title={title} info={info}>
+        {items.length === 0 && <p className="muted small">{rows.length === 0 ? `Pas assez de trades : il faut au moins ${minN} trades par valeur.` : 'Aucune valeur de ce côté de zéro.'}</p>}
+        {sure.map(r => line(r, true))}
+        {open.length > 0 && <>
+          <h3 className="unsure">Pas encore concluant <span className="muted">· l'intervalle passe par zéro</span></h3>
+          {open.map(r => line(r, false))}
+        </>}
+      </Card>
+    )
+  }
   return (
     <>
       <div className="blocks two-cols">
-        {list(best, 'Ce qui marche le mieux', `Les ${TOP} valeurs, tous critères confondus, dont le résultat est le plus solide : classées sur la borne basse de l'intervalle de confiance à 95 % de l'expectancy (R moyen par trade), pas sur la moyenne. Une valeur avec peu de trades a un intervalle large et descend. Seules comptent les valeurs avec au moins ${minN} trades. Expectancy globale de la sélection : ${rf(base)}.`)}
-        {list(worst, 'Ce qui marche le moins', `Les ${TOP} valeurs dont le résultat est le plus nettement mauvais : classées sur la borne haute de l'intervalle de confiance à 95 % de l'expectancy. Seules comptent les valeurs avec au moins ${minN} trades. Expectancy globale de la sélection : ${rf(base)}.`)}
+        {list(best, 'Ce qui marche le mieux', `Les ${TOP} valeurs gagnantes, tous critères confondus, dont le résultat est le plus solide : classées sur la borne basse de l'intervalle de confiance à 95 % de l'expectancy (R moyen par trade), pas sur la moyenne. Une valeur avec peu de trades a un intervalle large et descend. Seules comptent les valeurs avec au moins ${minN} trades. Expectancy globale de la sélection : ${rf(base)}.`, r => r.s.expLow! > 0)}
+        {list(worst, 'Ce qui marche le moins', `Les ${TOP} valeurs perdantes dont le résultat est le plus nettement mauvais : classées sur la borne haute de l'intervalle de confiance à 95 % de l'expectancy. Seules comptent les valeurs avec au moins ${minN} trades. Expectancy globale de la sélection : ${rf(base)}.`, r => r.s.expHigh! < 0)}
       </div>
     </>
   )
@@ -202,7 +227,7 @@ function CompareSessions({ trades, sessionIds, mode, onAll }: { trades: Trade[];
     { label: 'Profit factor', get: s => s.profitFactor, fmt: v => nf(v), better: 'high' },
     { label: 'Gain moyen', get: s => s.avgWin, fmt: rf, better: 'high' },
     { label: 'Perte moyenne', get: s => s.avgLoss, fmt: v => (v === null ? '—' : '-' + nf(v) + ' R'), better: 'low' },
-    { label: 'Drawdown max', get: s => s.maxDD, fmt: v => nf(v) + ' R', better: 'low' },
+    { label: 'Drawdown max', get: s => s.maxDD, fmt: v => (v ? '-' + nf(v) + ' R' : v === 0 ? '0 R' : '—'), better: 'low' },
     { label: 'Recovery factor', get: s => s.recovery, fmt: v => nf(v), better: 'high' },
     { label: 'Série perdante max', get: s => s.maxLossStreak, fmt: v => nf(v), better: 'low' },
   ]
@@ -219,7 +244,8 @@ function CompareSessions({ trades, sessionIds, mode, onAll }: { trades: Trade[];
           <thead><tr><th></th>{cols.map(c => <th key={c.s!.id}>{c.s!.name}</th>)}</tr></thead>
           <tbody>
             {metrics.map(m => {
-              const vals = cols.map(c => m.get(c.stats))
+              // Une session sans trade résolu n'a ni chiffre ni « meilleur résultat ».
+              const vals = cols.map(c => (c.stats.counted || m.label === 'Trades' ? m.get(c.stats) : null))
               const valid = vals.filter((v): v is number => v !== null && Number.isFinite(v))
               const best = m.better && valid.length > 1 && new Set(valid).size > 1 ? (m.better === 'high' ? Math.max(...valid) : Math.min(...valid)) : null
               return (
@@ -252,6 +278,7 @@ function Gestion({ trades }: { trades: Trade[] }) {
   const sims = simMode === 'fixe' ? m.sims : m.simsPct
   const best = sims.length ? sims.reduce((a, b) => (b.expectancy > a.expectancy ? b : a)) : null
   const label = (x: number) => (simMode === 'fixe' ? nf(x) + ' R' : Math.round(x * 100) + ' %')
+  const known = m.beCount - m.beUnknown > 0   // sans « issue sans BE », le bilan serait un faux zéro
   return (
     <>
       <p className="muted">
@@ -267,10 +294,12 @@ function Gestion({ trades }: { trades: Trade[] }) {
             ? <p className="muted">Renseigne le R max observé de tes trades pour voir la simulation.</p>
             : <>
                 <div className="sim-summary">
-                  <span>Meilleure sortie : <b className="pos">{label(best!.target)}</b></span>
-                  <span>Expectancy simulée : <b className={tone(best!.expectancy)}>{rf(best!.expectancy)}</b></span>
+                  <span>Meilleure sortie : <b>{label(best!.target)}</b></span>
+                  <span>Expectancy simulée : <b className={tone(best!.expectancy)}>{rf(best!.expectancy)}</b>{best!.low !== null && <span className="muted small"> · de {rf(best!.low)} à {rf(best!.high)}</span>}</span>
                   <span>Expectancy réelle (mêmes trades) : <b className={tone(m.actualExpectancy)}>{rf(m.actualExpectancy)}</b></span>
+                  <span className="muted small">n = {m.withRMax}</span>
                 </div>
+                {m.withRMax < 30 && <p className="warn">Seulement {m.withRMax} trade{m.withRMax > 1 ? 's' : ''} avec un R max : la « meilleure » sortie est la plus chanceuse de la liste autant que la plus solide. À reprendre vers 30 trades.</p>}
                 <BarChart label="Expectancy simulée selon la sortie, en R" height={200} data={sims.map(x => ({
                   label: simMode === 'fixe' ? nf(x.target) + 'R' : Math.round(x.target * 100) + '%', value: x.expectancy,
                   tip: <><b>{rf(x.expectancy)} / trade</b><span>{simMode === 'fixe' ? `TP à ${nf(x.target)} R` : `Sortie à ${Math.round(x.target * 100)} % du R target`}</span><span>WR {pct(x.winRate)} · {x.wins}W {x.losses}L</span><span>Net {rf(x.netR)}</span></>,
@@ -281,21 +310,23 @@ function Gestion({ trades }: { trades: Trade[] }) {
       <div className="blocks">
         <Card title="Gagnants : ce que tu laisses" info="Sur les trades TP avec un R max. R laissé = R max − R target. Efficacité de sortie = R target ÷ R max (100 % = sortie au plus haut).">
           <Row label="Trades TP" value={String(m.tpCount)} />
+          {m.avgRMaxWinners === null && <p className="muted small">Aucun TP avec un R max : rien à mesurer.</p>}
           <Row label="R max moyen des gagnants" value={rf(m.avgRMaxWinners)} />
           <Row label="R laissé sur la table (moyenne)" value={rf(m.avgLeftOnTable)} />
           <Row label="Efficacité de sortie" value={pct(m.exitEfficiency)} />
         </Card>
         <Card title="Perdants : jusqu'où ils sont allés" info="Sur les trades SL avec un R max. Un SL qui est d'abord allé à +1 R ou plus aurait pu être protégé par un BE à 1 R.">
           <Row label="Trades SL" value={String(m.slCount)} />
+          {m.avgRMaxLosers === null && <p className="muted small">Aucun SL avec un R max : rien à mesurer.</p>}
           <Row label="R max moyen avant le SL" value={rf(m.avgRMaxLosers)} />
           <Row label="SL passés par +1 R avant" value={m.losersWithRMax ? `${m.losersReached1R} / ${m.losersWithRMax} (${pct(m.losersReached1R / m.losersWithRMax)})` : '—'} />
         </Card>
         <Card title="Bilan de tes BE" info="Compare chaque BE à son « issue sans BE ». Un BE qui serait parti au SL t'a sauvé 1 R ; un BE qui serait allé au TP t'a coûté le R target. Effet net = R avec BE − R sans BE.">
           <Row label="Trades BE" value={String(m.beCount)} />
-          <Row label="SL évités" value={`${m.beSavedSL} (+${nf(m.beSavedSL)} R)`} cls="pos" />
-          <Row label="TP manqués" value={`${m.beMissedTP} (-${nf(m.beMissedR)} R)`} cls="neg" />
+          <Row label="SL évités" value={known ? `${m.beSavedSL} (+${nf(m.beSavedSL)} R)` : '—'} cls={known ? 'pos' : ''} />
+          <Row label="TP manqués" value={known ? `${m.beMissedTP} (-${nf(m.beMissedR)} R)` : '—'} cls={known ? 'neg' : ''} />
           {m.beUnknown > 0 && <Row label="Issue sans BE non renseignée" value={String(m.beUnknown)} />}
-          <Row label="Effet net du BE" value={rf(m.beNetEffect)} cls={tone(m.beNetEffect)} />
+          <Row label="Effet net du BE" value={known ? rf(m.beNetEffect) : '—'} cls={known ? tone(m.beNetEffect) : ''} />
         </Card>
       </div>
     </>

@@ -47,6 +47,8 @@ export interface Trade {
   r_max: number | null
   end_time: string | null
   comment: string | null
+  /** Backtest : contrat travaillé (ex. MNQZ2026). Absent tant que la colonne n'a pas été ajoutée en base. */
+  contract?: string | null
   custom: Record<string, CustomValue>
   created_at: string
 }

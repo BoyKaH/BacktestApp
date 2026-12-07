@@ -7,7 +7,7 @@ import { TradeForm } from '../components/TradeForm'
 import { TradesTable } from '../components/TradesTable'
 import { rObtenu } from '../lib/r'
 import { computeStats } from '../lib/stats'
-import { pct, rf, tone } from '../lib/format'
+import { dateFr, pct, rf, tone } from '../lib/format'
 import { Roll } from '../components/Roll'
 import { flySlip, type Slip } from '../lib/landing'
 import { explain } from '../lib/errors'
@@ -31,8 +31,12 @@ export function SaisiePage() {
   const [status, setStatus] = useState<string | null>(null)
   const [flashId, setFlashId] = useState<string | null>(null)
   const flashTimer = useRef<number | undefined>(undefined)
-  const undoTimer = useRef<number | undefined>(undefined)
-  const [undo, setUndo] = useState<{ n: number; trade: Trade } | null>(null)
+  const noticeTimer = useRef<number | undefined>(undefined)
+  const undoTimers = useRef(new Map<string, number>())
+  // Chaque suppression garde sa propre annulation.
+  const [undos, setUndos] = useState<{ n: number; trade: Trade }[]>([])
+  const [notice, setNotice] = useState<string | null>(null)    // confirmation à portée de pouce, au téléphone
+  const [failed, setFailed] = useState<{ msg: string; retry: () => void } | null>(null)
   const [landing, setLanding] = useState<{ id: string; slip: Slip; from: DOMRect } | null>(null)
   // Après une modification, on revient au trade dans la liste : le pointeur et le clavier ne perdent pas leur place.
   const origin = useRef<string | null>(null)
@@ -50,7 +54,9 @@ export function SaisiePage() {
   useEffect(() => {
     setEditing(null)
     setStatus(null)
-    setUndo(null)
+    setUndos([])
+    setNotice(null)
+    setFailed(null)
     setOnlyTodo(false)
     const f = peekFields(), t = peekTrades(ids)
     if (f) setFields(f)
@@ -65,7 +71,10 @@ export function SaisiePage() {
     primeTrades(ids, next)
   }
 
-  useEffect(() => () => { window.clearTimeout(flashTimer.current); window.clearTimeout(undoTimer.current) }, [])
+  useEffect(() => {
+    const timers = undoTimers.current
+    return () => { window.clearTimeout(flashTimer.current); window.clearTimeout(noticeTimer.current); timers.forEach(t => window.clearTimeout(t)) }
+  }, [])
 
   // Avant l'envol de la fiche : la ligne doit être à l'écran pour la recevoir.
   useLayoutEffect(() => {
@@ -77,7 +86,8 @@ export function SaisiePage() {
     setBack(null)
   }, [back])
 
-  useEffect(() => { if (undo) undoBtn.current?.focus({ preventScroll: true }) }, [undo])
+  const lastUndo = undos[undos.length - 1]?.trade.id
+  useEffect(() => { if (lastUndo) undoBtn.current?.focus({ preventScroll: true }) }, [lastUndo])
 
   // Une fois la nouvelle ligne rendue, la fiche s'envole du bouton vers elle.
   useLayoutEffect(() => {
@@ -97,6 +107,11 @@ export function SaisiePage() {
   const editIndex = editing ? trades.findIndex(t => t.id === editing.id) : -1
   const obsNo = editIndex >= 0 ? editIndex + 1 : trades.length + 1
   const todo = journal ? trades.filter(t => missingOf(t, visibleFields).length > 0).length : 0
+  const todoOnly = onlyTodo && todo > 0
+  // « Où j'en étais » : le dernier trade saisi, quelle que soit sa date.
+  const here = trades.filter(t => t.session_id === session.id)
+  const lastEntered = here.reduce<Trade | null>((a, t) => (!a || t.created_at > a.created_at ? t : a), null)
+  const contracts = [...new Set(here.map(t => t.contract).filter((c): c is string => !!c))].sort()
 
   async function submit(t: TradeInput, id: string | null) {
     const from = document.querySelector('.resultat .submit')?.getBoundingClientRect() ?? null
@@ -104,52 +119,74 @@ export function SaisiePage() {
     let n: number
     if (id) {
       saved = await updateTrade(id, t)
-      commit(trades.map(x => (x.id === id ? saved : x)).sort(byTradeOrder))
-      n = editIndex + 1
+      const next = trades.map(x => (x.id === id ? saved : x)).sort(byTradeOrder)
+      commit(next)
+      n = next.findIndex(x => x.id === saved.id) + 1
       setBack(id)
     } else {
       saved = await createTrade(t)
-      commit([...trades, saved].sort(byTradeOrder))
-      n = trades.length + 1
+      // Un trade daté dans le passé prend son rang à lui, pas le dernier.
+      const next = [...trades, saved].sort(byTradeOrder)
+      commit(next)
+      n = next.findIndex(x => x.id === saved.id) + 1
     }
     setEditing(null)
     const r = rObtenu(saved)
-    setStatus(`${Obs} n° ${n} ${id ? 'modifié' + e : 'enregistré' + e}${r === null ? '' : ' · ' + rf(r)}`)
-    setFlashId(saved.id)
+    say(`${Obs} n° ${n} ${id ? 'modifié' + e : 'enregistré' + e}${r === null ? '' : ' · ' + rf(r)}`)
+    flash(saved.id)
+    if (from) setLanding({ id: saved.id, from, slip: { no: n, direction: saved.direction, outcome: saved.outcome, label: journal ? (r === null ? 'À noter' : r > 0 ? 'Gain' : r < 0 ? 'Perte' : 'BE') : undefined, r: r === null ? null : rf(r), tone: tone(r) } })
+  }
+
+  function say(msg: string) {
+    setStatus(msg)
+    setNotice(msg)
+    window.clearTimeout(noticeTimer.current)
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 4000)
+  }
+
+  function flash(id: string) {
+    setFlashId(id)
     window.clearTimeout(flashTimer.current)
     flashTimer.current = window.setTimeout(() => setFlashId(null), 2400)
-    if (from) setLanding({ id: saved.id, from, slip: { no: n, direction: saved.direction, outcome: saved.outcome, label: journal ? (r === null ? 'À noter' : r > 0 ? 'Gain' : r < 0 ? 'Perte' : 'BE') : undefined, r: r === null ? null : rf(r), tone: tone(r) } })
+  }
+
+  function dropUndo(id: string) {
+    window.clearTimeout(undoTimers.current.get(id))
+    undoTimers.current.delete(id)
+    setUndos(u => u.filter(x => x.trade.id !== id))
+  }
+
+  // La liste a pu changer depuis le clic : on part toujours de son dernier état.
+  function patch(fn: (list: Trade[]) => Trade[]) {
+    setTrades(list => { const next = fn(list); primeTrades(ids, next); return next })
   }
 
   // Suppression sans boîte de dialogue : c'est fait tout de suite, et « Annuler » la recrée pendant 10 s.
   async function remove(t: Trade) {
     const n = trades.findIndex(x => x.id === t.id) + 1
+    setFailed(null)
     try {
       await deleteTrade(t.id)
       if (editing?.id === t.id) setEditing(null)
-      commit(trades.filter(x => x.id !== t.id))
+      patch(list => list.filter(x => x.id !== t.id))
       setStatus(null)
-      setError(null)
-      window.clearTimeout(undoTimer.current)
-      setUndo({ n, trade: t })
-      undoTimer.current = window.setTimeout(() => setUndo(null), 10000)
-    } catch (err) { setError(explain(`supprimer ${journal ? 'le trade' : "l'observation"}`, err)) }
+      setNotice(null)
+      setUndos(u => [...u, { n, trade: t }])
+      undoTimers.current.set(t.id, window.setTimeout(() => dropUndo(t.id), 10000))
+    } catch (err) { setFailed({ msg: explain(`supprimer ${journal ? 'le trade' : "l'observation"}`, err), retry: () => { void remove(t) } }) }
   }
 
-  async function restore() {
-    if (!undo) return
-    const { id: _id, created_at: _at, ...input } = undo.trade
-    window.clearTimeout(undoTimer.current)
-    setUndo(null)
+  async function restore(trade: Trade) {
+    const { id: _id, ...input } = trade
+    dropUndo(trade.id)
+    setFailed(null)
     try {
       const restored = await createTrade(input)
-      commit([...trades, restored].sort(byTradeOrder))
-      setStatus(`${Obs} du ${undo.trade.trade_date.split('-').reverse().join('/')} rétabli${e}`)
-      setFlashId(restored.id)
+      patch(list => [...list, restored].sort(byTradeOrder))
+      say(`${Obs} du ${dateFr(trade.trade_date)} rétabli${e}`)
+      flash(restored.id)
       setBack(restored.id)
-      window.clearTimeout(flashTimer.current)
-      flashTimer.current = window.setTimeout(() => setFlashId(null), 2400)
-    } catch (err) { setError(explain(`rétablir ${journal ? 'le trade' : "l'observation"}`, err)) }
+    } catch (err) { setFailed({ msg: explain(`rétablir ${journal ? 'le trade' : "l'observation"}`, err), retry: () => { void restore(trade) } }) }
   }
 
   function startEdit(t: Trade, key: string | null) {
@@ -172,6 +209,12 @@ export function SaisiePage() {
             {editing ? 'Modification · ' : ''}{Obs} <span className="obs-no">n° {loaded ? <Roll value={String(obsNo)} /> : '…'}</span>
           </h1>
           <p className="obs-session">{journal && 'Journal · '}{session.name}</p>
+          {!journal && lastEntered && (
+            <p className="resume">
+              Tu en étais {lastEntered.contract && <>sur <b className="num">{lastEntered.contract}</b>, </>}
+              au <span className="num">{dateFr(lastEntered.trade_date)}</span>{lastEntered.trade_time && <> à <span className="num">{lastEntered.trade_time.slice(0, 5)}</span></>}
+            </p>
+          )}
           <p className="status" role="status">{status}</p>
         </div>
         <SessionMeasures trades={trades} loaded={loaded} />
@@ -192,18 +235,26 @@ export function SaisiePage() {
       {error && <p className="error" role="alert">{error}</p>}
 
       <TradeForm fields={visibleFields} sessionId={session.id} sessionName={session.name}
-        lastTrade={trades.length ? trades[trades.length - 1] : null}
+        lastTrade={lastEntered} contracts={contracts} editingNo={editIndex >= 0 ? editIndex + 1 : null}
         editing={editing} focusKey={focusKey} onSubmit={submit} onCancelEdit={cancelEdit} />
 
       <section className="observations" aria-labelledby="obs-table-title">
-        <h2 id="obs-table-title" className="sec-title" tabIndex={-1}>{Obs}s de la session</h2>
-        <TradesTable key={session.id} noun={obs} onlyTodo={onlyTodo && todo > 0} onComplete={startEdit} trades={trades} fields={visibleFields} editingId={editing?.id ?? null} flashId={flashId}
+        <div className="sec-head">
+          <h2 id="obs-table-title" className="sec-title" tabIndex={-1}>{todoOnly ? `${todo} trade${todo > 1 ? 's' : ''} à compléter` : `${Obs}s de la session`}</h2>
+          {todoOnly && <button type="button" className="quiet" onClick={() => setOnlyTodo(false)}>Tout revoir</button>}
+        </div>
+        <TradesTable key={session.id} noun={obs} onlyTodo={todoOnly} onComplete={startEdit} trades={trades} fields={visibleFields} editingId={editing?.id ?? null} flashId={flashId}
           onEdit={t => startEdit(t, null)} onDelete={remove} />
       </section>
 
       {/* Toujours à l'écran : la croix peut être touchée tout en bas d'une longue liste. */}
       <div className="toast-zone" role="status">
-        {undo && <p className="toast">{Obs} n° {undo.n} supprimé{e}. <button ref={undoBtn} type="button" className="link" onClick={restore}>Annuler la suppression</button></p>}
+        {/* Au téléphone, l'en-tête est hors de vue après l'enregistrement : la confirmation revient ici. */}
+        {notice && <p className="toast saved" aria-hidden="true">{notice}</p>}
+        {failed && <p className="toast failed">{failed.msg} <button type="button" className="link" onClick={failed.retry}>Réessayer</button> <button type="button" className="link" onClick={() => setFailed(null)}>Fermer</button></p>}
+        {undos.map((u, i) => (
+          <p key={u.trade.id} className="toast">{Obs} n° {u.n} supprimé{e}. <button ref={i === undos.length - 1 ? undoBtn : undefined} type="button" className="link" onClick={() => restore(u.trade)}>Annuler la suppression</button></p>
+        ))}
       </div>
     </div>
   )
@@ -236,7 +287,10 @@ function SessionMeasures({ trades, loaded }: { trades: Trade[]; loaded: boolean 
       </div>
       <div>
         <dt>Expectancy</dt>
-        <dd className={tone(s.expectancy)}><Roll value={rf(s.expectancy)} /></dd>
+        <dd className={tone(s.expectancy)}>
+          <Roll value={rf(s.expectancy)} />
+          {s.expLow !== null && <span className="meas-ci"> · n = {s.counted} · [{rf(s.expLow)} à {rf(s.expHigh)}]</span>}
+        </dd>
       </div>
     </dl>
   )

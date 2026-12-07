@@ -50,13 +50,16 @@ export async function deleteSession(id: string) {
   forgetTrades()
   check(await supabase.from('sessions').delete().eq('id', id))
 }
-export interface SessionCount { n: number; tp: number; sl: number; be: number }
+/** `last` : le dernier trade saisi, pour retrouver où l'on en était. */
+export interface SessionCount { n: number; tp: number; sl: number; be: number; last?: Pick<Trade, 'trade_date' | 'contract' | 'created_at'> }
 export async function countTradesBySession(): Promise<Record<string, SessionCount>> {
-  const rows = await fetchAll<{ session_id: string; outcome: string }>((a, z) => supabase.from('trades').select('session_id, outcome').order('id').range(a, z))
+  // Toutes les colonnes : nommer « contract » échouerait tant qu'elle n'existe pas en base.
+  const rows = await fetchAll<Trade>((a, z) => supabase.from('trades').select('*').order('id').range(a, z))
   const counts: Record<string, SessionCount> = {}
   for (const r of rows) {
     const c = counts[r.session_id] ??= { n: 0, tp: 0, sl: 0, be: 0 }
     c.n++
+    if (!c.last || r.created_at > c.last.created_at) c.last = { trade_date: r.trade_date, contract: r.contract, created_at: r.created_at }
     if (r.outcome === 'TP') c.tp++
     else if (r.outcome === 'SL') c.sl++
     else if (r.outcome === 'BE') c.be++
@@ -115,7 +118,8 @@ function cmp(a: string | null, b: string | null) { return a === b ? 0 : a === nu
 export function byTradeOrder(a: Trade, b: Trade) {
   return cmp(a.trade_date, b.trade_date) || cmp(a.trade_time, b.trade_time) || cmp(a.created_at, b.created_at) || cmp(a.id, b.id)
 }
-export async function createTrade(t: TradeInput): Promise<Trade> {
+/** `created_at` n'est fourni que pour rétablir un trade supprimé : il garde sa place dans l'ordre de saisie. */
+export async function createTrade(t: TradeInput & { created_at?: string }): Promise<Trade> {
   forgetTrades()
   return check(await supabase.from('trades').insert(t).select().single())
 }

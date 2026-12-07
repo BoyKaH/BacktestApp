@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { dateFr, fmtSigned as signed } from '../lib/format'
 
 // Petits graphiques SVG faits maison : une seule série, axe unique,
 // grille discrète, info-bulle au survol.
@@ -26,14 +27,31 @@ function niceTicks(min: number, max: number, count = 4) {
   return ticks
 }
 
-const fmt = (v: number) => (v > 0 ? '+' : '') + v.toLocaleString('fr-FR', { maximumFractionDigits: 2 })
+const fmt = signed
 const M = { top: 12, right: 14, bottom: 26, left: 44 }
 
 export interface SeriesPoint { x: number; y: number; tip: ReactNode }
 
 function Tooltip({ x, y, w, children }: { x: number; y: number; w: number; children: ReactNode }) {
   const left = x > w - 180 ? x - 170 : x + 12
-  return <div className="chart-tip" style={{ left, top: Math.max(0, y - 10) }}>{children}</div>
+  return <div className="chart-tip" role="status" style={{ left, top: Math.max(0, y - 10) }}>{children}</div>
+}
+
+// Clavier : le graphique prend le focus, les flèches passent d'un point à l'autre.
+function keyboard(hover: number | null, setHover: (i: number | null) => void, first: number, last: number) {
+  return {
+    tabIndex: 0,
+    onBlur: () => setHover(null),
+    onKeyDown: (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return setHover(null)
+      const to = e.key === 'ArrowRight' ? (hover === null ? first : hover + 1)
+        : e.key === 'ArrowLeft' ? (hover === null ? last : hover - 1)
+        : e.key === 'Home' ? first : e.key === 'End' ? last : null
+      if (to === null) return
+      e.preventDefault()
+      setHover(Math.max(first, Math.min(last, to)))
+    },
+  }
 }
 
 // Courbe (équité) ou aire (drawdown)
@@ -68,7 +86,7 @@ export function LineChart({ label, data, height = 220, color = 'var(--series)', 
   const h = hover !== null ? data[hover - 1] : null
 
   return (
-    <div ref={ref} className="chart">
+    <div ref={ref} className="chart" {...keyboard(hover, setHover, 1, data.length)}>
       <svg width={width} height={height} role="img" aria-label={`${label} : ${data.length} points, dernière valeur ${fmt(data[data.length - 1].y || 0)} R`}>
         {ticks.map(t => (
           <g key={t}>
@@ -119,7 +137,7 @@ export function BarChart({ label, data, height = 220, empty = 'Pas de données' 
   const every = Math.ceil(data.length / Math.max(1, Math.floor(iw / 56)))
 
   return (
-    <div ref={ref} className="chart">
+    <div ref={ref} className="chart" {...keyboard(hover, setHover, 0, data.length - 1)}>
       <svg width={width} height={height} role="img" aria-label={`${label} : ${data.map(d => `${d.label} : ${d.value.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}`).join(', ')}`}>
         {ticks.map(t => (
           <g key={t}>
@@ -147,7 +165,7 @@ export function BarChart({ label, data, height = 220, empty = 'Pas de données' 
           )
         })}
       </svg>
-      {hover !== null && <Tooltip x={M.left + band * hover + band / 2} y={sy(Math.max(0, data[hover].value))} w={width}>{data[hover].tip}</Tooltip>}
+      {hover !== null && data[hover] && <Tooltip x={M.left + band * hover + band / 2} y={sy(Math.max(0, data[hover].value))} w={width}>{data[hover].tip}</Tooltip>}
     </div>
   )
 }
@@ -169,7 +187,7 @@ export function BandChart({ label, low, mid, high, height = 240, tip, step = 1 }
   const band = path(high) + low.map((y, i) => [i, y] as const).reverse().map(([i, y]) => `L${sx(i)},${sy(y)}`).join('') + 'Z'
   const xTicks = niceTicks(0, n - 1, 6).filter(t => t >= 0 && t <= n - 1 && Number.isInteger(t))
   return (
-    <div ref={ref} className="chart">
+    <div ref={ref} className="chart" {...keyboard(hover, setHover, 0, n - 1)}>
       <svg width={width} height={height} role="img" aria-label={`${label} : médiane finale ${fmt(mid[n - 1])} R, entre ${fmt(low[n - 1])} et ${fmt(high[n - 1])} R`}>
         {ticks.map(t => (
           <g key={t}>
@@ -196,6 +214,7 @@ export function BandChart({ label, low, mid, high, height = 240, tip, step = 1 }
 
 // Calendrier : une case par jour, couleur selon le R du jour
 export function CalendarHeatmap({ days }: { days: Map<string, { r: number; n: number }> }) {
+  const [picked, setPicked] = useState<string | null>(null)
   if (days.size === 0) return <div className="chart-empty" style={{ height: 120 }}>Aucun trade résolu</div>
   const keys = [...days.keys()].sort()
   const months: string[] = []
@@ -203,7 +222,10 @@ export function CalendarHeatmap({ days }: { days: Map<string, { r: number; n: nu
   for (let y = y0, m = m0; y < y1 || (y === y1 && m <= m1); m === 12 ? (y++, m = 1) : m++) months.push(`${y}-${String(m).padStart(2, '0')}`)
   const maxAbs = Math.max(1, ...[...days.values()].map(d => Math.abs(d.r)))
   const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
+  const one = picked ? days.get(picked) : undefined
   return (
+    <>
+    <p className="cal-detail" role="status">{one ? <><span className="num">{dateFr(picked!)}</span> : <b className={one.r > 0 ? 'pos' : one.r < 0 ? 'neg' : ''}>{fmt(one.r)} R</b> · {one.n} trade{one.n > 1 ? 's' : ''}</> : <span className="muted">Choisis un jour tradé pour son détail.</span>}</p>
     <div className="calendar">
       {months.slice(-12).map(mk => {
         const [y, m] = mk.split('-').map(Number)
@@ -221,14 +243,18 @@ export function CalendarHeatmap({ days }: { days: Map<string, { r: number; n: nu
                 const d = days.get(key)
                 const a = d ? 0.15 + 0.3 * Math.min(1, Math.abs(d.r) / maxAbs) : 0
                 const bg = !d ? undefined : d.r > 0 ? `color-mix(in srgb, var(--pos) ${Math.round(a * 100)}%, var(--surface))` : d.r < 0 ? `color-mix(in srgb, var(--neg) ${Math.round(a * 100)}%, var(--surface))` : 'var(--rule)'
-                return <span key={key} className={'cal-day' + (d ? ' has' : '')} style={{ background: bg }}
-                  title={d ? `${i + 1}/${m} : ${fmt(d.r)} R · ${d.n} trade${d.n > 1 ? 's' : ''}` : undefined}>{i + 1}</span>
+                if (!d) return <span key={key} className="cal-day">{i + 1}</span>
+                const detail = `${i + 1}/${m} : ${fmt(d.r)} R · ${d.n} trade${d.n > 1 ? 's' : ''}`
+                return <button type="button" key={key} className={'cal-day has' + (picked === key ? ' picked' : '')} style={{ background: bg }}
+                  title={detail} aria-label={detail} aria-pressed={picked === key} onClick={() => setPicked(key)}
+                  onFocus={() => setPicked(key)}>{i + 1}</button>
               })}
             </div>
           </div>
         )
       })}
     </div>
+    </>
   )
 }
 
