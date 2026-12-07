@@ -12,6 +12,14 @@ function read(): Mode {
 }
 
 let current: Mode = read()
+
+// Le carnet se voit partout : la coque change de teinte (CSS) et l'onglet du navigateur le nomme.
+function mark(m: Mode) {
+  if (typeof document === 'undefined') return
+  document.documentElement.dataset.notebook = m
+  document.title = `TradingBook · ${MODE_LABEL[m]}`
+}
+mark(current)
 const subs = new Set<() => void>()
 const listeners = new Set<(m: Mode) => void>()
 
@@ -19,6 +27,7 @@ export const getMode = () => current
 export function setMode(m: Mode) {
   if (m === current) return
   current = m
+  mark(m)
   try { localStorage.setItem(KEY, m) } catch { /* stockage indisponible : le choix vaut pour cette visite */ }
   listeners.forEach(f => f(m))
   subs.forEach(f => f())

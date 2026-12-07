@@ -135,7 +135,7 @@ export function SaisiePage() {
           <h1 className="obs-title">
             {editing ? 'Modification · ' : ''}{Obs} <span className="obs-no">n° {loaded ? <Roll value={String(obsNo)} /> : '…'}</span>
           </h1>
-          <p className="obs-session">{session.name}</p>
+          <p className="obs-session">{journal && 'Journal · '}{session.name}</p>
           <p className="status" role="status">{status}</p>
           {undo && <p className="status undo" role="status">{Obs} n° {undo.n} supprimé{e}. <button type="button" className="link" onClick={restore}>Annuler la suppression</button></p>}
         </div>
