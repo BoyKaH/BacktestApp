@@ -20,7 +20,7 @@ export function Auth() {
   return (
     <div className="auth">
       <form className="card auth-card" onSubmit={submit}>
-        <h1>BacktestApp</h1>
+        <h1>TradingBook</h1>
         <p className="muted">Connexion</p>
         <label>E-mail<input type="email" required value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" /></label>
         <label>Mot de passe<input type="password" required minLength={8} value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" /></label>

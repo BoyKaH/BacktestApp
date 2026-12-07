@@ -1,5 +1,5 @@
 ---
-name: BacktestApp
+name: TradingBook
 description: Journal de backtest personnel, tenu comme un cahier de laboratoire où chaque trade est une observation numérotée.
 colors:
   ink-shell: "#1f2c4a"
@@ -128,7 +128,7 @@ components:
     padding: "1px 8px"
 ---
 
-# Design System: BacktestApp
+# Design System: TradingBook
 
 ## Overview
 

@@ -1,4 +1,4 @@
-# BacktestApp
+# TradingBook
 
 Journal de backtest : sessions nommées librement, colonnes de saisie personnalisables, dashboard de statistiques en R.
 

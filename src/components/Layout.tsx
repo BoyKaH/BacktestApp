@@ -90,7 +90,7 @@ export function Layout() {
     <div className="app">
       <header className="topbar">
         <div className="brand-wrap">
-          <span className="brand">BacktestApp</span>
+          <span className="brand">TradingBook</span>
           <div className="seg mode-seg" role="group" aria-label="Carnet">
             {(Object.keys(MODE_LABEL) as Mode[]).map(m => (
               <button key={m} type="button" className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => setMode(m)}>{MODE_LABEL[m]}</button>

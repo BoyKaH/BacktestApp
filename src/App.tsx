@@ -41,7 +41,7 @@ export default function App() {
   useEffect(() => { if (auth) prefetchPages() }, [auth])
 
   if (!isConfigured) {
-    return <div className="auth"><div className="card auth-card"><h1>BacktestApp</h1><p className="muted">Renseigne l'URL et la clé publique Supabase dans <code>src/config.ts</code>.</p></div></div>
+    return <div className="auth"><div className="card auth-card"><h1>TradingBook</h1><p className="muted">Renseigne l'URL et la clé publique Supabase dans <code>src/config.ts</code>.</p></div></div>
   }
   if (auth === undefined) return null
   if (!auth) return <Auth />

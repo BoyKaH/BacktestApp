@@ -1,9 +1,9 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-// base = nom du dépôt, pour GitHub Pages (https://boykah.github.io/BacktestApp/)
+// base = nom du dépôt, pour GitHub Pages (https://boykah.github.io/TradingBook/)
 export default defineConfig({
-  base: '/BacktestApp/',
+  base: '/TradingBook/',
   plugins: [react()],
   build: {
     rolldownOptions: {

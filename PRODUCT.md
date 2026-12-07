@@ -36,7 +36,7 @@ Outil sur mesure pour une seule méthode et un seul trader : les critères de sa
 
 ## Brand Commitments
 
-- Nom : BacktestApp.
+- Nom : TradingBook (ex-BacktestApp, renommé le 2026-12-07 ; adresse boykah.github.io/TradingBook).
 - Langue : français, ton direct et tutoyant, explications en clair (« Et si je sortais ailleurs ? », « Gagnants : ce que tu laisses »).
 
 ## Evidence on Hand
