@@ -5,6 +5,7 @@ import type { Session } from '../lib/types'
 import { PageHead } from '../components/PageHead'
 import { explain } from '../lib/errors'
 import { OutcomeBar, OutcomeCounts } from '../components/Outcomes'
+import { useMode } from '../lib/mode'
 
 const ZERO: SessionCount = { n: 0, tp: 0, sl: 0, be: 0 }
 
@@ -24,6 +25,7 @@ function RowMeasure({ c }: { c: SessionCount | null }) {
 
 export function SessionsPage() {
   const { sessions, loaded, activeId, setActiveId, reload } = useSessions()
+  const journal = useMode() === 'journal'
   const archivedN = sessions.filter(s => s.archived).length
   const [counts, setCounts] = useState<Record<string, SessionCount> | null>(() => peekCounts() ?? null)
   const [name, setName] = useState('')
@@ -61,7 +63,7 @@ export function SessionsPage() {
     <div className="page">
       <PageHead title="Sessions" figure={loaded ? sessions.length : '…'}
         note={loaded ? `session${sessions.length > 1 ? 's' : ''}${archivedN ? ` · ${archivedN} archivée${archivedN > 1 ? 's' : ''}` : ''}` : 'Chargement…'} />
-      <p className="muted lede">Nomme une session comme tu veux (période, version de stratégie, instrument…). Les trades saisis vont dans la session active. Le Dashboard et l'Analyse peuvent combiner plusieurs sessions.</p>
+      <p className="muted lede">Nomme une session comme tu veux ({journal ? 'compte, période, instrument…' : 'période, version de stratégie, instrument…'}). Les trades saisis vont dans la session active. {journal ? 'Le Dashboard peut' : "Le Dashboard et l'Analyse peuvent"} combiner plusieurs sessions.</p>
 
       {error && <p className="error" role="alert">{error}</p>}
 

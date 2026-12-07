@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useSessions } from '../lib/activeSession'
+import { MODE_LABEL, setMode, useMode, type Mode } from '../lib/mode'
 
 type Theme = 'auto' | 'light' | 'dark'
 const THEME_KEY = 'backtest:theme'
@@ -68,6 +69,7 @@ function useNavPuck() {
 
 export function Layout() {
   const { sessions, activeId, setActiveId } = useSessions()
+  const mode = useMode()
   const open = sessions.filter(s => !s.archived || s.id === activeId)
   const [theme, setTheme] = useState<Theme>(readTheme)
   const themeRef = useRef(theme)
@@ -87,13 +89,20 @@ export function Layout() {
   return (
     <div className="app">
       <header className="topbar">
-        <span className="brand">BacktestApp</span>
+        <div className="brand-wrap">
+          <span className="brand">BacktestApp</span>
+          <div className="seg mode-seg" role="group" aria-label="Carnet">
+            {(Object.keys(MODE_LABEL) as Mode[]).map(m => (
+              <button key={m} type="button" className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => setMode(m)}>{MODE_LABEL[m]}</button>
+            ))}
+          </div>
+        </div>
         <nav aria-label="Navigation principale" ref={navRef} className={box ? 'has-puck' : undefined}>
           {box && <span className={'nav-puck' + (live && box.anim ? ' live' : '')} aria-hidden="true"
             style={{ width: box.w, height: box.h, transform: `translate(${box.x}px, ${box.y}px)` }} />}
           <NavLink to="/saisie">Saisie</NavLink>
           <NavLink to="/dashboard">Dashboard</NavLink>
-          <NavLink to="/analyse">Analyse</NavLink>
+          {mode === 'backtest' && <NavLink to="/analyse">Analyse</NavLink>}
           <NavLink to="/sessions">Sessions</NavLink>
           <NavLink to="/colonnes">Colonnes</NavLink>
         </nav>

@@ -6,6 +6,7 @@ import { nTrades } from './format'
 import { XIcon } from '../components/Icons'
 import { useSessions } from './activeSession'
 import type { RMode } from './stats'
+import { modeKey } from './mode'
 import type { Field, Trade } from './types'
 
 // Filtres partagés entre Dashboard et Analyse (mémorisés dans le navigateur).
@@ -16,7 +17,7 @@ export interface Filters { sessionIds: string[]; range: Range; from: string; to:
 const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('sv-SE') }
 
 function load(): Filters | null {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? 'null') } catch { return null }
+  try { return JSON.parse(localStorage.getItem(modeKey(KEY)) ?? 'null') } catch { return null }
 }
 
 export function useTradeFilters() {
@@ -34,7 +35,7 @@ export function useTradeFilters() {
   const [fields, setFields] = useState<Field[]>(() => peekFields() ?? [])
   const [loading, setLoading] = useState(() => !peekTrades(sessionIds))
 
-  useEffect(() => { localStorage.setItem(KEY, JSON.stringify(f)) }, [f])
+  useEffect(() => { localStorage.setItem(modeKey(KEY), JSON.stringify(f)) }, [f])
   useEffect(() => { listFields().then(setFields).catch(e => setError(explain('charger les colonnes', e))) }, [])
   useEffect(() => {
     const cached = peekTrades(sessionIds)

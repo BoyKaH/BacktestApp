@@ -17,7 +17,8 @@ function tvLinks(text: string | null) {
   return out
 }
 
-export function TradesTable({ trades, fields, editingId, flashId = null, onEdit, onDelete }: {
+export function TradesTable({ noun = 'observation', trades, fields, editingId, flashId = null, onEdit, onDelete }: {
+  noun?: 'observation' | 'trade'
   trades: Trade[]
   fields: Field[]
   editingId: string | null
@@ -25,7 +26,7 @@ export function TradesTable({ trades, fields, editingId, flashId = null, onEdit,
   onEdit: (t: Trade) => void
   onDelete: (t: Trade) => void
 }) {
-  if (trades.length === 0) return <div className="card muted">Aucune observation dans cette session. Remplis le formulaire pour noter la première.</div>
+  if (trades.length === 0) return <div className="card muted">{noun === 'trade' ? 'Aucun trade dans cette session. Remplis le formulaire pour noter le premier.' : 'Aucune observation dans cette session. Remplis le formulaire pour noter la première.'}</div>
 
   // numérotation chronologique, affichage du plus récent au plus ancien
   const rows = trades.map((t, i) => ({ t, n: i + 1 })).reverse()

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { createField, deleteField, listAllCustom, listFields, loadTemplate, renameOptionsInTrades, rewriteTrades, updateField } from '../lib/api'
+import { copyFieldsFrom, createField, deleteField, listAllCustom, listFields, loadTemplate, renameOptionsInTrades, rewriteTrades, updateField } from '../lib/api'
 import { DownIcon, GripIcon, LeftIcon, RightIcon, UpIcon, XIcon } from '../components/Icons'
 import { PageHead } from '../components/PageHead'
 import { explain } from '../lib/errors'
 import { cell, colOf, gridOptions, inGrid, isGrouped, parseGrid, plain, rowOf, SEP, type Grid } from '../lib/grid'
 import { nTrades } from '../lib/format'
-import { LINKABLE, LISTS, linkedTo, saveList, setLink, sortByList, usedIn, useLists, useTimeframes, type LinkKey, type ListKey, type Store } from '../lib/lists'
+import { copyLinks, LINKABLE, LISTS, linkedTo, saveList, setLink, sortByList, usedIn, useLists, useTimeframes, type LinkKey, type ListKey, type Store } from '../lib/lists'
+import { useMode } from '../lib/mode'
 import { FIELD_TYPE_LABELS, type CustomValue, type Field, type FieldType } from '../lib/types'
 
 const hasOptions = (t: FieldType) => t === 'select' || t === 'multiselect'
@@ -18,6 +19,7 @@ export function FieldsPage() {
   // Liste survolée dans le panneau : ses colonnes s'éclairent dans la liste de gauche.
   const [hlList, setHlList] = useState<ListKey | null>(null)
   const lists = useLists()
+  const journal = useMode() === 'journal'
   // Valeurs saisies dans tous les trades : de quoi dire, avant de retirer ou de convertir, combien de trades sont touchés.
   const [customs, setCustoms] = useState<Custom[] | null>(null)
   const [failure, setFailure] = useState<{ msg: string; retry: () => void } | null>(null)
@@ -89,8 +91,9 @@ export function FieldsPage() {
 
       {!loading && fields.length === 0 && (
         <div className="card empty">
-          <p>Aucune colonne personnalisée.</p>
-          <button className="primary" onClick={() => run(() => loadTemplate(0), { what: 'charger le modèle ICT' })}>Charger le modèle ICT (ton fichier Excel)</button>
+          <p>Aucune colonne personnalisée{journal ? ' dans le journal' : ''}.</p>
+          {journal && <button className="primary" onClick={() => run(async () => { await copyLinks(await copyFieldsFrom('backtest', 0)) }, { what: 'copier les colonnes du backtest' })}>Reprendre les colonnes du backtest</button>}
+          <button className={journal ? '' : 'primary'} onClick={() => run(() => loadTemplate(0), { what: 'charger le modèle ICT' })}>Charger le modèle ICT (ton fichier Excel)</button>
           <span className="muted small"> ou crée tes colonnes une par une ci-dessous.</span>
         </div>
       )}

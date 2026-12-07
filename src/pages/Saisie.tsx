@@ -11,9 +11,13 @@ import { pct, rf, tone } from '../lib/format'
 import { Roll } from '../components/Roll'
 import { flySlip, type Slip } from '../lib/landing'
 import { explain } from '../lib/errors'
+import { useMode } from '../lib/mode'
 
 export function SaisiePage() {
   const { sessions, activeId, loaded: sessionsLoaded } = useSessions()
+  // Backtest : une observation (féminin) ; journal : un trade (masculin).
+  const journal = useMode() === 'journal'
+  const Obs = journal ? 'Trade' : 'Observation', obs = journal ? 'trade' as const : 'observation' as const, e = journal ? '' : 'e'
   const ids = useMemo(() => (activeId ? [activeId] : []), [activeId])
   const [fields, setFields] = useState<Field[]>(() => peekFields() ?? [])
   const [trades, setTrades] = useState<Trade[]>(() => peekTrades(ids) ?? [])
@@ -87,7 +91,7 @@ export function SaisiePage() {
     }
     setEditing(null)
     const r = rObtenu(saved)
-    setStatus(`Observation n° ${n} ${id ? 'modifiée' : 'enregistrée'}${r === null ? '' : ' · ' + rf(r)}`)
+    setStatus(`${Obs} n° ${n} ${id ? 'modifié' + e : 'enregistré' + e}${r === null ? '' : ' · ' + rf(r)}`)
     setFlashId(saved.id)
     window.clearTimeout(flashTimer.current)
     flashTimer.current = window.setTimeout(() => setFlashId(null), 2400)
@@ -106,7 +110,7 @@ export function SaisiePage() {
       window.clearTimeout(undoTimer.current)
       setUndo({ n, trade: t })
       undoTimer.current = window.setTimeout(() => setUndo(null), 10000)
-    } catch (e) { setError(explain("supprimer l'observation", e)) }
+    } catch (err) { setError(explain(`supprimer ${journal ? 'le trade' : "l'observation"}`, err)) }
   }
 
   async function restore() {
@@ -117,11 +121,11 @@ export function SaisiePage() {
     try {
       const back = await createTrade(input)
       commit([...trades, back].sort(byTradeOrder))
-      setStatus(`Observation du ${undo.trade.trade_date.split('-').reverse().join('/')} rétablie`)
+      setStatus(`${Obs} du ${undo.trade.trade_date.split('-').reverse().join('/')} rétabli${e}`)
       setFlashId(back.id)
       window.clearTimeout(flashTimer.current)
       flashTimer.current = window.setTimeout(() => setFlashId(null), 2400)
-    } catch (e) { setError(explain("rétablir l'observation", e)) }
+    } catch (err) { setError(explain(`rétablir ${journal ? 'le trade' : "l'observation"}`, err)) }
   }
 
   return (
@@ -129,11 +133,11 @@ export function SaisiePage() {
       <header className="measure">
         <div className="obs">
           <h1 className="obs-title">
-            {editing ? 'Modification · ' : ''}Observation <span className="obs-no">n° {loaded ? <Roll value={String(obsNo)} /> : '…'}</span>
+            {editing ? 'Modification · ' : ''}{Obs} <span className="obs-no">n° {loaded ? <Roll value={String(obsNo)} /> : '…'}</span>
           </h1>
           <p className="obs-session">{session.name}</p>
           <p className="status" role="status">{status}</p>
-          {undo && <p className="status undo" role="status">Observation n° {undo.n} supprimée. <button type="button" className="link" onClick={restore}>Annuler la suppression</button></p>}
+          {undo && <p className="status undo" role="status">{Obs} n° {undo.n} supprimé{e}. <button type="button" className="link" onClick={restore}>Annuler la suppression</button></p>}
         </div>
         <SessionMeasures trades={trades} loaded={loaded} />
       </header>
@@ -145,8 +149,8 @@ export function SaisiePage() {
         editing={editing} onSubmit={submit} onCancelEdit={() => setEditing(null)} />
 
       <section className="observations" aria-labelledby="obs-table-title">
-        <h2 id="obs-table-title" className="sec-title">Observations de la session</h2>
-        <TradesTable trades={trades} fields={visibleFields} editingId={editing?.id ?? null} flashId={flashId}
+        <h2 id="obs-table-title" className="sec-title">{Obs}s de la session</h2>
+        <TradesTable noun={obs} trades={trades} fields={visibleFields} editingId={editing?.id ?? null} flashId={flashId}
           onEdit={t => { setStatus(null); setEditing(t) }} onDelete={remove} />
       </section>
     </div>

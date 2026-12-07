@@ -6,6 +6,7 @@ import { SessionsProvider } from './lib/activeSession'
 import { Auth } from './components/Auth'
 import { Layout } from './components/Layout'
 import { SaisiePage } from './pages/Saisie'
+import { useMode } from './lib/mode'
 
 // La Saisie part avec le premier chargement ; les autres pages arrivent à part,
 // téléchargées dès que le navigateur est au repos, avant qu'on clique dessus.
@@ -28,6 +29,7 @@ function prefetchPages() {
 
 export default function App() {
   const [auth, setAuth] = useState<AuthSession | null | undefined>(undefined)
+  const mode = useMode()
 
   useEffect(() => {
     if (!isConfigured) return
@@ -45,13 +47,14 @@ export default function App() {
   if (!auth) return <Auth />
 
   return (
-    <SessionsProvider key={auth.user.id}>
+    // Changer de carnet remonte toute l'application : sessions, colonnes et filtres sont relus pour ce carnet.
+    <SessionsProvider key={auth.user.id + ':' + mode}>
       <HashRouter>
         <Routes>
           <Route element={<Layout />}>
             <Route path="/saisie" element={<SaisiePage />} />
             <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/analyse" element={<AnalysePage />} />
+            {mode === 'backtest' && <Route path="/analyse" element={<AnalysePage />} />}
             <Route path="/sessions" element={<SessionsPage />} />
             <Route path="/colonnes" element={<FieldsPage />} />
             <Route path="*" element={<Navigate to="/saisie" replace />} />

@@ -10,6 +10,7 @@ create table if not exists public.sessions (
   name        text not null,
   description text,
   archived    boolean not null default false,
+  mode        text not null default 'backtest' check (mode in ('backtest','journal')), -- carnet : backtest ou journal
   created_at  timestamptz not null default now()
 );
 
@@ -26,6 +27,7 @@ create table if not exists public.fields (
   required    boolean not null default false,
   position    integer not null default 0,
   active      boolean not null default true,        -- masquée du formulaire si false, données conservées
+  mode        text not null default 'backtest' check (mode in ('backtest','journal')), -- carnet : backtest ou journal
   created_at  timestamptz not null default now()
 );
 
@@ -51,8 +53,8 @@ create table if not exists public.trades (
 
 create index if not exists trades_session_idx on public.trades (session_id, trade_date, trade_time);
 create index if not exists trades_user_idx on public.trades (user_id);
-create index if not exists fields_user_idx on public.fields (user_id, position);
-create index if not exists sessions_user_idx on public.sessions (user_id);
+create index if not exists fields_user_idx on public.fields (user_id, mode, position);
+create index if not exists sessions_user_idx on public.sessions (user_id, mode);
 
 alter table public.sessions enable row level security;
 alter table public.fields   enable row level security;

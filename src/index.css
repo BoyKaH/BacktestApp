@@ -170,6 +170,11 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; }
   color-scheme: dark;
 }
 .brand { font-weight: 700; letter-spacing: -.01em; }
+/* Carnet : backtest ou journal, juste après le nom. Posé sur l'encre de la barre, pas sur le papier. */
+.brand-wrap { display: flex; align-items: center; gap: 12px; }
+.topbar .mode-seg { margin: 0; align-self: center; background: var(--ink-2); border-color: var(--ink-2); }
+.topbar .mode-seg button { padding: 3px 10px; color: var(--on-ink-muted); border-color: transparent; }
+.topbar .mode-seg button.on { background: var(--ink); color: var(--on-ink); border-color: transparent; }
 .topbar nav { display: flex; gap: 2px; flex-wrap: wrap; position: relative; }
 .topbar nav a { position: relative; z-index: 1; color: var(--on-ink-muted); text-decoration: none; padding: 6px 12px; border-radius: 4px; transition: color .15s ease-out; }
 /* Fond de l'onglet actif qui glisse d'un onglet à l'autre (Layout.tsx) */

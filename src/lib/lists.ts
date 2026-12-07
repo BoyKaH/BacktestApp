@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { supabase } from './supabase'
-import { listFields, rewriteTrades, updateField } from './api'
+import { listAllFields, rewriteTrades, updateField } from './api'
 import { cell, colOf, gridOptions, inGrid, isGrouped, parseGrid, rowOf, type Grid } from './grid'
 import type { CustomValue, Field } from './types'
 
@@ -89,6 +89,15 @@ export async function setLink(f: Field, key: LinkKey | null) {
   }
 }
 
+/** Après une copie de colonnes d'un carnet à l'autre : les copies restent reliées aux mêmes listes. */
+export async function copyLinks(ids: Record<string, string>) {
+  if (!loaded) await load()
+  const links = { ...current.links }
+  let changed = false
+  for (const [from, to] of Object.entries(ids)) if (current.links[from]) { links[to] = current.links[from]; changed = true }
+  if (changed) await store({ ...current, links })
+}
+
 /**
  * Enregistre une liste et répercute sur les colonnes concernées :
  * renommage (colonnes et trades), suppression (la valeur n'est plus proposée, les trades gardent la leur) et ordre.
@@ -99,7 +108,7 @@ export async function saveList(key: ListKey, next: string[], renames: Record<str
 
   const ren = (v: string) => (Object.prototype.hasOwnProperty.call(renames, v) ? renames[v] : v)
   const touched: Record<string, Record<string, string>> = {}
-  for (const f of linkedTo(await listFields(), s, key)) {
+  for (const f of linkedTo(await listAllFields(), s, key)) {
     let options: string[]
     const map: Record<string, string> = {}
     if (isGrid(f)) {

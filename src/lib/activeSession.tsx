@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { listSessions } from './api'
 import type { Session } from './types'
+import { modeKey } from './mode'
 
 interface Ctx {
   sessions: Session[]
@@ -17,12 +18,12 @@ const KEY = 'backtestapp.activeSession'
 export function SessionsProvider({ children }: { children: ReactNode }) {
   const [sessions, setSessions] = useState<Session[]>([])
   const [loaded, setLoaded] = useState(false)
-  const [activeId, setActive] = useState<string | null>(() => localStorage.getItem(KEY))
+  const [activeId, setActive] = useState<string | null>(() => localStorage.getItem(modeKey(KEY)))
 
   const setActiveId = useCallback((id: string | null) => {
     setActive(id)
-    if (id) localStorage.setItem(KEY, id)
-    else localStorage.removeItem(KEY)
+    if (id) localStorage.setItem(modeKey(KEY), id)
+    else localStorage.removeItem(modeKey(KEY))
   }, [])
 
   const reload = useCallback(async () => {

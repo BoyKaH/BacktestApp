@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import type { CustomValue, Field, Session, Trade } from './types'
 import { ICT_TEMPLATE } from './template'
+import { getMode, onModeChange } from './mode'
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message)
@@ -19,6 +20,8 @@ export const peekCounts = () => memo.get('counts') as Record<string, SessionCoun
 export function primeTrades(ids: string[], trades: Trade[]) { forgetTrades(); memo.set(tradesKey(ids), trades) }
 function forgetTrades() { for (const k of [...memo.keys()]) if (k.startsWith('trades:') || k === 'counts') memo.delete(k) }
 function remember<T>(key: string, value: T): T { memo.set(key, value); return value }
+// Changer de carnet (backtest / journal) : rien de l'autre ne doit s'afficher, même un instant.
+onModeChange(() => memo.clear())
 
 // Supabase renvoie au plus 1 000 lignes par requête : on lit par pages
 // pour que les stats et les comptes ne soient jamais tronqués en silence.
@@ -35,10 +38,10 @@ async function fetchAll<T>(page: (from: number, to: number) => PromiseLike<Res<T
 
 // Sessions
 export async function listSessions(): Promise<Session[]> {
-  return check(await supabase.from('sessions').select('*').order('created_at', { ascending: false }))
+  return check(await supabase.from('sessions').select('*').eq('mode', getMode()).order('created_at', { ascending: false }))
 }
 export async function createSession(name: string, description: string | null): Promise<Session> {
-  return check(await supabase.from('sessions').insert({ name, description }).select().single())
+  return check(await supabase.from('sessions').insert({ name, description, mode: getMode() }).select().single())
 }
 export async function updateSession(id: string, patch: Partial<Pick<Session, 'name' | 'description' | 'archived'>>) {
   check(await supabase.from('sessions').update(patch).eq('id', id))
@@ -63,11 +66,15 @@ export async function countTradesBySession(): Promise<Record<string, SessionCoun
 
 // Colonnes
 export async function listFields(): Promise<Field[]> {
-  return remember('fields', check(await supabase.from('fields').select('*').order('position')) as Field[])
+  return remember('fields', check(await supabase.from('fields').select('*').eq('mode', getMode()).order('position')) as Field[])
+}
+/** Colonnes des deux carnets (les listes communes s'y répercutent partout). */
+export async function listAllFields(): Promise<Field[]> {
+  return check(await supabase.from('fields').select('*').order('position')) as Field[]
 }
 export async function createField(f: Omit<Field, 'id'>): Promise<Field> {
   memo.delete('fields')
-  return check(await supabase.from('fields').insert(f).select().single())
+  return check(await supabase.from('fields').insert({ ...f, mode: getMode() }).select().single())
 }
 export async function updateField(id: string, patch: Partial<Omit<Field, 'id'>>) {
   memo.delete('fields')
@@ -79,8 +86,18 @@ export async function deleteField(id: string) {
 }
 export async function loadTemplate(startPosition: number) {
   memo.delete('fields')
-  const rows = ICT_TEMPLATE.map((f, i) => ({ ...f, required: false, active: true, position: startPosition + i }))
+  const rows = ICT_TEMPLATE.map((f, i) => ({ ...f, required: false, active: true, position: startPosition + i, mode: getMode() }))
   check(await supabase.from('fields').insert(rows))
+}
+/** Copie dans ce carnet les colonnes de l'autre (sans les trades). Renvoie l'ancien id → le nouveau. */
+export async function copyFieldsFrom(from: 'backtest' | 'journal', startPosition: number): Promise<Record<string, string>> {
+  memo.delete('fields')
+  const src = check(await supabase.from('fields').select('*').eq('mode', from).order('position')) as Field[]
+  if (!src.length) return {}
+  const rows = src.map((f, i) => ({ label: f.label, type: f.type, options: f.options, exclusive: f.exclusive, required: f.required, active: f.active, position: startPosition + i, mode: getMode() }))
+  const made = check(await supabase.from('fields').insert(rows).select('id, position')) as { id: string; position: number }[]
+  const byPos = new Map(made.map(m => [m.position, m.id]))
+  return Object.fromEntries(src.map((f, i) => [f.id, byPos.get(startPosition + i)!]).filter(([, v]) => v))
 }
 
 // Trades
