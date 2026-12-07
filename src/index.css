@@ -58,8 +58,8 @@
   --text: #e6e9f0;
   --muted: #9aa4ba;
   --faint: #8590a8;
-  --ink: #1a2440;
-  --ink-2: #26345a;
+  --ink: #171c28;
+  --ink-2: #1f2534;
   --on-ink: #eef1f8;
   --on-ink-muted: #aab6d0;
   --accent: #86a2f2;
@@ -92,8 +92,8 @@
     --text: #e6e9f0;
     --muted: #9aa4ba;
     --faint: #8590a8;
-    --ink: #1a2440;
-    --ink-2: #26345a;
+    --ink: #171c28;
+    --ink-2: #1f2534;
     --on-ink: #eef1f8;
     --on-ink-muted: #aab6d0;
     --accent: #86a2f2;
@@ -536,7 +536,7 @@ button.icon svg { display: block; width: 14px; height: 14px; }
 /* Matière : grain de papier sur le fond, la feuille Résultat tenue en main. */
 html { background-image: var(--grain); }
 .resultat { box-shadow: var(--sheet); }
-.topbar { background: linear-gradient(180deg, color-mix(in srgb, var(--ink) 94%, #fff) 0%, var(--ink) 100%); box-shadow: 0 1px 0 rgba(0, 0, 0, .22); }
+.topbar { box-shadow: 0 1px 0 var(--rule); }
 .chip { box-shadow: 0 1px 0 rgba(20, 30, 55, .07); transition: background-color .12s ease-out, border-color .12s ease-out, color .12s ease-out, transform .08s ease-out; }
 .chip:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 1px 2px rgba(20, 30, 55, .2); }
 .resultat .submit { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 1px 2px rgba(20, 30, 55, .25); transition: transform .08s ease-out, filter .15s ease-out; }
@@ -600,8 +600,8 @@ html { background-image: var(--grain); }
 .defs dd { margin: 0; color: var(--muted); }
 .delete-confirm { flex: 1 0 100%; display: flex; flex-direction: column; gap: 10px; margin: 8px 0 0; }
 .delete-confirm p { margin: 0; }
-/* Carnet « Journal » : la coque passe en vert foncé. Seule la coque change : les couleurs de résultat gardent leur sens. */
-:root[data-notebook=journal] { --ink: #153a2c; --ink-2: #235442; --on-ink-muted: #b5d0c3; }
+/* Carnet « Journal » : la coque reste celle de la page, seul le segment « Journal » est vert. */
+:root[data-notebook=journal] .topbar .mode-seg button.on { background: #2c6a52; color: #f2f7f5; }
 .page-book { font-weight: 600; color: var(--text); }
 /* ── Téléphone ──────────────────────────────────────────────────── */
 /* Pensé pour le journal, noté au doigt : onglets sous le pouce, cibles de 44px,
@@ -623,7 +623,7 @@ html { background-image: var(--grain); }
 
   /* Pages : en bas, sous le pouce. */
   .topbar nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; flex-wrap: nowrap; gap: 4px;
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--ink); box-shadow: 0 -1px 0 rgba(0, 0, 0, .22); }
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--ink); box-shadow: 0 -1px 0 var(--rule); }
   .topbar nav a { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 2px; font-size: 13px; }
   .nav-puck { display: none; }
   .topbar nav.has-puck a.active { background: var(--ink-2); font-weight: 600; }
