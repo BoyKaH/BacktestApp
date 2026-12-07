@@ -7,6 +7,7 @@ import { explain } from '../lib/errors'
 import { OutcomeBar, OutcomeCounts } from '../components/Outcomes'
 import { useMode } from '../lib/mode'
 import { dateFr } from '../lib/format'
+import { ExportPanel } from '../components/ExportPanel'
 
 const ZERO: SessionCount = { n: 0, tp: 0, sl: 0, be: 0 }
 
@@ -36,6 +37,7 @@ export function SessionsPage() {
   const [editing, setEditing] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<string | null>(null)   // session dont la suppression attend confirmation
   const [typed, setTyped] = useState('')
+  const [exporting, setExporting] = useState(false)
 
   useEffect(() => { countTradesBySession().then(setCounts).catch(e => setError(explain('compter les trades des sessions', e))) }, [sessions])
 
@@ -75,10 +77,13 @@ export function SessionsPage() {
   return (
     <div className="page">
       <PageHead title="Sessions" figure={loaded ? sessions.length : '…'}
-        note={loaded ? `session${sessions.length > 1 ? 's' : ''}${archivedN ? ` · ${archivedN} archivée${archivedN > 1 ? 's' : ''}` : ''}` : 'Chargement…'} />
+        note={loaded ? `session${sessions.length > 1 ? 's' : ''}${archivedN ? ` · ${archivedN} archivée${archivedN > 1 ? 's' : ''}` : ''}` : 'Chargement…'}>
+        {sessions.length > 0 && <button type="button" aria-expanded={exporting} onClick={() => setExporting(!exporting)}>Exporter en CSV</button>}
+      </PageHead>
       <p className="muted lede">Nomme une session comme tu veux ({journal ? 'compte, période, instrument…' : 'période, version de stratégie, instrument…'}). Les trades saisis vont dans la session active. {journal ? 'Le Dashboard peut' : "Le Dashboard et l'Analyse peuvent"} combiner plusieurs sessions.</p>
 
       {error && <p className="error" role="alert">{error}</p>}
+      {exporting && <ExportPanel sessions={sessions} counts={counts} activeId={activeId} onClose={() => setExporting(false)} />}
 
       <div className="list">
         {sessions.length === 0 && loaded && <p className="muted">Aucune session pour l'instant : crée la première ci-dessous.</p>}

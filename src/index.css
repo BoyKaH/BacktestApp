@@ -603,6 +603,14 @@ html { background-image: var(--grain); }
 .defs dd { margin: 0; color: var(--muted); }
 .delete-confirm { flex: 1 0 100%; display: flex; flex-direction: column; gap: 10px; margin: 8px 0 0; }
 .delete-confirm p { margin: 0; }
+/* Export CSV : la liste des sessions à cocher, puis le téléchargement. */
+.export-panel { display: flex; flex-direction: column; gap: 10px; max-width: 560px; }
+.export-panel p { margin: 0; }
+.export-title { font-size: 15px; margin: 0; }
+.export-list { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.export-item { flex-direction: row; align-items: center; font-weight: 400; font-size: 14px; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--rule-soft); cursor: pointer; }
+.export-item:last-child { border-bottom: 0; }
+.export-actions button.link { padding: 0; }
 /* Carnet « Journal » : barre vert foncé, papier et filets teintés de vert, pour distinguer le Journal du Backtest
    d'un coup d'œil. Cobalt et couleurs de résultat gardent leur valeur et leur sens. */
 :root[data-notebook=journal] { --bg: #f3f7f5; --surface: #ffffff; --surface-2: #e9f1ed; --hover: #ebf2ef; --rule: #d1ddd7; --rule-soft: #e4ece8; --rule-strong: #153a2c; --muted: #52665d; --faint: #5a6f66; --series: #153a2c; --ink: #153a2c; --ink-2: #235442; --on-ink-muted: #b5d0c3; }
