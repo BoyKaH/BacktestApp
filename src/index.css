@@ -14,7 +14,7 @@
   --rule-strong: #1f2c4a;
   --text: #1a2030;
   --muted: #586274;
-  --faint: #687184;
+  --faint: #626b7e;
   --ink: #1f2c4a;
   --ink-2: #2a3a60;
   --on-ink: #eef1f8;
@@ -58,8 +58,8 @@
   --text: #e6e9f0;
   --muted: #9aa4ba;
   --faint: #8590a8;
-  --ink: #171c28;
-  --ink-2: #1f2534;
+  --ink: #1a2440;
+  --ink-2: #26345a;
   --on-ink: #eef1f8;
   --on-ink-muted: #aab6d0;
   --accent: #86a2f2;
@@ -92,8 +92,8 @@
     --text: #e6e9f0;
     --muted: #9aa4ba;
     --faint: #8590a8;
-    --ink: #171c28;
-    --ink-2: #1f2534;
+    --ink: #1a2440;
+    --ink-2: #26345a;
     --on-ink: #eef1f8;
     --on-ink-muted: #aab6d0;
     --accent: #86a2f2;
@@ -218,7 +218,8 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; }
 .list-item { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .item-title { font-weight: 600; }
 .actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.archived { opacity: .6; }
+/* Archivée : titre en graphite et badge, sans pâlir la ligne (le texte et les boutons restent lisibles). */
+.archived .item-title { color: var(--muted); }
 .empty { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 
 .field-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -379,7 +380,7 @@ table.trades { border-collapse: collapse; font-size: 13px; white-space: nowrap; 
 /* Choix multiples : deux ou trois valeurs par ligne plutôt qu'une colonne étroite qui étire la ligne. */
 .trades td.multi { min-width: 200px; max-width: 280px; }
 .trades .sticky-col { position: sticky; left: 0; background: var(--card); z-index: 1; }
-.trades .links a { color: var(--accent); margin-right: 6px; text-decoration: none; }
+.trades .links a { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; color: var(--accent); margin-right: 6px; text-decoration: none; }
 .row-actions { display: flex; gap: 4px; }
 .tag { padding: 1px 8px; border-radius: 3px; font-size: 12px; font-weight: 600; background: var(--surface-2); }
 .tag-TP { background: var(--pos-soft); color: var(--pos); }
@@ -586,8 +587,10 @@ html { background-image: var(--grain); }
 .detail { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 32px; }
 .detail h4 { margin: 4px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 @media (max-width: 900px) { .detail { grid-template-columns: minmax(0, 1fr); } }
-.status.undo { color: var(--text); font-weight: 500; }
-.status.undo .link { padding: 0; margin-left: 4px; color: var(--accent); font-weight: 600; }
+.more-rows { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 10px 0 0; }
+.toast-zone { position: fixed; left: 0; right: 0; bottom: 16px; z-index: 30; display: flex; justify-content: center; padding: 0 12px; pointer-events: none; }
+.toast { pointer-events: auto; margin: 0; display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 4px 14px; padding: 8px 14px; background: var(--surface); border: 1px solid var(--rule-strong); border-radius: 4px; box-shadow: var(--shadow); }
+.toast .link { padding: 4px 0; font-weight: 600; color: var(--accent); }
 .reused { margin-left: 12px; }
 .last-trade { margin: 0; }
 .empty-state { padding: 20px 24px; }
@@ -600,8 +603,13 @@ html { background-image: var(--grain); }
 .defs dd { margin: 0; color: var(--muted); }
 .delete-confirm { flex: 1 0 100%; display: flex; flex-direction: column; gap: 10px; margin: 8px 0 0; }
 .delete-confirm p { margin: 0; }
-/* Carnet « Journal » : la coque reste celle de la page, seul le segment « Journal » est vert. */
-:root[data-notebook=journal] .topbar .mode-seg button.on { background: #2c6a52; color: #f2f7f5; }
+/* Carnet « Journal » : barre vert foncé, papier et filets teintés de vert, pour distinguer le Journal du Backtest
+   d'un coup d'œil. Cobalt et couleurs de résultat gardent leur valeur et leur sens. */
+:root[data-notebook=journal] { --bg: #f3f7f5; --surface: #ffffff; --surface-2: #e9f1ed; --hover: #ebf2ef; --rule: #d1ddd7; --rule-soft: #e4ece8; --rule-strong: #153a2c; --muted: #52665d; --faint: #5a6f66; --series: #153a2c; --ink: #153a2c; --ink-2: #235442; --on-ink-muted: #b5d0c3; }
+:root[data-notebook=journal][data-theme=dark] { --bg: #0f1816; --surface: #14211d; --surface-2: #1b2b26; --hover: #192823; --rule: #293d36; --rule-soft: #20312c; --rule-strong: #456a5d; --muted: #98ada5; --faint: #869c94; --series: #c3d6ce; --ink: #142d27; --ink-2: #1f4038; --on-ink-muted: #a9c4bb; }
+@media (prefers-color-scheme: dark) {
+  :root[data-notebook=journal]:not([data-theme=light]) { --bg: #0f1816; --surface: #14211d; --surface-2: #1b2b26; --hover: #192823; --rule: #293d36; --rule-soft: #20312c; --rule-strong: #456a5d; --muted: #98ada5; --faint: #869c94; --series: #c3d6ce; --ink: #142d27; --ink-2: #1f4038; --on-ink-muted: #a9c4bb; }
+}
 .page-book { font-weight: 600; color: var(--text); }
 /* ── Téléphone ──────────────────────────────────────────────────── */
 /* Pensé pour le journal, noté au doigt : onglets sous le pouce, cibles de 44px,
@@ -645,6 +653,9 @@ html { background-image: var(--grain); }
   .saisie { padding-bottom: 80px; }
   .resultat .submit { position: fixed; left: 12px; right: 12px; bottom: calc(var(--tabbar-h) + 8px); z-index: 12; min-height: 48px; font-size: 16px; box-shadow: var(--shadow); }
   .reused { margin-left: 0; }
+  .more-rows button { min-height: 44px; }
+  .toast-zone { bottom: calc(var(--tabbar-h) + 64px); }   /* au-dessus du bouton d'enregistrement et des onglets */
+  .toast .link { min-height: 44px; }
   .blanks .link.blank-link, .error .link.err-link { padding: 10px 2px; }
 
   /* Tableau des trades : une carte par trade, le détail à la demande. */
@@ -681,7 +692,7 @@ html { background-image: var(--grain); }
 .todo-bar span { font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }
 .trades tr.todo td { background: color-mix(in srgb, var(--be-soft) 55%, var(--surface)); }
 .trades td.c-todo { min-width: 160px; max-width: 280px; }
-.todo-chip { margin: 2px 6px 2px 0; padding: 2px 8px; font-size: 12px; font-weight: 600; background: var(--be-soft); border-color: var(--be); color: var(--be); }
+.todo-chip { margin: 2px 6px 2px 0; min-height: 24px; padding: 2px 8px; font-size: 12px; font-weight: 600; background: var(--be-soft); border-color: var(--be); color: var(--be); }
 .fld label { font-size: 13px; }
 .result-row { display: flex; gap: 8px; }
 .result-row input { flex: 1; min-width: 0; }

@@ -6,6 +6,7 @@ import type { CustomValue, Field, Outcome, OutcomeNoBe, Trade } from '../lib/typ
 import { Chips, isEmpty, isGrouped, ValueInput } from './ValueInput'
 import { explain } from '../lib/errors'
 import { useMode } from '../lib/mode'
+import { scrollBehavior } from '../lib/motion'
 
 interface Draft {
   trade_date: string
@@ -108,7 +109,8 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
       setRestoredAt(null)
       setHydratedFor(null)
       if (focusKey) requestAnimationFrame(() => requestAnimationFrame(() => focusField(focusKey)))
-      else formRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+      // Crayon : on montre le haut du trade, et le clavier entre dans le formulaire (Échap annule).
+      else requestAnimationFrame(() => { window.scrollTo({ top: 0, behavior: scrollBehavior() }); focusField('direction', true) })
       return
     }
     const stored = readDraft(sessionId)
@@ -146,10 +148,10 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
   const blanks = fields.filter(f => isEmpty(d.custom[f.id]))
   const optionalBlanks = blanks.filter(f => !f.required)
 
-  function focusField(key: string) {
+  function focusField(key: string, preventScroll = false) {
     const box = formRef.current?.querySelector(`[data-field="${key}"]`)
     const target = box?.querySelector<HTMLElement>('button[tabindex="0"], input, select, textarea')
-    target?.focus()
+    target?.focus({ preventScroll })
   }
 
   function clearDraft() {
@@ -344,7 +346,7 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
         )}
         {missing.length > 0 && (
           <p className="error" role="alert">
-            À compléter :{' '}
+            Pour enregistrer, il manque :{' '}
             {missing.map((m, i) => (
               <span key={m.key}>{i > 0 && ', '}<button type="button" className="link err-link" onClick={() => focusField(m.key)}>{m.label}</button></span>
             ))}

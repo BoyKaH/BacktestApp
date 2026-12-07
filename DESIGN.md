@@ -24,7 +24,7 @@ colors:
   rule-strong: "#1f2c4a"
   ink-text: "#1a2030"
   graphite: "#586274"
-  graphite-faint: "#687184"
+  graphite-faint: "#626b7e"
   caution-wash: "#fbf3dc"
   caution-rule: "#e1c46e"
   caution-text: "#5f4a0d"
@@ -59,7 +59,26 @@ typography:
     fontSize: "12px"
     fontWeight: 700
     letterSpacing: "0.08em"
+  caption:
+    fontSize: "11px"
+    fontWeight: 600
+  notice:
+    fontSize: "14px"
+    fontWeight: 600
+  heading:
+    fontSize: "20px"
+    fontWeight: 600
+  display-compact:
+    fontSize: "32px"
+  display-phone:
+    fontSize: "28px"
+  measure-large:
+    fontSize: "24px"
+  input-phone:
+    fontSize: "16px"
 rounded:
+  tick: "1px"
+  bar: "2px"
   hair: "3px"
   sm: "4px"
 spacing:
@@ -175,7 +194,7 @@ Une encre bleu nuit et un papier froid, un seul accent cobalt, et une triade de 
 - **Avertissement** (caution-wash, caution-rule, caution-text): bandeaux d'avertissement (pages d'analyse).
 
 ### Thème sombre
-Appliqué par `data-theme=dark`, ou par `prefers-color-scheme: dark` quand le thème est Auto. Mêmes rôles, valeurs : papier #11151f, feuille #171c28, teinte #1f2534, survol #1d2332, filet #2c3346, filet doux #232a3a, filet fort #4a5878, texte #e6e9f0, graphite #9aa4ba, graphite pâle #8590a8, coque #171c28 (la feuille, séparée par un filet), coque relevée #1f2534 (la teinte), cobalt #86a2f2 sur #233157 (texte sur cobalt #0c1222), vert #4fc48c sur #16301f, vermillon #f0735f sur #3a1f1b, ocre #d8b45a sur #322914.
+Appliqué par `data-theme=dark`, ou par `prefers-color-scheme: dark` quand le thème est Auto. Mêmes rôles, valeurs : papier #11151f, feuille #171c28, teinte #1f2534, survol #1d2332, filet #2c3346, filet doux #232a3a, filet fort #4a5878, texte #e6e9f0, graphite #9aa4ba, graphite pâle #8590a8, coque #1a2440, coque relevée #26345a (Journal : #142d27 et #1f4038), cobalt #86a2f2 sur #233157 (texte sur cobalt #0c1222), vert #4fc48c sur #16301f, vermillon #f0735f sur #3a1f1b, ocre #d8b45a sur #322914.
 
 ### Named Rules
 **The Results-Only Rule.** Le vert, le vermillon et l'ocre sont réservés aux résultats (TP, SL, BE, signe d'un R, net, expectancy) et à l'état qui en découle (enregistré, erreur). Le Sens (Long / Short) et toute donnée de contexte restent en couleur de texte.
@@ -199,6 +218,8 @@ Appliqué par `data-theme=dark`, ou par `prefers-color-scheme: dark` quand le th
 - **Annotation** (400, 12px, Plex Mono, graphite): « · n = 21 · [41–80 %] » à côté d'une mesure.
 - **Title** (600, 15px, graphite): « Observation » devant le numéro, et le titre de modification.
 - **Body** (400, 13px, chiffres tabulaires): libellés de champs (600 en encre texte), pastilles, tableau.
+- **Notice** (600, 14px): messages d'enregistrement et texte du bouton principal compact.
+- **Heading** (600, 20px): le titre de la page de connexion et des pages hors cahier.
 - **Label** (700, 12px, 0.08em, MAJUSCULES, graphite): les titres de section eux-mêmes (Contexte, Résultat, Observations de la session).
 - **Caption** (600, 11px): badges, touches (kbd), graduations des graphiques, jours du calendrier. Rien ne descend en dessous. Les valeurs saisies dans un champ restent en encre texte (400) ; les libellés natifs sont en 600.
 
@@ -230,9 +251,10 @@ Points de rupture de la Saisie : à 1100px le Résultat passe à 300px et les li
 
 ## Elevation & Depth
 
-Presque plat. La profondeur vient d'abord des filets et de la teinte : filet de 1px pour séparer, filet d'encre de 2px pour l'en-tête de mesure. Trois exceptions donnent de la matière sans charger : le fond de papier porte un grain très léger (bruit SVG, 7 % d'alpha en clair, 4,5 % en sombre, `--grain`) ; le panneau Résultat est la feuille qu'on tient en main, posée avec une ombre douce (`--sheet`) en plus de sa bordure d'encre ; les pastilles et le bouton d'enregistrement sont tactiles (filet d'ombre de 1px au repos, enfoncés de 1px avec ombre intérieure au clic, reflet d'1px sur le bouton). La barre supérieure porte un dégradé d'encre de 6 % vers le haut. Les autres ombres restent réservées à ce qui flotte (bulles, info-bulles, popover, fiche qui vole).
+Presque plat. La profondeur vient d'abord des filets et de la teinte : filet de 1px pour séparer, filet d'encre de 2px pour l'en-tête de mesure. Trois exceptions donnent de la matière sans charger : le fond de papier porte un grain très léger (bruit SVG, 7 % d'alpha en clair, 4,5 % en sombre, `--grain`) ; le panneau Résultat est la feuille qu'on tient en main, posée avec une ombre douce (`--sheet`) en plus de sa bordure d'encre ; les pastilles et le bouton d'enregistrement sont tactiles (filet d'ombre de 1px au repos, enfoncés de 1px avec ombre intérieure au clic, reflet d'1px sur le bouton). La barre supérieure est un aplat, séparé de la page par un filet. Les autres ombres restent réservées à ce qui flotte (bulles, info-bulles, popover, fiche qui vole).
 
 ### Shadow Vocabulary
+- **Tactile** (`rgba(20, 30, 55, .07)` au repos, `.2` et `rgba(0, 0, 0, .25)` enfoncé): pastilles et bouton d'enregistrement.
 - **Flottant** (`box-shadow: 0 8px 24px rgba(20, 30, 55, .14)`; sombre `0 10px 28px rgba(0, 0, 0, .5)`): popovers, info-bulles, fiche d'observation en vol.
 - **Feuille** (`--sheet` : `0 1px 2px rgba(20, 30, 55, .06), 0 16px 34px -16px rgba(20, 30, 55, .3)` ; sombre : filet clair intérieur + `0 20px 44px -18px rgba(0, 0, 0, .75)`): panneau Résultat uniquement.
 
@@ -275,7 +297,10 @@ Angles presque droits, deux rayons seulement : 4px pour tout ce qui est surface 
 ### Navigation
 - **Barre:** coque d'encre, padding 8px 24px, collante. Nom de l'app en 700. Onglets en encre pâle (on-ink-muted), padding 6px 12px, angles 4px ; survol en on-ink ; actif = remplissage encre relevée, sans barre ni soulignement. Ce remplissage est un seul élément (`.nav-puck`) qui glisse d'un onglet à l'autre à chaque changement de page : transform, largeur et hauteur en 340ms `cubic-bezier(0.16, 1, 0.3, 1)`, première pose sans transition ; il ne glisse qu'à un changement de page et se recale sans glisser quand le menu change de taille (fenêtre, passage sur deux lignes) ; le libellé du nouvel onglet s'éclaire avec 120ms de retard pour arriver avec le fond ; sous `prefers-reduced-motion`, il saute sans glisser. La bascule de thème fait un fondu de 220ms (View Transitions) quand le navigateur le permet, sauf en mouvement réduit. À gauche, après le nom : le switch de carnet Backtest / Journal, carnet actif en segment plein clair. À droite : sélecteur de session sur fond encre relevée (220px max), puis un bouton Réglages qui ouvre une feuille avec le thème Auto / Clair / Sombre et la déconnexion. La barre tient sur une ligne dès 1024px ; les panneaux collants se calent sur sa hauteur réelle (`--topbar-h`).
 
-- **Carnet Journal:** même coque que le Backtest ; seul le segment « Journal » du switch est vert foncé (#2c6a52). La coque entièrement verte jurait avec la page (revu le 2026-12-07). Le carnet est aussi écrit dans le titre des pages (« · Journal ») et dans l'onglet du navigateur.
+- **Carnet Journal:** la coque passe en vert foncé (`--ink` #153a2c en clair, #142d27 en sombre), pour distinguer d'un coup d'œil le Journal du Backtest ; le vert doit rester sur toute la barre (confirmé le 2026-12-07). En sombre il est à la même profondeur que le bleu nuit. Le fond, les panneaux, les filets et le graphite sont eux aussi légèrement teintés de vert (demandé le 2026-12-07). Cobalt et couleurs de résultat gardent leur valeur et leur sens. Le carnet est aussi écrit dans le titre des pages (« · Journal ») et dans l'onglet du navigateur.
+
+### Longues listes et suppression
+Les trades s'affichent par tranches de 50, les plus récents d'abord (« Afficher 50 de plus », « Tout afficher »). Une suppression est immédiate ; « Annuler la suppression » flotte au bas de l'écran pendant 10 s. Après une modification, la liste revient sur le trade concerné.
 
 ### Trade à compléter (Journal)
 Décidé le 2026-12-07 : date et sens suffisent pour enregistrer. Le résultat tient dans un seul champ, « Résultat (R) » (positif gagnant, négatif perdant, 0 break-even, vide pas encore noté), avec un bouton +/− pour les pavés numériques sans signe moins. Ni R target, ni R max, ni issue sans BE. Un trade est « à compléter » s'il lui manque le résultat, les captures ou une colonne cochée « À remplir » ; le commentaire ne compte jamais. Il porte une teinte ocre (à surveiller) et nomme ce qui manque : chaque nom ouvre le trade sur ce champ. En tête de Saisie, « n trades à compléter » les affiche seuls. Un trade sans résultat reste hors des statistiques.

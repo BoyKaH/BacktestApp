@@ -236,7 +236,7 @@ function CompareSessions({ trades, sessionIds, mode, onAll }: { trades: Trade[];
       <div className="charts">
         {cols.map(c => (
           <Card key={c.s!.id} title={c.s!.name} info="Courbe d'équité de la session, en R cumulé.">
-            <LineChart area="sign" height={150} empty="Aucun trade résolu" domain={domain} xMaxFixed={xMax} data={c.stats.points.map(p => ({
+            <LineChart label={`Courbe d'équité de ${c.s!.name}`} area="sign" height={150} empty="Aucun trade résolu" domain={domain} xMaxFixed={xMax} data={c.stats.points.map(p => ({
               x: p.n, y: p.cum, tip: <><b>{rf(p.cum)}</b><span>Trade {p.n}</span></>,
             }))} />
           </Card>
@@ -271,7 +271,7 @@ function Gestion({ trades }: { trades: Trade[] }) {
                   <span>Expectancy simulée : <b className={tone(best!.expectancy)}>{rf(best!.expectancy)}</b></span>
                   <span>Expectancy réelle (mêmes trades) : <b className={tone(m.actualExpectancy)}>{rf(m.actualExpectancy)}</b></span>
                 </div>
-                <BarChart height={200} data={sims.map(x => ({
+                <BarChart label="Expectancy simulée selon la sortie, en R" height={200} data={sims.map(x => ({
                   label: simMode === 'fixe' ? nf(x.target) + 'R' : Math.round(x.target * 100) + '%', value: x.expectancy,
                   tip: <><b>{rf(x.expectancy)} / trade</b><span>{simMode === 'fixe' ? `TP à ${nf(x.target)} R` : `Sortie à ${Math.round(x.target * 100)} % du R target`}</span><span>WR {pct(x.winRate)} · {x.wins}W {x.losses}L</span><span>Net {rf(x.netR)}</span></>,
                 }))} />
@@ -342,7 +342,7 @@ function Simulation({ trades, mode }: { trades: Trade[]; mode: RMode }) {
           </Card>
         </div>
         <Card title="Trajectoires possibles" info="Zone : 90 % des simulations (entre 5 % et 95 %). Ligne : la trajectoire médiane." wide>
-          <BandChart step={step} low={mc.band.low} mid={mc.band.mid} high={mc.band.high}
+          <BandChart label="Simulation Monte-Carlo du R cumulé" step={step} low={mc.band.low} mid={mc.band.mid} high={mc.band.high}
             tip={i => <><b>{rf(mc.band.mid[i])}</b><span>Après {i * step} trades (médiane)</span><span>Entre {rf(mc.band.low[i])} et {rf(mc.band.high[i])}</span></>} />
         </Card>
       </>}

@@ -127,6 +127,16 @@ export function Layout() {
   const themeRef = useRef(theme)
   const { navRef, box, live } = useNavPuck()
 
+  // La barre d'état du téléphone prend la couleur de la coque (carnet et thème).
+  useEffect(() => {
+    const dark = window.matchMedia('(prefers-color-scheme: dark)')
+    const paint = () => document.querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--ink').trim())
+    paint()
+    dark.addEventListener('change', paint)
+    return () => dark.removeEventListener('change', paint)
+  }, [mode, theme])
+
   function chooseTheme(next: Theme) {
     if (next === themeRef.current) return
     themeRef.current = next

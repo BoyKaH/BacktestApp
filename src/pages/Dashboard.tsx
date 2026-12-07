@@ -55,19 +55,19 @@ export function DashboardPage() {
 
         <div className="charts">
           <Card title="Courbe d'équité" info="R cumulé, trade après trade, dans l'ordre chronologique." wide>
-            <LineChart area="sign" empty="Aucun trade résolu" data={s.points.map(p => ({
+            <LineChart label="Courbe d'équité" area="sign" empty="Aucun trade résolu" data={s.points.map(p => ({
               x: p.n, y: p.cum,
               tip: <><b>{rf(p.cum)}</b><span>Trade {p.n} · {dateFr(p.trade.trade_date)}</span><span className={tone(p.r)}>{rf(p.r)}{p.trade.result_r == null && ` (${p.trade.outcome})`}</span></>,
             }))} />
           </Card>
           <Card title="Drawdown" info="Distance en R entre le R cumulé et son plus haut précédent.">
-            <LineChart area color="var(--neg)" height={180} empty="Aucun trade résolu" data={s.points.map(p => ({
+            <LineChart label="Drawdown" area color="var(--neg)" height={180} empty="Aucun trade résolu" data={s.points.map(p => ({
               x: p.n, y: -p.dd,
               tip: <><b>{p.dd ? '-' + nf(p.dd) + ' R' : '0 R'}</b><span>Trade {p.n} · {dateFr(p.trade.trade_date)}</span></>,
             }))} />
           </Card>
           <Card title="R par mois" info="Somme des R de chaque mois.">
-            <BarChart height={180} empty="Aucun trade résolu" data={s.months.map(m => ({
+            <BarChart label="R par mois" height={180} empty="Aucun trade résolu" data={s.months.map(m => ({
               label: m.label, value: m.r,
               tip: <><b>{rf(m.r)}</b><span>{m.label} · {m.trades} trade{m.trades > 1 ? 's' : ''}</span><span>WR {m.wins + m.losses ? Math.round(m.wins / (m.wins + m.losses) * 100) + ' %' : '—'}</span></>,
             }))} />
@@ -76,7 +76,7 @@ export function DashboardPage() {
 
         <div className="charts">
           <Card title="Distribution des R" info="Nombre de trades par résultat en R (arrondi à 0,5 R).">
-            <BarChart height={180} empty="Aucun trade résolu" data={histogram(s)} />
+            <BarChart label="Nombre de trades par résultat en R" height={180} empty="Aucun trade résolu" data={histogram(s)} />
           </Card>
           <Card title="Calendrier" info="Une case par jour tradé : vert si la journée est positive, rouge si elle est négative. Plus la couleur est forte, plus le R du jour est grand. Survole une case pour le détail.">
             <CalendarHeatmap days={dailyR(s)} />

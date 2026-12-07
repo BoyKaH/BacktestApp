@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { rObtenu, rSansBe } from '../lib/r'
 import { PencilIcon, XIcon } from './Icons'
 import type { Field, Trade } from '../lib/types'
 import { formatValue } from './ValueInput'
 import { missingOf } from '../lib/incomplete'
 
+const PAGE = 50   // au-delà, la page devient longue et lourde à dessiner
 const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
 const jour = (iso: string) => JOURS[new Date(iso + 'T12:00:00').getDay()]
 const dateFr = (iso: string) => iso.split('-').reverse().join('/')
@@ -33,14 +34,24 @@ export function TradesTable({ noun = 'observation', onlyTodo = false, onComplete
   onDelete: (t: Trade) => void
 }) {
   const [openId, setOpenId] = useState<string | null>(null)   // carte dépliée (téléphone)
+  const [limit, setLimit] = useState(PAGE)
+  // La ligne modifiée ou tout juste enregistrée doit rester affichée, même si elle est ancienne.
+  const pinned = editingId ?? flashId
+  useLayoutEffect(() => {
+    const i = pinned ? trades.findIndex(t => t.id === pinned) : -1
+    if (i >= 0) setLimit(l => Math.max(l, Math.ceil((trades.length - i) / PAGE) * PAGE))
+  }, [pinned, trades])
   if (trades.length === 0) return <div className="card muted">{noun === 'trade' ? 'Aucun trade dans cette session. Remplis le formulaire pour noter le premier.' : 'Aucune observation dans cette session. Remplis le formulaire pour noter la première.'}</div>
 
   const journal = noun === 'trade'
   // numérotation chronologique, affichage du plus récent au plus ancien
   const rows = trades.map((t, i) => ({ t, n: i + 1, todo: journal ? missingOf(t, fields) : [] }))
     .filter(r => !onlyTodo || r.todo.length > 0).reverse()
+  const shown = rows.slice(0, limit)
+  const hidden = rows.length - shown.length
 
   return (
+    <>
     <div className="table-wrap card">
       <table className="trades">
         <thead>
@@ -53,14 +64,14 @@ export function TradesTable({ noun = 'observation', onlyTodo = false, onComplete
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ t, n, todo }) => {
+          {shown.map(({ t, n, todo }) => {
             const r = rObtenu(t), rs = rSansBe(t)
             return (
               <tr key={t.id} data-id={t.id} className={(t.id === editingId ? 'editing' : t.id === flashId ? 'flash' : '') + (openId === t.id ? ' open' : '') + (todo.length ? ' todo' : '')} onDoubleClick={() => onEdit(t)} title="Double-clic pour modifier">
                 <td className="sticky-col actions-col">
                   <div className="row-actions">
                     <button className="more-btn" aria-expanded={openId === t.id} onClick={() => setOpenId(openId === t.id ? null : t.id)}>{openId === t.id ? 'Moins' : 'Détails'}</button>
-                    <button className="icon" title="Modifier" aria-label={`Modifier le trade ${n}`} onClick={() => onEdit(t)}><PencilIcon /></button>
+                    <button data-edit className="icon" title="Modifier" aria-label={`Modifier le trade ${n}`} onClick={() => onEdit(t)}><PencilIcon /></button>
                     <button className="icon danger" title="Supprimer" aria-label={`Supprimer le trade ${n}`} onClick={() => onDelete(t)}><XIcon /></button>
                   </div>
                 </td>
@@ -87,5 +98,13 @@ export function TradesTable({ noun = 'observation', onlyTodo = false, onComplete
         </tbody>
       </table>
     </div>
+    {hidden > 0 && (
+      <p className="more-rows">
+        <span className="muted">{shown.length} sur {rows.length} affichés, les plus récents.</span>
+        <button type="button" onClick={() => setLimit(limit + PAGE)}>Afficher {Math.min(PAGE, hidden)} de plus</button>
+        <button type="button" className="link" onClick={() => setLimit(rows.length)}>Tout afficher</button>
+      </p>
+    )}
+    </>
   )
 }

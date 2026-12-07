@@ -37,7 +37,8 @@ function Tooltip({ x, y, w, children }: { x: number; y: number; w: number; child
 }
 
 // Courbe (équité) ou aire (drawdown)
-export function LineChart({ data, height = 220, color = 'var(--series)', area = false, empty = 'Pas de données', domain, xMaxFixed }: {
+export function LineChart({ label, data, height = 220, color = 'var(--series)', area = false, empty = 'Pas de données', domain, xMaxFixed }: {
+  label: string   // nom du graphique, lu à la place du dessin
   data: SeriesPoint[]; height?: number; color?: string; area?: boolean | 'sign'; empty?: string
   domain?: [number, number]   // échelle Y imposée (petits multiples comparables)
   xMaxFixed?: number
@@ -68,7 +69,7 @@ export function LineChart({ data, height = 220, color = 'var(--series)', area = 
 
   return (
     <div ref={ref} className="chart">
-      <svg width={width} height={height} role="img">
+      <svg width={width} height={height} role="img" aria-label={`${label} : ${data.length} points, dernière valeur ${fmt(data[data.length - 1].y || 0)} R`}>
         {ticks.map(t => (
           <g key={t}>
             <line x1={M.left} x2={width - M.right} y1={sy(t)} y2={sy(t)} className={t === 0 ? 'axis-zero' : 'grid'} />
@@ -101,7 +102,8 @@ export function LineChart({ data, height = 220, color = 'var(--series)', area = 
 }
 
 // Barres positives / négatives (R par mois, par jour…)
-export function BarChart({ data, height = 220, empty = 'Pas de données' }: {
+export function BarChart({ label, data, height = 220, empty = 'Pas de données' }: {
+  label: string
   data: { label: string; value: number; tip: ReactNode; color?: string }[]; height?: number; empty?: string
 }) {
   const [ref, width] = useWidth<HTMLDivElement>()
@@ -118,7 +120,7 @@ export function BarChart({ data, height = 220, empty = 'Pas de données' }: {
 
   return (
     <div ref={ref} className="chart">
-      <svg width={width} height={height} role="img">
+      <svg width={width} height={height} role="img" aria-label={`${label} : ${data.map(d => `${d.label} : ${d.value.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}`).join(', ')}`}>
         {ticks.map(t => (
           <g key={t}>
             <line x1={M.left} x2={width - M.right} y1={sy(t)} y2={sy(t)} className={t === 0 ? 'axis-zero' : 'grid'} />
@@ -151,7 +153,8 @@ export function BarChart({ data, height = 220, empty = 'Pas de données' }: {
 }
 
 // Bande de percentiles (Monte-Carlo) : zone P5–P95 + médiane
-export function BandChart({ low, mid, high, height = 240, tip, step = 1 }: {
+export function BandChart({ label, low, mid, high, height = 240, tip, step = 1 }: {
+  label: string
   low: number[]; mid: number[]; high: number[]; height?: number; tip: (i: number) => ReactNode; step?: number
 }) {
   const [ref, width] = useWidth<HTMLDivElement>()
@@ -167,7 +170,7 @@ export function BandChart({ low, mid, high, height = 240, tip, step = 1 }: {
   const xTicks = niceTicks(0, n - 1, 6).filter(t => t >= 0 && t <= n - 1 && Number.isInteger(t))
   return (
     <div ref={ref} className="chart">
-      <svg width={width} height={height} role="img">
+      <svg width={width} height={height} role="img" aria-label={`${label} : médiane finale ${fmt(mid[n - 1])} R, entre ${fmt(low[n - 1])} et ${fmt(high[n - 1])} R`}>
         {ticks.map(t => (
           <g key={t}>
             <line x1={M.left} x2={width - M.right} y1={sy(t)} y2={sy(t)} className={t === 0 ? 'axis-zero' : 'grid'} />

@@ -13,6 +13,7 @@ import { flySlip, type Slip } from '../lib/landing'
 import { explain } from '../lib/errors'
 import { missingOf } from '../lib/incomplete'
 import { useMode } from '../lib/mode'
+import { scrollBehavior } from '../lib/motion'
 
 export function SaisiePage() {
   const { sessions, activeId, loaded: sessionsLoaded } = useSessions()
@@ -33,6 +34,10 @@ export function SaisiePage() {
   const undoTimer = useRef<number | undefined>(undefined)
   const [undo, setUndo] = useState<{ n: number; trade: Trade } | null>(null)
   const [landing, setLanding] = useState<{ id: string; slip: Slip; from: DOMRect } | null>(null)
+  // Après une modification, on revient au trade dans la liste : le pointeur et le clavier ne perdent pas leur place.
+  const origin = useRef<string | null>(null)
+  const [back, setBack] = useState<string | null>(null)
+  const undoBtn = useRef<HTMLButtonElement>(null)
 
   const reload = useCallback(async () => {
     const [f, t] = await Promise.all([listFields(), listTrades(ids)])
@@ -62,6 +67,18 @@ export function SaisiePage() {
 
   useEffect(() => () => { window.clearTimeout(flashTimer.current); window.clearTimeout(undoTimer.current) }, [])
 
+  // Avant l'envol de la fiche : la ligne doit être à l'écran pour la recevoir.
+  useLayoutEffect(() => {
+    if (!back) return
+    const row = document.querySelector(`.trades tr[data-id="${back}"]`)
+    const target = row?.querySelector<HTMLElement>('[data-edit]') ?? document.getElementById('obs-table-title')
+    ;(row ?? target)?.scrollIntoView({ block: 'center' })
+    target?.focus({ preventScroll: true })
+    setBack(null)
+  }, [back])
+
+  useEffect(() => { if (undo) undoBtn.current?.focus({ preventScroll: true }) }, [undo])
+
   // Une fois la nouvelle ligne rendue, la fiche s'envole du bouton vers elle.
   useLayoutEffect(() => {
     if (!landing) return
@@ -89,6 +106,7 @@ export function SaisiePage() {
       saved = await updateTrade(id, t)
       commit(trades.map(x => (x.id === id ? saved : x)).sort(byTradeOrder))
       n = editIndex + 1
+      setBack(id)
     } else {
       saved = await createTrade(t)
       commit([...trades, saved].sort(byTradeOrder))
@@ -124,13 +142,26 @@ export function SaisiePage() {
     window.clearTimeout(undoTimer.current)
     setUndo(null)
     try {
-      const back = await createTrade(input)
-      commit([...trades, back].sort(byTradeOrder))
+      const restored = await createTrade(input)
+      commit([...trades, restored].sort(byTradeOrder))
       setStatus(`${Obs} du ${undo.trade.trade_date.split('-').reverse().join('/')} rétabli${e}`)
-      setFlashId(back.id)
+      setFlashId(restored.id)
+      setBack(restored.id)
       window.clearTimeout(flashTimer.current)
       flashTimer.current = window.setTimeout(() => setFlashId(null), 2400)
     } catch (err) { setError(explain(`rétablir ${journal ? 'le trade' : "l'observation"}`, err)) }
+  }
+
+  function startEdit(t: Trade, key: string | null) {
+    setStatus(null)
+    origin.current = t.id
+    setFocusKey(key)
+    setEditing(t)
+  }
+
+  function cancelEdit() {
+    setEditing(null)
+    setBack(origin.current)
   }
 
   return (
@@ -142,7 +173,6 @@ export function SaisiePage() {
           </h1>
           <p className="obs-session">{journal && 'Journal · '}{session.name}</p>
           <p className="status" role="status">{status}</p>
-          {undo && <p className="status undo" role="status">{Obs} n° {undo.n} supprimé{e}. <button type="button" className="link" onClick={restore}>Annuler la suppression</button></p>}
         </div>
         <SessionMeasures trades={trades} loaded={loaded} />
       </header>
@@ -152,7 +182,7 @@ export function SaisiePage() {
           onClick={() => {
             const next = !onlyTodo
             setOnlyTodo(next)
-            if (next) requestAnimationFrame(() => document.getElementById('obs-table-title')?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+            if (next) requestAnimationFrame(() => document.getElementById('obs-table-title')?.scrollIntoView({ block: 'start', behavior: scrollBehavior() }))
           }}>
           <b>{todo} trade{todo > 1 ? 's' : ''} à compléter</b>
           <span>{onlyTodo ? 'Revoir tous les trades' : 'Les afficher seuls'}</span>
@@ -163,13 +193,18 @@ export function SaisiePage() {
 
       <TradeForm fields={visibleFields} sessionId={session.id} sessionName={session.name}
         lastTrade={trades.length ? trades[trades.length - 1] : null}
-        editing={editing} focusKey={focusKey} onSubmit={submit} onCancelEdit={() => setEditing(null)} />
+        editing={editing} focusKey={focusKey} onSubmit={submit} onCancelEdit={cancelEdit} />
 
       <section className="observations" aria-labelledby="obs-table-title">
-        <h2 id="obs-table-title" className="sec-title">{Obs}s de la session</h2>
-        <TradesTable noun={obs} onlyTodo={onlyTodo && todo > 0} onComplete={(t, key) => { setStatus(null); setFocusKey(key); setEditing(t) }} trades={trades} fields={visibleFields} editingId={editing?.id ?? null} flashId={flashId}
-          onEdit={t => { setStatus(null); setFocusKey(null); setEditing(t) }} onDelete={remove} />
+        <h2 id="obs-table-title" className="sec-title" tabIndex={-1}>{Obs}s de la session</h2>
+        <TradesTable key={session.id} noun={obs} onlyTodo={onlyTodo && todo > 0} onComplete={startEdit} trades={trades} fields={visibleFields} editingId={editing?.id ?? null} flashId={flashId}
+          onEdit={t => startEdit(t, null)} onDelete={remove} />
       </section>
+
+      {/* Toujours à l'écran : la croix peut être touchée tout en bas d'une longue liste. */}
+      <div className="toast-zone" role="status">
+        {undo && <p className="toast">{Obs} n° {undo.n} supprimé{e}. <button ref={undoBtn} type="button" className="link" onClick={restore}>Annuler la suppression</button></p>}
+      </div>
     </div>
   )
 }
