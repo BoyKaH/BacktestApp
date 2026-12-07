@@ -157,7 +157,7 @@ Un backtest est une expérience. Chaque trade est une observation numérotée (�
 
 Le monde est une coque d'encre bleu nuit posée sur un papier froid. La structure vient de filets fins et alignés plutôt que de cartes flottantes ; la densité est haute, les chiffres sont tabulaires et parlent dans une voix à chasse fixe. La couleur est rationnée : le cobalt dit « sélectionné, focalisé, action », et seuls les résultats (TP, SL, BE) ont droit au vert, au vermillon et à l'ocre. L'outil sert pendant un replay, à côté du graphique : rien ne doit tirer l'œil du graphique.
 
-Le cahier est un registre de mesure, pas un costume : ni papier millimétré, ni écriture manuscrite, ni verrerie. État actuel : les cinq pages vivent dans ce monde. La Saisie porte la ligne de mesure complète ; Dashboard, Analyse, Sessions et Colonnes ouvrent sur un en-tête réglé (titre 15px, filet d'encre de 2px), le Dashboard remplace les tuiles KPI par une bande de mesures réglée, et les listes de Sessions et Colonnes sont des lignes séparées par des filets. Le corps de texte reste en system-ui ; le comportement mobile n'est pas tranché (PRODUCT.md).
+Le cahier est un registre de mesure, pas un costume : ni papier millimétré, ni écriture manuscrite, ni verrerie. État actuel : les cinq pages vivent dans ce monde. La Saisie porte la ligne de mesure complète ; Dashboard, Analyse, Sessions et Colonnes ouvrent sur un en-tête réglé (titre 15px, filet d'encre de 2px), le Dashboard remplace les tuiles KPI par une bande de mesures réglée, et les listes de Sessions et Colonnes sont des lignes séparées par des filets. Le corps de texte reste en system-ui ; le téléphone est pensé pour le Journal (voir Layout).
 
 **Key Characteristics:**
 - Coque d'encre bleu nuit, fond papier froid, clair par défaut avec thème sombre (Auto / Clair / Sombre).
@@ -240,7 +240,7 @@ Badges de la ligne d'une colonne dans Colonnes, un sens par couleur : cobalt ple
 
 Écritures de Colonnes : chaque changement s'affiche tout de suite, part dans une file (une écriture à la fois) et l'en-tête dit « Enregistrement… » puis « Enregistré à hh:mm ». Une erreur nomme l'action ratée et propose « Réessayer ». Tout retrait d'une valeur utilisée par des trades demande confirmation en citant leur nombre ; retirer un type ou un timeframe d'une grille demande toujours confirmation. Le type d'une colonne ne change qu'après un encadré qui dit ce que deviennent les trades ; une conversion qui perdrait une valeur est refusée. Le titre d'une ligne ouvre l'éditeur ; « Supprimer la colonne » est dans l'éditeur, pas sur la ligne.
 
-Le Contexte commence par une rangée de base en grille (date 150px, heure 110px, sens, liens), puis le registre des critères : colonnes CSS de 290px (écart 32px), chaque critère insécable et ouvert par un filet doux (10px au-dessus du libellé, 8px jusqu'aux pastilles, 18px avant le filet suivant). Un critère en matrice coupe les colonnes et passe en pleine largeur (`column-span: all`) à sa place dans l'ordre : les critères qui le précèdent se répartissent au-dessus, les suivants en dessous. Toutes les options sont visibles ; rien n'est replié.
+Le Contexte commence par une rangée de base en grille (date 150px, heure 110px, sens, liens), puis le registre des critères (voir « Registre des critères »), chaque critère ouvert par un filet doux. Toutes les options sont visibles ; rien n'est replié.
 
 Points de rupture de la Saisie : à 1100px le Résultat passe à 300px et les liens descendent sur leur propre ligne ; à 900px la gouttière se resserre, les mesures passent en grille 2 × 2 sans filets, la barre supérieure n'est plus collante et le Résultat colle à 12px ; sous 720px le Résultat s'empile sous le Contexte. 
 
@@ -278,9 +278,9 @@ Angles presque droits, deux rayons seulement : 4px pour tout ce qui est surface 
 ### Chips
 - **Style:** fond teinte papier, filet en bordure, texte encre 13px aligné à gauche, hauteur minimale 30px, padding 4px 11px, 6px entre pastilles, angles 4px. Au repos, le libellé est lisible à pleine encre ; le survol fonce la bordure.
 - **State:** cochée = lavis cobalt, bordure et texte cobalt, 600. Exposée par `aria-pressed`.
-- **Raccourcis:** une touche (`kbd` 11px, 600, filet de 3px) suit le libellé et agit quand le groupe a le focus ; elle passe en cobalt avec la pastille cochée.
+- **Raccourcis:** une touche (`kbd` 11px, 600, filet de 3px) posée sur le coin agit quand le groupe a le focus, et n'apparaît qu'à ce moment-là (focus au clavier) : au repos les pastilles ne portent que leur libellé. Elle passe en cobalt avec la pastille cochée.
 - **Clavier:** un arrêt de tabulation par groupe, flèches, Début et Fin entre pastilles, Espace pour cocher.
-- **Matrice:** quand six options ou plus partagent un préfixe « Groupe — Option » (timeframe — type de POI), elles forment une matrice : une ligne par préfixe (libellé graphite 12px 600), une colonne par suffixe dans l'ordre de première apparition. Un même type tombe toujours dans la même colonne ; une case absente reste vide. Les lignes ne passent jamais à la ligne ; les options sans préfixe ferment la matrice sur une ligne « Autres ». Sous 720px, chaque ligne devient une rangée de pastilles qui passe à la ligne, en retrait de 64px sous son libellé.
+- **Matrice:** quand six options ou plus partagent un préfixe « Groupe — Option » (timeframe — type de POI), elles forment une matrice : une ligne par préfixe (libellé graphite 12px 600), une colonne par suffixe dans l'ordre de première apparition. Un même type tombe toujours dans la même colonne ; une case absente reste vide. Les lignes ne passent jamais à la ligne ; les options sans préfixe ferment la matrice sur une ligne « Autres ». Sous 660px de zone de saisie, chaque ligne devient une rangée de pastilles qui passe à la ligne, en retrait de 78px après son libellé.
 
 ### Cards / Containers
 - **Panneau Résultat:** feuille, bordure d'encre de 1px, angles 4px, padding 16px, écart interne 14px. Se termine par l'aperçu R obtenu / R sans BE entre deux filets, puis le bouton d'enregistrement.
@@ -309,7 +309,7 @@ Décidé le 2026-12-07 : date et sens suffisent pour enregistrer. Le résultat t
 Laisser un critère vide est permis (parfois il n'y a rien à mettre) ; l'interface rappelle seulement ceux qui le sont, au cas où. Sans rouge ni ocre : ce n'est ni une erreur ni un résultat.
 - **Marque d'état:** avant chaque libellé de critère, un anneau de 8px (filet 1,5px graphite pâle) tant qu'il est vide, un point cobalt plein dès qu'il a une réponse. Le libellé d'un critère renseigné passe en graphite 500 ; un critère vide garde son libellé en encre 600, donc ce qui reste à voir ressort à mesure que le formulaire se remplit. Les lecteurs d'écran entendent « (vide) ».
 - **Compteur:** dans l'en-tête Contexte, « 4 / 16 renseignés » (chiffres en Plex Mono).
-- **Rappel avant l'enregistrement:** au-dessus du bouton, « Laissés vides (12) : » suivi des quatre premiers critères vides en liens cobalt (un clic met le focus sur le critère), puis « et 8 autres, marqués d'un anneau vide ». Quand tout est rempli : « Tous les critères sont renseignés. » Les critères obligatoires manquants restent gérés par « À compléter », qui prend la place du rappel.
+- **Rappel avant l'enregistrement:** au-dessus du bouton, jusqu'à quatre critères vides sont nommés en liens cobalt (« Laissés vides : … », un clic met le focus dessus) ; au-delà, leur seul nombre. Quand tout est rempli, rien. Les critères obligatoires manquants restent gérés par « À compléter », qui prend la place du rappel.
 
 ### Le trade qui se pose (signature de mouvement)
 Le seul grand moment de l'app, sur le geste répété le plus souvent. Quand un enregistrement réussit, une fiche d'observation (« n° 13 · Long · TP · +2 R » : n° et R en Plex Mono 600, sens en graphite, étiquette d'issue) quitte le bouton d'enregistrement : elle apparaît en se soulevant (10px, inclinaison de -1,2°, 20 % du temps), puis vole en expo-out (`cubic-bezier(.16, 1, .3, 1)`) se poser sur sa ligne du tableau, à sa hauteur, et s'efface pendant que la ligne flashe en vert. Si la ligne est hors de l'écran, la fiche rejoint le n° d'observation en rétrécissant de moitié ; si les deux sont hors de vue, elle se soulève de 28px et s'efface sur place. 680ms (520ms sur place), Web Animations, aucune attente : le trade est déjà enregistré et le focus déjà rendu au Sens. Mouvement réduit ou navigateur sans `Element.animate` : pas de fiche. Module `lib/landing.ts`.
@@ -341,7 +341,7 @@ Dans les listes, le chiffre propre à chaque ligne se lit en Plex Mono : nombre 
 Gagnants, perdants et BE s'écrivent toujours en chiffres colorés Plex Mono (« 27 W · 24 L · 13 BE », ou TP / SL / BE quand on compte les issues saisies), en vert, vermillon et ocre ; le BE disparaît s'il vaut zéro. Là où il y a de la place (bande de mesures, lignes de Sessions), une barre de 6px les précède : trois segments proportionnels séparés de 2px de papier, 160px max (150px dans Sessions). La barre ne remplace jamais les chiffres. Dans un échantillon trop petit, les chiffres passent en graphite pâle. Composants `OutcomeCounts` et `OutcomeBar`.
 
 ### Measure header (signature)
-L'observation en cours (« Observation n° 13 » en display), le nom de la session, puis la confirmation d'enregistrement en vert 600 14px (`role=status`, « Observation n° 13 enregistrée · +2,0 R ») ; à droite, la liste de mesures. Fermée par le filet d'encre de 2px.
+L'observation en cours (« Observation n° 13 » en display), puis la confirmation d'enregistrement en vert 600 14px (`role=status`, « Observation n° 13 enregistrée · +2,0 R ») ; à droite, la liste de mesures. Fermée par le filet d'encre de 2px.
 
 ### Contrat et reprise (Backtest)
 Champ « Contrat » (texte en majuscules, propositions tirées de la session) à côté de l'heure ; il reste d'un trade à l'autre, comme la date, qui vient du dernier trade **saisi** (jamais d'aujourd'hui). Sous le nom de la session et dans chaque ligne de Sessions : « Tu en étais sur MNQH2026, au 05/01/2026 ». La colonne du tableau n'apparaît qu'une fois un contrat noté.
@@ -354,6 +354,21 @@ Pas de boîte du navigateur : une confirmation `.warn` s'écrit sous le geste, l
 
 ### Ce que les chiffres ont le droit de dire
 Chaque chiffre porte son n ; l'expectancy porte son intervalle. Vert et vermillon dans les classements seulement quand tout l'intervalle est du même côté de zéro ; sinon « Pas encore concluant », en gris. Une session sans trade n'a ni chiffre ni meilleur résultat.
+
+### Comparer (Dashboard du Journal)
+Une seule comparaison à l'écran. Les valeurs de la colonne choisie (le plan par défaut, jamais changé par un filtre) avec n, expectancy et sa fourchette, win rate, Net R ; au téléphone, un bloc par valeur. La phrase n'existe que pour deux valeurs et ne conclut que si la fourchette de l'écart ne passe pas par zéro, avec 20 trades de chaque côté ; sinon « Pas encore concluant ».
+
+### Registre des critères (Saisie)
+Les critères se lisent en rangées, de gauche à droite, dans l'ordre de la page Colonnes : une largeur d'écran différente ne les redistribue pas (jamais de colonnes CSS). Chaque critère s'élargit selon son nombre de pastilles (520px au plus). Les grilles « Timeframe — Type » gardent leur largeur naturelle, se rangent côte à côte et ouvrent leur rangée.
+
+### Une information, une place (Saisie)
+La session se lit dans la barre du haut et sur le bouton d'enregistrement, pas dans l'en-tête. « Où j'en étais » se lit dans l'en-tête, pas aussi sous le formulaire. Les raccourcis sont repliés sous « Raccourcis clavier ». « R sans BE » n'apparaît que pour une issue BE. Dans le tableau, le jour s'écrit avec la date.
+
+### Rien de tapé ne se perd
+Une saisie neuve a son brouillon par session, une modification le sien par trade. Quitter une modification (autre crayon, autre page) la laisse en attente : Saisie l'annonce (« Modification non enregistrée », Reprendre / Abandonner en deux pressions). Seuls l'enregistrement, « Annuler la modification » et « Abandonner » l'effacent.
+
+### Champs et grilles
+Le contour d'un champ de saisie (`--field-line`) tient 3:1 sur son fond ; les pastilles, qui portent leur libellé, gardent le filet. Sous 660px de zone de saisie, les grilles « Timeframe — Type » se replient en lignes : aucune option hors de vue.
 
 ## Do's and Don'ts
 

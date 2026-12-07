@@ -85,11 +85,14 @@ export function FieldsPage() {
         note={loading ? 'Chargement…' : `colonne${fields.length > 1 ? 's' : ''} · ${fields.filter(f => f.active).length} dans le formulaire, dans cet ordre`}>
         <p className="save-status" role="status">{pending > 0 ? 'Enregistrement…' : savedAt ? `Enregistré à ${heure(savedAt)}` : ''}</p>
       </PageHead>
-      <p className="muted lede">
-        Ces colonnes forment le formulaire de saisie et les colonnes du tableau. {journal
-          ? 'Les champs de base (date, heure, sens, liens TradingView, résultat, commentaire) sont toujours présents. Seuls la date et le sens sont nécessaires pour enregistrer ; une colonne « à remplir » restée vide marque le trade à compléter.'
-          : 'Les champs de base (date, heure, sens, liens TradingView, R target, issue, issue sans BE, R max, commentaire) sont toujours présents, car ils servent aux stats.'}
-      </p>
+      <details className="muted lede">
+        <summary>Champs de base et règles</summary>
+        <p>
+          Ces colonnes forment le formulaire de saisie et les colonnes du tableau. {journal
+            ? 'Les champs de base (date, heure, sens, liens TradingView, résultat, commentaire) sont toujours présents. Seuls la date et le sens sont nécessaires pour enregistrer ; une colonne « à remplir » restée vide marque le trade à compléter.'
+            : 'Les champs de base (date, heure, sens, liens TradingView, R target, issue, issue sans BE, R max, commentaire) sont toujours présents, car ils servent aux stats.'}
+        </p>
+      </details>
       {error && <p className="error" role="alert">{error}</p>}
       {failure && <p className="error" role="alert">{failure.msg} <button className="link" onClick={failure.retry}>Réessayer</button></p>}
 

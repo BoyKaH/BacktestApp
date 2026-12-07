@@ -62,7 +62,7 @@ export function TradesTable({ noun = 'observation', onlyTodo = false, onComplete
           <tr>
             <th className="sticky-col actions-col"><span className="sr-only">Actions</span></th>
             <th className="sticky-col num-col">n°</th>
-            <th>Date</th><th>Jour</th><th>Heure</th><th>Sens</th>
+            <th>Date</th><th>Heure</th><th>Sens</th>
             {journal ? <><th>Résultat</th><th>À compléter</th></> : <><th>Issue</th><th>R obtenu</th>{contract && <th>Contrat</th>}<th>R target</th></>}
             <th>Captures</th>
             {fields.map(f => <th key={f.id}>{f.label}</th>)}
@@ -83,8 +83,7 @@ export function TradesTable({ noun = 'observation', onlyTodo = false, onComplete
                   </div>
                 </td>
                 <td className="sticky-col num-col muted">{n}</td>
-                <td className="c-date">{dateFr(t.trade_date)}</td>
-                <td className="opt" data-label="Jour">{jour(t.trade_date)}</td>
+                <td className="c-date"><span className="day">{jour(t.trade_date).slice(0, 3).toLowerCase()}.</span> {dateFr(t.trade_date)}</td>
                 <td className="c-time">{t.trade_time?.slice(0, 5)}</td>
                 <td className="c-dir">{t.direction}</td>
                 {!journal && <td className="c-out"><span className={'tag tag-' + t.outcome.replace(' ', '')}>{t.outcome}</span></td>}
@@ -97,7 +96,7 @@ export function TradesTable({ noun = 'observation', onlyTodo = false, onComplete
                 <td className="links opt" data-label="Captures">{tvLinks(t.tv_links).length
                   ? tvLinks(t.tv_links).map((l, i) => <a key={i} href={l.url} target="_blank" rel="noreferrer">{l.label}</a>)
                   : t.tv_links && <span className="muted">{t.tv_links}</span>}</td>
-                {fields.map(f => <td key={f.id} data-label={f.label} className={f.type === 'multiselect' ? 'wrap multi opt' : 'wrap opt'}>{formatValue(f, t.custom[f.id])}</td>)}
+                {fields.map(f => <td key={f.id} data-label={f.label} className={f.type === 'multiselect' ? 'wrap multi opt' : f.options.some(o => o.length > 28) ? 'wrap long opt' : 'wrap opt'}>{formatValue(f, t.custom[f.id])}</td>)}
                 {!journal && <><td className="opt" data-label="Issue sans BE">{t.outcome_no_be ?? ''}</td>
                 <td data-label="R sans BE" className={'opt num ' + (rs === null ? '' : rs < 0 ? 'neg' : rs > 0 ? 'pos' : '')}>{fmtR(rs)}</td>
                 <td className="num opt" data-label="R max">{t.r_max ?? ''}</td></>}

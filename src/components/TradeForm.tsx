@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { TradeInput } from '../lib/api'
 import { rObtenu, rSansBe } from '../lib/r'
@@ -9,6 +9,7 @@ import { useMode } from '../lib/mode'
 import { scrollBehavior } from '../lib/motion'
 import { isTouch, PHONE, useMedia } from '../lib/media'
 import { hasLink } from '../lib/incomplete'
+import { editKey, readDraft, writeDraft } from '../lib/drafts'
 import { dateFr, rf } from '../lib/format'
 
 interface Draft {
@@ -48,28 +49,27 @@ function fromTrade(t: Trade): Draft {
   }
 }
 
-// Brouillon : un seul par session, gardé dans le navigateur jusqu'à l'enregistrement.
-interface StoredDraft { d: Draft; at: number }
-const draftKey = (sessionId: string) => `backtest:draft:${sessionId}`
-
 function isDirty(d: Draft) {
   return Boolean(d.direction || d.trade_time || d.tv_links.trim() || d.outcome || d.r_max.trim() || d.end_time || d.comment.trim() || d.result?.trim()
     || Object.values(d.custom).some(v => !isEmpty(v)))
 }
 
-function readDraft(sessionId: string): StoredDraft | null {
-  try {
-    const raw = localStorage.getItem(draftKey(sessionId))
-    return raw ? JSON.parse(raw) as StoredDraft : null
-  } catch { return null }
+// Noms cliquables séparés par des virgules ; la virgule ne passe jamais seule à la ligne.
+function Named({ items, className, onPick }: { items: { key: string; label: string }[]; className: string; onPick: (key: string) => void }) {
+  return items.map((m, i) => (
+    <Fragment key={m.key}>
+      {i > 0 && ' '}
+      <span className="listed"><button type="button" className={'link ' + className} onClick={() => onPick(m.key)}>{m.label}</button>{i < items.length - 1 && ','}</span>
+    </Fragment>
+  ))
 }
 
-function writeDraft(sessionId: string, value: StoredDraft | null) {
-  try {
-    if (value) localStorage.setItem(draftKey(sessionId), JSON.stringify(value))
-    else localStorage.removeItem(draftKey(sessionId))
-  } catch { /* stockage indisponible : le brouillon vit seulement dans la page */ }
-}
+// Modification : un critère coché puis décoché ne compte pas comme un changement.
+const answered = (d: Draft) => JSON.stringify({ ...d, custom: Object.entries(d.custom).filter(([, v]) => !isEmpty(v)).sort() })
+const differs = (d: Draft, t: Trade) => answered(d) !== answered(fromTrade(t))
+
+// Colonne « Timeframe — Type » : elle s'affiche en grille.
+const isMatrix = (f: Field) => (f.type === 'select' || f.type === 'multiselect') && isGrouped(f.options)
 
 const heure = (ts: number) => new Date(ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 
@@ -108,10 +108,11 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
   const [restoredAt, setRestoredAt] = useState<number | null>(null)
   const [reused, setReused] = useState<number | null>(null)
   const [hydratedFor, setHydratedFor] = useState<string | null>(null)
+  const storeKey = editing ? editKey(editing.id) : sessionId
   const formRef = useRef<HTMLFormElement>(null)
   const more = useRef<HTMLDetailsElement>(null)
 
-  // Chargement : le trade modifié, sinon le brouillon de la session.
+  // Chargement : le trade modifié (avec ce qui y avait été tapé sans l'enregistrer), sinon le brouillon de la session.
   useEffect(() => {
     setTried(false)
     setArmed(false)
@@ -119,15 +120,17 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
     setReused(null)
     if (editing) {
       if (more.current) more.current.open = true
-      setD(fromTrade(editing))
-      setRestoredAt(null)
-      setHydratedFor(null)
+      const stored = readDraft<Draft>(storeKey)
+      const kept = stored?.base === JSON.stringify(editing) ? stored : null
+      setD(kept ? { ...fromTrade(editing), ...kept.d } : fromTrade(editing))
+      setRestoredAt(kept?.at ?? null)
+      setHydratedFor(storeKey)
       if (focusKey) requestAnimationFrame(() => requestAnimationFrame(() => focusField(focusKey)))
       // Crayon : on montre le haut du trade, et le clavier entre dans le formulaire (Échap annule).
       else requestAnimationFrame(() => { window.scrollTo({ top: 0, behavior: scrollBehavior() }); focusField('direction', true) })
       return
     }
-    const stored = readDraft(sessionId)
+    const stored = readDraft<Draft>(sessionId)
     if (stored && isDirty(stored.d)) {
       setD({ ...emptyDraft(journal), ...stored.d })
       setRestoredAt(stored.at)
@@ -144,12 +147,12 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
     setD(p => (p.trade_date && p.contract) ? p : { ...p, trade_date: p.trade_date || lastTrade.trade_date, contract: p.contract || (lastTrade.contract ?? '') })
   }, [lastTrade?.id, hydratedFor, editing, sessionId, journal]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Sauvegarde du brouillon à chaque changement (jamais pendant une modification).
+  // Sauvegarde du brouillon à chaque changement, saisie neuve comme modification.
   useEffect(() => {
-    if (editing || hydratedFor !== sessionId) return
-    if (!isDirty(d)) return writeDraft(sessionId, null)
-    writeDraft(sessionId, { d, at: readDraft(sessionId)?.at ?? Date.now() })
-  }, [d, editing, hydratedFor, sessionId])
+    if (hydratedFor !== storeKey) return
+    if (editing ? !differs(d, editing) : !isDirty(d)) return writeDraft(storeKey, null)
+    writeDraft(storeKey, { d, at: readDraft(storeKey)?.at ?? Date.now(), ...(editing ? { base: JSON.stringify(editing) } : {}) })
+  }, [d, editing, hydratedFor, storeKey])
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD(p => ({ ...p, [k]: v }))
   const setCustom = (id: string, v: CustomValue) => setD(p => ({ ...p, custom: { ...p.custom, [id]: v } }))
@@ -180,12 +183,13 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
   ]
   const missing = tried ? blocking : []
   const invalid = new Set(missing.map(m => m.key))
-  const changed = editing !== null && JSON.stringify(d) !== JSON.stringify(fromTrade(editing))
+  const changed = editing !== null && differs(d, editing)
   useEffect(() => setArmed(false), [d])
 
   // Abandonner des changements demande une deuxième pression.
   function cancel() {
     if (changed && !armed) return setArmed(true)
+    writeDraft(storeKey, null)
     onCancelEdit()
   }
   // Critères laissés vides : pas une erreur (parfois il n'y a rien à mettre), un rappel au cas où.
@@ -201,8 +205,8 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
   }
 
   function clearDraft() {
-    writeDraft(sessionId, null)
-    setD(p => emptyDraft(journal, { trade_date: p.trade_date, r_target: p.r_target, contract: p.contract }))
+    writeDraft(storeKey, null)
+    setD(p => editing ? fromTrade(editing) : emptyDraft(journal, { trade_date: p.trade_date, r_target: p.r_target, contract: p.contract }))
     setRestoredAt(null)
     setTried(false)
   }
@@ -244,7 +248,8 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
         ...(!journal && (contract || editing?.contract) ? { contract: contract || null } : {}),
         custom,
       }, editing?.id ?? null)
-      if (!editing) {
+      if (editing) writeDraft(storeKey, null)
+      else {
         writeDraft(sessionId, null)
         setRestoredAt(null)
         setD(emptyDraft(journal, { trade_date: d.trade_date, r_target: d.r_target, contract }))
@@ -290,11 +295,15 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
     ? <p className="muted empty-criteria">Aucun critère pour l'instant. Crée tes colonnes dans <Link to="/colonnes">Colonnes</Link>, elles apparaîtront ici.</p>
     : (
       <div className="criteria">
-        {fields.map(f => (
-          <Group key={f.id + ':' + round} fieldKey={f.id} label={f.label + (f.required && !journal ? ' *' : '')} invalid={invalid.has(f.id)} blank={isEmpty(d.custom[f.id])}
-            wide={(f.type === 'select' || f.type === 'multiselect') && isGrouped(f.options)}>
-            {labelId => <ValueInput field={f} labelId={labelId} value={d.custom[f.id]} onChange={v => setCustom(f.id, v)} />}
-          </Group>
+        {fields.map((f, i) => (
+          <Fragment key={f.id + ':' + round}>
+            {/* Une grille ouvre sa rangée : à côté d'un Oui / Non, elle laisserait un grand vide sous lui. */}
+            {i > 0 && isMatrix(f) && !isMatrix(fields[i - 1]) && <span className="criteria-break" aria-hidden="true" />}
+            <Group fieldKey={f.id} label={f.label + (f.required && !journal ? ' *' : '')} invalid={invalid.has(f.id)} blank={isEmpty(d.custom[f.id])}
+              wide={isMatrix(f)} weight={Math.max(2, f.options.length)}>
+              {labelId => <ValueInput field={f} labelId={labelId} value={d.custom[f.id]} onChange={v => setCustom(f.id, v)} />}
+            </Group>
+          </Fragment>
         ))}
       </div>
     )
@@ -317,8 +326,8 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
 
   const draftNote = restoredAt !== null && (
     <p className="draft-note">
-      Brouillon restauré · noté à {heure(restoredAt)}
-      <button type="button" className="link" onClick={clearDraft}>Effacer le brouillon</button>
+      {editing ? 'Modification reprise · notée' : 'Brouillon restauré · noté'} à {heure(restoredAt)}
+      <button type="button" className="link" onClick={clearDraft}>{editing ? 'Revenir à la version enregistrée' : 'Effacer le brouillon'}</button>
     </p>
   )
 
@@ -332,7 +341,7 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
         <input id="result-r" inputMode="decimal" value={d.result ?? ''} placeholder="ex. 1,8" aria-invalid={invalid.has('result') || undefined} onChange={e => set('result', e.target.value)} />
       </div>
       <p className="result-read" role="status">
-        {result === null ? <span className="muted">Pas encore noté</span> : Number.isNaN(result) ? <span className="neg">Un nombre, ex. 1,8 ou -1</span>
+        {result === null ? null : Number.isNaN(result) ? <span className="neg">Un nombre, ex. 1,8 ou -1</span>
           : <b className={result > 0 ? 'pos' : result < 0 ? 'neg' : ''}>{result > 0 ? 'Gagnant' : result < 0 ? 'Perdant' : 'Break-even'} · {rf(result)}</b>}
       </p>
     </div>
@@ -365,56 +374,48 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
   const foot = <>
     {!journal && <div className="r-preview">
       <span>R obtenu <b className={preview && (rObtenu(preview) ?? 0) < 0 ? 'neg' : preview ? 'pos' : ''}>{rf(preview && rObtenu(preview))}</b></span>
-      <span>R sans BE <b className={preview && (rSansBe(preview) ?? 0) < 0 ? 'neg' : preview ? 'pos' : ''}>{rf(preview && rSansBe(preview))}</b></span>
+      {d.outcome === 'BE' && <span>R sans BE <b className={preview && (rSansBe(preview) ?? 0) < 0 ? 'neg' : preview ? 'pos' : ''}>{rf(preview && rSansBe(preview))}</b></span>}
     </div>}
 
-    {journal && missing.length === 0 && (later.length === 0
-      ? <p className="blanks done">Rien à compléter.</p>
-      : (
-        <p className="blanks">
-          <span className="blanks-lead">À compléter plus tard ({later.length}) :</span>{' '}
-          {later.map((m, i) => <span key={m.key}>{i > 0 && ', '}<button type="button" className="link blank-link" onClick={() => focusField(m.key)}>{m.label}</button></span>)}
-        </p>
-      ))}
+    {journal && missing.length === 0 && later.length > 0 && (
+      <p className="blanks">
+        <span className="blanks-lead">À compléter plus tard ({later.length}) :</span>{' '}
+        <Named items={later} className="blank-link" onPick={focusField} />
+      </p>
+    )}
 
-    {!journal && fields.length > 0 && missing.length === 0 && (
-      optionalBlanks.length === 0
-        ? <p className="blanks done">Tous les critères sont renseignés.</p>
-        : (
-          <p className="blanks">
-            <span className="blanks-lead">Laissé{optionalBlanks.length > 1 ? 's' : ''} vide{optionalBlanks.length > 1 ? 's' : ''} ({optionalBlanks.length}) :</span>{' '}
-            {optionalBlanks.slice(0, SHOWN_BLANKS).map((f, i) => (
-              <span key={f.id}>{i > 0 && ', '}<button type="button" className="link blank-link" onClick={() => focusField(f.id)}>{f.label}</button></span>
-            ))}
-            {optionalBlanks.length > SHOWN_BLANKS && <> et {optionalBlanks.length - SHOWN_BLANKS} autre{optionalBlanks.length - SHOWN_BLANKS > 1 ? 's' : ''}, marqués d'un anneau vide.</>}
-          </p>
-        )
+    {/* Quelques oublis : on les nomme. Beaucoup de vides : leur nombre suffit, les anneaux les montrent. */}
+    {!journal && missing.length === 0 && optionalBlanks.length > 0 && (
+      <p className="blanks">
+        {optionalBlanks.length > SHOWN_BLANKS
+          ? `${optionalBlanks.length} critères laissés vides`
+          : <>
+              <span className="blanks-lead">Laissé{optionalBlanks.length > 1 ? 's' : ''} vide{optionalBlanks.length > 1 ? 's' : ''} :</span>{' '}
+              <Named items={optionalBlanks.map(f => ({ key: f.id, label: f.label }))} className="blank-link" onPick={focusField} />
+            </>}
+      </p>
     )}
     {missing.length > 0 && (
       <p className="error" role="alert">
         Pour enregistrer, il manque :{' '}
-        {missing.map((m, i) => (
-          <span key={m.key}>{i > 0 && ', '}<button type="button" className="link err-link" onClick={() => focusField(m.key)}>{m.label}</button></span>
-        ))}
+        <Named items={missing} className="err-link" onPick={focusField} />
       </p>
     )}
     {failure && <p className="error" role="alert">{failure}</p>}
-
-    {lastTrade && !editing && (() => {
-      const r = rObtenu(lastTrade)
-      return <p className="last-trade muted small">Dernier trade saisi : {dateFr(lastTrade.trade_date)} · {lastTrade.direction}{!journal && ` · ${lastTrade.outcome}`}{r === null ? '' : <> · <b className={r < 0 ? 'neg' : r > 0 ? 'pos' : ''}>{rf(r)}</b></>}</p>
-    })()}
 
     <button className="primary submit" disabled={busy}>
       {busy ? 'Enregistrement…' : editing ? `Enregistrer le n° ${editingNo} · ${dateFr(editing.trade_date).slice(0, 5)}` : `Ajouter à « ${sessionName} »`}
     </button>
     {editing && <button type="button" className="link cancel-edit" onClick={cancel}>{armed ? 'Abandonner les changements' : 'Annuler la modification'}</button>}
     {armed && <p className="warn cancel-warn" role="alert">Tes changements ne sont pas enregistrés. Appuie encore pour les abandonner.</p>}
-    <p className="hint">
-      <kbd>Ctrl</kbd> + <kbd>Entrée</kbd> {editing ? 'enregistre' : 'ajoute le trade'}{editing && <> · <kbd>Échap</kbd> annule</>}<br />
-      Sur une pastille : flèches pour parcourir, lettre ou chiffre affiché pour cocher
-      {fields.some(f => (f.type === 'select' || f.type === 'multiselect') && isGrouped(f.options)) && <><br />Dans une grille : numéro de la ligne, puis de la colonne</>}
-    </p>
+    <details className="hint">
+      <summary>Raccourcis clavier</summary>
+      <p>
+        <kbd>Ctrl</kbd> + <kbd>Entrée</kbd> {editing ? 'enregistre' : 'ajoute le trade'}{editing && <> · <kbd>Échap</kbd> annule</>}<br />
+        Sur une pastille : flèches pour parcourir, lettre ou chiffre affiché pour cocher
+        {fields.some(isMatrix) && <><br />Dans une grille : numéro de la ligne, puis de la colonne</>}
+      </p>
+    </details>
   </>
 
   return (
@@ -461,17 +462,18 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
 }
 
 // Intitulé relié à son groupe de pastilles ou à son champ, pour les lecteurs d'écran.
-function Group({ label, fieldKey, invalid, wide, blank, children }: {
+function Group({ label, fieldKey, invalid, wide, weight, blank, children }: {
   label: string
   fieldKey: string
   invalid?: boolean
   wide?: boolean
+  weight?: number   // part de la rangée : un critère à douze pastilles s'élargit plus qu'un Oui / Non
   blank?: boolean   // critère sans réponse : anneau vide ; avec réponse : point cobalt
   children: ReactNode | ((labelId: string) => ReactNode)
 }) {
   const id = useId()
   return (
-    <div className={'fld' + (wide ? ' wide' : '') + (invalid ? ' invalid' : '') + (blank === undefined ? '' : blank ? ' blank' : ' answered')} role="group" aria-labelledby={id} data-field={fieldKey}>
+    <div className={'fld' + (wide ? ' wide' : '') + (invalid ? ' invalid' : '') + (blank === undefined ? '' : blank ? ' blank' : ' answered')} role="group" aria-labelledby={id} data-field={fieldKey} style={weight && !wide ? { flexGrow: weight } : undefined}>
       <span id={id}>
         {blank !== undefined && <span className="fld-mark" aria-hidden="true" />}
         {label}

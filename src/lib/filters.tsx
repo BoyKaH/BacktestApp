@@ -59,15 +59,18 @@ export function useTradeFilters() {
     return trades.filter(t => (!from || t.trade_date >= from) && (!to || t.trade_date <= to))
   }, [trades, f])
 
-  // Critères : OU entre les valeurs d'un même critère, ET entre critères.
-  const filtered = useMemo(() => {
-    const active = Object.entries(f.criteria ?? {}).filter(([, v]) => v.length)
-      .map(([k, v]) => [dims.find(d => d.key === k), new Set(v)] as const).filter(([d]) => d)
-    if (!active.length) return inPeriod
-    return inPeriod.filter(t => active.every(([d, set]) => d!.values(t).some(v => set.has(v))))
-  }, [inPeriod, f.criteria, dims])
+  const filtered = useMemo(() => applyCriteria(inPeriod, f.criteria, dims), [inPeriod, f.criteria, dims])
 
   return { f, setF, sessionIds, trades: filtered, totalInPeriod: inPeriod.length, periodTrades: inPeriod, dims, fields, loading: loading || !sessionsLoaded, error }
+}
+
+// Critères : OU entre les valeurs d'un même critère, ET entre critères.
+// `skip` : un critère à ignorer (celui qu'on compare, pour en voir toutes les valeurs).
+export function applyCriteria(trades: Trade[], criteria: Filters['criteria'], dims: Dimension[], skip?: string): Trade[] {
+  const active = Object.entries(criteria ?? {}).filter(([k, v]) => v.length && k !== skip)
+    .map(([k, v]) => [dims.find(d => d.key === k), new Set(v)] as const).filter(([d]) => d)
+  if (!active.length) return trades
+  return trades.filter(t => active.every(([d, set]) => d!.values(t).some(v => set.has(v))))
 }
 
 export function FiltersBar({ f, setF, sessionIds, dims, trades, totalInPeriod, periodTrades }: Pick<ReturnType<typeof useTradeFilters>, 'f' | 'setF' | 'sessionIds' | 'dims' | 'trades' | 'totalInPeriod' | 'periodTrades'>) {
@@ -79,11 +82,15 @@ export function FiltersBar({ f, setF, sessionIds, dims, trades, totalInPeriod, p
   }
   // Téléphone : les filtres sont repliés pour que les chiffres arrivent tout de suite.
   const [unfolded, setUnfolded] = useState(false)
+  const active = Object.entries(f.criteria ?? {}).flatMap(([k, v]) => {
+    const d = v.length ? dims.find(x => x.key === k) : undefined
+    return d ? [`${d.label} : ${v.join(', ')}`] : []
+  })
   return (
     <div className={'filters' + (unfolded ? ' unfolded' : '')}>
       <button type="button" className="filters-toggle" aria-expanded={unfolded} onClick={() => setUnfolded(!unfolded)}>
         {unfolded ? 'Masquer les filtres' : 'Filtres'}
-        {!unfolded && <span className="muted"> · {sessionIds.length} session{sessionIds.length > 1 ? 's' : ''} · {{ all: 'tout', '30': '30 j', '90': '90 j', '365': '1 an', custom: 'dates choisies' }[f.range]}{f.mode === 'sansbe' ? ' · sans BE' : ''}</span>}
+        {!unfolded && <span className="muted"> · {sessionIds.length} session{sessionIds.length > 1 ? 's' : ''} · {{ all: 'tout', '30': '30 j', '90': '90 j', '365': '1 an', custom: 'dates choisies' }[f.range]}{f.mode === 'sansbe' ? ' · sans BE' : ''}{active.map(a => ' · ' + a).join('')}</span>}
       </button>
       <div className="filter-group">
         <span className="muted small">Sessions</span>

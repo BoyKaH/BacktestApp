@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { editKey, hasEditDraft, writeDraft } from '../lib/drafts'
 import { byTradeOrder, createTrade, deleteTrade, listFields, listTrades, peekFields, peekTrades, primeTrades, updateTrade, type TradeInput } from '../lib/api'
 import { useSessions } from '../lib/activeSession'
 import type { Field, Trade } from '../lib/types'
@@ -25,6 +26,7 @@ export function SaisiePage() {
   const [trades, setTrades] = useState<Trade[]>(() => peekTrades(ids) ?? [])
   const [loaded, setLoaded] = useState(() => Boolean(peekFields() && peekTrades(ids)))
   const [editing, setEditing] = useState<Trade | null>(null)
+  const [dropping, setDropping] = useState<string | null>(null)   // modification laissée en plan : abandon demandé une fois
   const [focusKey, setFocusKey] = useState<string | null>(null)
   const [onlyTodo, setOnlyTodo] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -108,6 +110,7 @@ export function SaisiePage() {
   const obsNo = editIndex >= 0 ? editIndex + 1 : trades.length + 1
   const todo = journal ? trades.filter(t => missingOf(t, visibleFields).length > 0).length : 0
   const todoOnly = onlyTodo && todo > 0
+  const pending = trades.filter(t => t.id !== editing?.id && hasEditDraft(t))
   // « Où j'en étais » : le dernier trade saisi, quelle que soit sa date.
   const here = trades.filter(t => t.session_id === session.id)
   const lastEntered = here.reduce<Trade | null>((a, t) => (!a || t.created_at > a.created_at ? t : a), null)
@@ -208,7 +211,6 @@ export function SaisiePage() {
           <h1 className="obs-title">
             {editing ? 'Modification · ' : ''}{Obs} <span className="obs-no">n° {loaded ? <Roll value={String(obsNo)} /> : '…'}</span>
           </h1>
-          <p className="obs-session">{journal && 'Journal · '}{session.name}</p>
           {!journal && lastEntered && (
             <p className="resume">
               Tu en étais {lastEntered.contract && <>sur <b className="num">{lastEntered.contract}</b>, </>}
@@ -233,6 +235,18 @@ export function SaisiePage() {
       )}
 
       {error && <p className="error" role="alert">{error}</p>}
+
+      {pending.map(t => (
+        <p key={t.id} className="draft-note">
+          Modification non enregistrée : {obs} n° {trades.indexOf(t) + 1} du {dateFr(t.trade_date)}
+          <button type="button" className="link" onClick={() => { setDropping(null); startEdit(t, null) }}>Reprendre</button>
+          <button type="button" className="link" onClick={() => {
+            if (dropping !== t.id) return setDropping(t.id)
+            writeDraft(editKey(t.id), null)
+            setDropping(null)
+          }}>{dropping === t.id ? 'Confirmer l’abandon' : 'Abandonner'}</button>
+        </p>
+      ))}
 
       <TradeForm fields={visibleFields} sessionId={session.id} sessionName={session.name}
         lastTrade={lastEntered} contracts={contracts} editingNo={editIndex >= 0 ? editIndex + 1 : null}

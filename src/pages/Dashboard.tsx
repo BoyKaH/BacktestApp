@@ -7,11 +7,14 @@ import { InfoIcon } from '../components/Icons'
 import { PageHead } from '../components/PageHead'
 import { EmptyState } from '../components/EmptyState'
 import { dateFr, nf, pct, rf, tone } from '../lib/format'
+import { Compare } from '../components/Compare'
+import { useMode } from '../lib/mode'
 
 
 export function DashboardPage() {
   const { f, setF, sessionIds, trades: filtered, totalInPeriod, periodTrades, dims, loading, error } = useTradeFilters()
   const s = useMemo(() => computeStats(filtered, f.mode), [filtered, f.mode])
+  const journal = useMode() === 'journal'
   // Pendant le chargement, on n'affiche pas des zéros calculés sur une liste vide.
   const wait = loading && filtered.length === 0
 
@@ -54,6 +57,8 @@ export function DashboardPage() {
             {!wait && <span className="kpi-note">n = {s.counted}</span>}
           </Kpi>
         </dl>
+
+        {journal && <Compare dims={dims} periodTrades={periodTrades} criteria={f.criteria} mode={f.mode} />}
 
         <div className="charts">
           <Card title="Courbe d'équité" info="R cumulé, trade après trade, dans l'ordre chronologique." wide>

@@ -156,7 +156,9 @@ function ByCriterion({ dims, trades, mode, minN, onMin }: { dims: Dimension[]; t
       </div>
       <p className="muted small">
         {dim.multi && 'Choix multiples : un trade compte dans chaque valeur cochée, donc les lignes se recoupent. '}
-        Les lignes grisées ont moins de {minN} trades résolus : trop peu pour tracer leur barre. Après l'expectancy, l'intervalle de confiance à 95 % : plus il est large, moins le chiffre est fiable. Le nombre entre parenthèses compte les trades non résolus.
+        {groups.some(g => g.stats.counted < minN) && `Les lignes grisées ont moins de ${minN} trades résolus : trop peu pour tracer leur barre. `}
+        Après l'expectancy, l'intervalle de confiance à 95 % : plus il est large, moins le chiffre est fiable.
+        {groups.some(g => g.stats.total > g.stats.counted) && ' Le nombre entre parenthèses compte les trades non résolus.'}
       </p>
     </>
   )
@@ -310,16 +312,22 @@ function Gestion({ trades }: { trades: Trade[] }) {
       <div className="blocks">
         <Card title="Gagnants : ce que tu laisses" info="Sur les trades TP avec un R max. R laissé = R max − R target. Efficacité de sortie = R target ÷ R max (100 % = sortie au plus haut).">
           <Row label="Trades TP" value={String(m.tpCount)} />
-          {m.avgRMaxWinners === null && <p className="muted small">Aucun TP avec un R max : rien à mesurer.</p>}
-          <Row label="R max moyen des gagnants" value={rf(m.avgRMaxWinners)} />
-          <Row label="R laissé sur la table (moyenne)" value={rf(m.avgLeftOnTable)} />
-          <Row label="Efficacité de sortie" value={pct(m.exitEfficiency)} />
+          {m.avgRMaxWinners === null
+            ? <p className="muted small">Aucun TP avec un R max : rien à mesurer.</p>
+            : <>
+                <Row label="R max moyen des gagnants" value={rf(m.avgRMaxWinners)} />
+                <Row label="R laissé sur la table (moyenne)" value={rf(m.avgLeftOnTable)} />
+                <Row label="Efficacité de sortie" value={pct(m.exitEfficiency)} />
+              </>}
         </Card>
         <Card title="Perdants : jusqu'où ils sont allés" info="Sur les trades SL avec un R max. Un SL qui est d'abord allé à +1 R ou plus aurait pu être protégé par un BE à 1 R.">
           <Row label="Trades SL" value={String(m.slCount)} />
-          {m.avgRMaxLosers === null && <p className="muted small">Aucun SL avec un R max : rien à mesurer.</p>}
-          <Row label="R max moyen avant le SL" value={rf(m.avgRMaxLosers)} />
-          <Row label="SL passés par +1 R avant" value={m.losersWithRMax ? `${m.losersReached1R} / ${m.losersWithRMax} (${pct(m.losersReached1R / m.losersWithRMax)})` : '—'} />
+          {m.avgRMaxLosers === null
+            ? <p className="muted small">Aucun SL avec un R max : rien à mesurer.</p>
+            : <>
+                <Row label="R max moyen avant le SL" value={rf(m.avgRMaxLosers)} />
+                <Row label="SL passés par +1 R avant" value={m.losersWithRMax ? `${m.losersReached1R} / ${m.losersWithRMax} (${pct(m.losersReached1R / m.losersWithRMax)})` : '—'} />
+              </>}
         </Card>
         <Card title="Bilan de tes BE" info="Compare chaque BE à son « issue sans BE ». Un BE qui serait parti au SL t'a sauvé 1 R ; un BE qui serait allé au TP t'a coûté le R target. Effet net = R avec BE − R sans BE.">
           <Row label="Trades BE" value={String(m.beCount)} />
