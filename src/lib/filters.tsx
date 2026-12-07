@@ -75,8 +75,14 @@ export function FiltersBar({ f, setF, sessionIds, dims, trades, totalInPeriod, p
     const next = sessionIds.includes(id) ? sessionIds.filter(x => x !== id) : [...sessionIds, id]
     setF({ ...f, sessionIds: next.length ? next : sessionIds })
   }
+  // Téléphone : les filtres sont repliés pour que les chiffres arrivent tout de suite.
+  const [unfolded, setUnfolded] = useState(false)
   return (
-    <div className="filters">
+    <div className={'filters' + (unfolded ? ' unfolded' : '')}>
+      <button type="button" className="filters-toggle" aria-expanded={unfolded} onClick={() => setUnfolded(!unfolded)}>
+        {unfolded ? 'Masquer les filtres' : 'Filtres'}
+        {!unfolded && <span className="muted"> · {sessionIds.length} session{sessionIds.length > 1 ? 's' : ''} · {{ all: 'tout', '30': '30 j', '90': '90 j', '365': '1 an', custom: 'dates choisies' }[f.range]}{f.mode === 'sansbe' ? ' · sans BE' : ''}</span>}
+      </button>
       <div className="filter-group">
         <span className="muted small">Sessions</span>
         <div className="chips">

@@ -221,7 +221,9 @@ Badges de la ligne d'une colonne dans Colonnes, un sens par couleur : cobalt ple
 
 Le Contexte commence par une rangée de base en grille (date 150px, heure 110px, sens, liens), puis le registre des critères : colonnes CSS de 290px (écart 32px), chaque critère insécable et ouvert par un filet doux (10px au-dessus du libellé, 8px jusqu'aux pastilles, 18px avant le filet suivant). Un critère en matrice coupe les colonnes et passe en pleine largeur (`column-span: all`) à sa place dans l'ordre : les critères qui le précèdent se répartissent au-dessus, les suivants en dessous. Toutes les options sont visibles ; rien n'est replié.
 
-Points de rupture de la Saisie : à 1100px le Résultat passe à 300px et les liens descendent sur leur propre ligne ; à 900px la gouttière se resserre, les mesures passent en grille 2 × 2 sans filets, la barre supérieure n'est plus collante et le Résultat colle à 12px ; sous 720px le Résultat s'empile sous le Contexte. Le mobile n'est pas tranché.
+Points de rupture de la Saisie : à 1100px le Résultat passe à 300px et les liens descendent sur leur propre ligne ; à 900px la gouttière se resserre, les mesures passent en grille 2 × 2 sans filets, la barre supérieure n'est plus collante et le Résultat colle à 12px ; sous 720px le Résultat s'empile sous le Contexte. 
+
+**Téléphone (sous 720px, pensé pour le Journal).** Barre du haut sur une ligne : carnet, session, réglages (le nom de l'app disparaît). Les pages passent en onglets fixes en bas. Cibles de 44px, champs en 16px, aides clavier masquées. Le bouton d'enregistrement reste fixé au-dessus des onglets. Chaque trade est une carte (n°, date, heure, sens, issue, R) avec « Détails » pour le reste. Les filtres du Dashboard sont repliés. Sans carnet déjà choisi, un téléphone ouvre le Journal.
 
 ### Named Rules
 **The Always-In-Reach Rule.** Le panneau Résultat et son bouton d'enregistrement restent visibles à côté du formulaire jusqu'à 720px.

@@ -8,7 +8,12 @@ export const MODE_LABEL: Record<Mode, string> = { backtest: 'Backtest', journal:
 
 const KEY = 'backtestapp.mode'
 function read(): Mode {
-  try { return localStorage.getItem(KEY) === 'journal' ? 'journal' : 'backtest' } catch { return 'backtest' }
+  // Sans choix enregistré, un téléphone ouvre le journal : le backtest se fait sur ordinateur.
+  const first: Mode = typeof window !== 'undefined' && window.matchMedia('(max-width: 720px)').matches ? 'journal' : 'backtest'
+  try {
+    const saved = localStorage.getItem(KEY)
+    return saved === 'journal' || saved === 'backtest' ? saved : first
+  } catch { return first }
 }
 
 let current: Mode = read()

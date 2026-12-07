@@ -603,3 +603,74 @@ html { background-image: var(--grain); }
 /* Carnet « Journal » : la coque passe en vert foncé. Seule la coque change : les couleurs de résultat gardent leur sens. */
 :root[data-notebook=journal] { --ink: #153a2c; --ink-2: #235442; --on-ink-muted: #b5d0c3; }
 .page-book { font-weight: 600; color: var(--text); }
+/* ── Téléphone ──────────────────────────────────────────────────── */
+/* Pensé pour le journal, noté au doigt : onglets sous le pouce, cibles de 44px,
+   texte de saisie à 16px (sinon l'iPhone zoome), bouton d'enregistrement toujours là. */
+.more-btn, .filters-toggle { display: none; }
+@media (max-width: 720px), (max-height: 500px) and (pointer: coarse) {
+  :root { --tabbar-h: calc(56px + env(safe-area-inset-bottom, 0px)); }
+  .app { padding-bottom: var(--tabbar-h); }
+  html { scroll-padding-bottom: calc(var(--tabbar-h) + 72px); }   /* le champ visé ne se cache pas sous les barres */
+
+  /* Barre du haut : carnet, session, réglages sur une ligne. */
+  .topbar { flex-wrap: nowrap; gap: 8px; padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top, 0px)); position: static; }
+  .brand { display: none; }
+  .topbar-right { flex: 1; min-width: 0; margin-left: 0; flex-wrap: nowrap; justify-content: flex-end; gap: 4px; }
+  .session-picker { flex: 1; min-width: 0; }
+  .topbar select { width: 100%; max-width: none; min-height: 44px; font-size: 16px; }
+  .topbar .mode-seg button { min-height: 40px; }
+  .topbar .settings-btn { width: 44px; height: 44px; padding: 13px; }
+
+  /* Pages : en bas, sous le pouce. */
+  .topbar nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; flex-wrap: nowrap; gap: 4px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--ink); box-shadow: 0 -1px 0 rgba(0, 0, 0, .22); }
+  .topbar nav a { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 2px; font-size: 13px; }
+  .nav-puck { display: none; }
+  .topbar nav.has-puck a.active { background: var(--ink-2); font-weight: 600; }
+
+  /* Cibles tactiles et champs. */
+  input:not([type=checkbox]), select, textarea { font-size: 16px; min-height: 44px; }
+  button:not(.info-btn):not(.link):not(.th-btn) { min-height: 44px; }
+  .chip { min-height: 44px; padding: 8px 14px; font-size: 14px; }
+  input[type=checkbox] { width: 22px; height: 22px; }
+  .info-btn { width: 40px; height: 40px; padding: 12px; margin: -8px -8px -8px 0; }
+  .chip-row-label { top: 14px; }
+  .chip kbd, .hint, .handle { display: none; }   /* pas de clavier ni de glisser-déposer au doigt */
+
+  /* Saisie : en-tête ramassé, enregistrement toujours à portée. */
+  .obs-no { font-size: 28px; }
+  .measures { gap: 8px 12px; }
+  .measures dd { font-size: 15px; }
+  .measures .meas-ci { display: block; }
+  .saisie { padding-bottom: 80px; }
+  .resultat .submit { position: fixed; left: 12px; right: 12px; bottom: calc(var(--tabbar-h) + 8px); z-index: 12; min-height: 48px; font-size: 16px; box-shadow: var(--shadow); }
+  .reused { margin-left: 0; }
+  .blanks .link.blank-link, .error .link.err-link { padding: 10px 2px; }
+
+  /* Tableau des trades : une carte par trade, le détail à la demande. */
+  .observations .table-wrap { overflow: visible; padding: 0; background: none; border: none; box-shadow: none; }
+  .observations .trades, .observations .trades tbody { display: block; width: 100%; }
+  .observations .trades thead { display: none; }
+  .observations .trades tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; padding: 12px; margin-bottom: 8px; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; }
+  .observations .trades td { display: block; position: static; padding: 0; border: none; min-width: 0; max-width: none; background: none; white-space: normal; }
+  .observations .trades .num-col { order: 0; width: auto; }
+  .observations .trades .num-col::before { content: 'n° '; }
+  .observations .trades .c-date { order: 1; }
+  .observations .trades .c-time { order: 2; }
+  .observations .trades .c-dir { order: 3; font-weight: 600; }
+  .observations .trades .c-out { order: 4; }
+  .observations .trades .c-r { order: 5; margin-left: auto; font-size: 17px; }
+  .observations .trades .opt { display: none; }
+  .observations .trades tr.open td.opt:not(:empty) { order: 6; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; flex-basis: 100%; padding-top: 8px; text-align: left; }
+  .observations .trades tr.open td.opt:not(:empty)::before { content: attr(data-label); color: var(--muted); font-family: system-ui, sans-serif; font-weight: 400; }
+  .observations .trades .links a { margin-right: 12px; }
+  .observations .trades .actions-col { order: 7; flex-basis: 100%; width: auto; padding-top: 10px; }
+  .observations .row-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .observations .more-btn { display: inline-flex; align-items: center; margin-right: auto; }
+  .observations .row-actions .icon { width: 48px; display: grid; place-items: center; }
+  .observations .row-actions .icon svg { width: 18px; height: 18px; }
+
+  /* Dashboard : filtres repliés. */
+  .filters-toggle { display: block; width: 100%; text-align: left; }
+  .filters:not(.unfolded) > :not(.filters-toggle) { display: none; }
+}
