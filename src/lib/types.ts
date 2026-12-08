@@ -14,6 +14,10 @@ export interface Session {
   description: string | null
   archived: boolean
   created_at: string
+  /** Backtest : où l'on s'est arrêté sur les charts (heure de New York). Absents tant que les colonnes n'existent pas en base. */
+  resume_date?: string | null
+  resume_time?: string | null
+  resume_note?: string | null
 }
 
 export interface Field {

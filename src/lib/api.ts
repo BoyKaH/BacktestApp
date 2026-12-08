@@ -45,7 +45,7 @@ export async function listSessions(): Promise<Session[]> {
 export async function createSession(name: string, description: string | null): Promise<Session> {
   return check(await supabase.from('sessions').insert({ name, description, mode: getMode() }).select().single())
 }
-export async function updateSession(id: string, patch: Partial<Pick<Session, 'name' | 'description' | 'archived'>>) {
+export async function updateSession(id: string, patch: Partial<Pick<Session, 'name' | 'description' | 'archived' | 'resume_date' | 'resume_time' | 'resume_note'>>) {
   check(await supabase.from('sessions').update(patch).eq('id', id))
 }
 export async function deleteSession(id: string) {
