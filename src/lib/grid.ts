@@ -11,6 +11,9 @@ export function splitTag(v: string, tags: string[]): [string, string | null] {
 }
 export const withTag = (base: string, tag: string | null) => (tag ? base + TAG_SEP + tag : base)
 
+/** Valeurs qui n'ont pas de timeframe (niveaux horaires, « Aucune »…) : proposées hors grille par défaut. */
+export const NOT_A_TYPE = /^(n\/?a|aucun|aucune|autre|nwog|ndog|rth gap|opening price|midnight)\b/i
+
 export const inGrid = (o: string) => o.includes(SEP)
 export const rowOf = (o: string) => o.slice(0, o.indexOf(SEP))
 export const colOf = (o: string) => o.slice(o.indexOf(SEP) + SEP.length)

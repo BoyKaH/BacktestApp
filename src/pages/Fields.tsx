@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { copyFieldsFrom, createField, deleteField, listAllCustom, listFields, loadTemplate, renameOptionsInTrades, rewriteTrades, updateField } from '../lib/api'
+import { copyFieldsFrom, createField, deleteField, listAllCustom, listAllFields, listFields, loadTemplate, renameOptionsInTrades, rewriteCount, rewriteTrades, updateField } from '../lib/api'
 import { DownIcon, GripIcon, LeftIcon, RightIcon, UpIcon, XIcon } from '../components/Icons'
 import { PageHead } from '../components/PageHead'
 import { useConfirm } from '../components/Confirm'
+import { short } from '../components/ValueInput'
 import { explain } from '../lib/errors'
-import { cell, colOf, gridOptions, inGrid, isGrouped, parseGrid, plain, rowOf, SEP, TAG_SEP, type Grid } from '../lib/grid'
+import { cell, colOf, gridOptions, inGrid, isGrouped, NOT_A_TYPE, parseGrid, plain, rowOf, SEP, TAG_SEP, type Grid } from '../lib/grid'
 import { nTrades } from '../lib/format'
-import { addList, allLists, copyLinks, deleteList, linkable, linkedTo, listLabel, renameList, setTag, saveList, setLink, sortByList, usedIn, useLists, useTimeframes, type LinkKey, type ListDef, type ListKey, type Store } from '../lib/lists'
+import { addList, allLists, copyLinks, deleteList, linkable, linkedTo, listLabel, renameList, reloadLists, setTag, saveList, setLink, sortByList, tagsOf, usedIn, useLists, useListsStatus, useTimeframes, type LinkKey, type ListDef, type ListKey, type Store } from '../lib/lists'
 import { useMode, getMode } from '../lib/mode'
+import { scrollBehavior } from '../lib/motion'
 import { FIELD_TYPE_LABELS, type CustomValue, type Field, type FieldType } from '../lib/types'
 
 const hasOptions = (t: FieldType) => t === 'select' || t === 'multiselect'
@@ -21,6 +23,10 @@ export function FieldsPage() {
   // Liste survolée dans le panneau : ses colonnes s'éclairent dans la liste de gauche.
   const [hlList, setHlList] = useState<ListKey | null>(null)
   const lists = useLists()
+  const listsStatus = useListsStatus()
+  // Colonnes des deux carnets : les listes sont communes, leurs avertissements aussi.
+  const [everywhere, setEverywhere] = useState<Field[]>([])
+  const seenRewrites = useRef<number | null>(null)
   const journal = useMode() === 'journal'
   // Valeurs saisies dans tous les trades : de quoi dire, avant de retirer ou de convertir, combien de trades sont touchés.
   const [customs, setCustoms] = useState<Custom[] | null>(null)
@@ -31,9 +37,12 @@ export function FieldsPage() {
   const inFlight = useRef(0)
 
   const reload = useCallback(async () => {
-    const [f, c] = await Promise.all([listFields(), listAllCustom()])
+    // Les trades ne sont relus qu'à l'ouverture et après une réécriture.
+    const v = rewriteCount()
+    const [f, all, c] = await Promise.all([listFields(), listAllFields(), seenRewrites.current === v ? null : listAllCustom()])
     setFields(f)
-    setCustoms(c)
+    setEverywhere(all)
+    if (c) { setCustoms(c); seenRewrites.current = v }
     setLoading(false)
   }, [])
   useEffect(() => { reload().catch(e => setError(explain('charger les colonnes', e))) }, [reload])
@@ -78,6 +87,8 @@ export function FieldsPage() {
   }
 
   const nextPosition = fields.reduce((m, f) => Math.max(m, f.position), -1) + 1
+  const otherBook = (f: Field) => (f as Field & { mode?: string }).mode !== getMode()
+  const allFields = [...fields, ...everywhere.filter(otherBook)]
 
   return (
     <div className="page fields-page">
@@ -93,6 +104,11 @@ export function FieldsPage() {
             : 'Les champs de base (date, heure, sens, liens TradingView, R target, issue, issue sans BE, R max, commentaire) sont toujours présents, car ils servent aux stats.'}
         </p>
       </details>
+      <button type="button" className="link to-lists" onClick={() => {
+        const h = document.getElementById('shared-lists-title')
+        h?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
+        h?.focus({ preventScroll: true })
+      }}>Aller aux listes communes</button>
       {error && <p className="error" role="alert">{error}</p>}
       {failure && <p className="error" role="alert">{failure.msg} <button className="link" onClick={failure.retry}>Réessayer</button></p>}
 
@@ -125,7 +141,7 @@ export function FieldsPage() {
                 <span className="item-title">{f.label}</span>
                 <span className="badge">{FIELD_TYPE_LABELS[f.type]}</span>
                 {hasOptions(f.type) && <span className="muted small">{f.options.length} valeur{f.options.length > 1 ? 's' : ''}</span>}
-                {listsOf(f, lists).map(k => <span key={k} className="badge list-badge" title={`Valeurs reliées à la liste commune « ${listLabel(lists, k)} »`}>{listLabel(lists, k)}</span>)}
+                {listsOf(f, lists).map(k => <span key={k} className="badge list-badge" title={lists.tags[f.id] === k && lists.links[f.id] !== k ? `Liste « ${listLabel(lists, k)} » ajoutée en plus sur chaque valeur` : `Valeurs reliées à la liste commune « ${listLabel(lists, k)} »`}>{listLabel(lists, k)}</span>)}
                 {f.required && <span className="badge req-badge">{getMode() === 'journal' ? 'à remplir' : 'obligatoire'}</span>}
                 {!f.active && <span className="badge be-badge">masquée</span>}
                 <span className={'chev' + (openId === f.id ? ' open' : '')} aria-hidden="true"><DownIcon /></span>
@@ -147,12 +163,16 @@ export function FieldsPage() {
 
 
       <aside className="shared-lists" aria-labelledby="shared-lists-title">
-        <h2 id="shared-lists-title" className="sec-title">Listes communes</h2>
-        <p className="muted small lede">Une valeur modifiée ici l'est dans toutes les colonnes reliées et dans les trades déjà saisis.</p>
-        <div className="list">
-          {allLists(lists).map(l => <SharedListCard key={l.key} list={l} fields={fields} run={run} onHighlight={setHlList} />)}
-        </div>
-        <NewList run={run} />
+        <h2 id="shared-lists-title" className="sec-title" tabIndex={-1}>Listes communes</h2>
+        <p className="muted small lede">Communes au Backtest et au Journal. Un renommage ici suit dans les colonnes reliées et dans les trades déjà saisis.</p>
+        {listsStatus === 'error' && <p className="error" role="alert">Impossible de charger tes listes communes. Vérifie ta connexion internet, puis <button type="button" className="link" onClick={() => void reloadLists()}>réessaie</button>.</p>}
+        {listsStatus === 'loading' && <p className="muted small">Chargement des listes…</p>}
+        {listsStatus === 'ready' && <>
+          <div className="list">
+            {allLists(lists).map(l => <SharedListCard key={l.key} list={l} fields={allFields} usage={customs} run={run} onHighlight={setHlList} />)}
+          </div>
+          <NewList run={run} />
+        </>}
       </aside>
 
       <div className="fields-new">
@@ -181,7 +201,7 @@ function NewList({ run }: { run: Run }) {
     <form className="row-form new-list" onSubmit={submit}>
       <input className="grow" value={label} onChange={e => setLabel(e.target.value)} placeholder="Nom de la nouvelle liste" aria-label="Nom de la nouvelle liste commune" />
       <button type="submit" disabled={!label.trim()}>Créer la liste</button>
-      {err && <span className="small" style={{ color: "var(--neg)" }} role="alert">{err}</span>}
+      {err && <span className="field-msg neg" role="alert">{err}</span>}
     </form>
   )
 }
@@ -213,20 +233,39 @@ function linkCandidates(fields: Field[], s: Store, key: ListKey) {
     .slice(0, 3)
 }
 
-function SharedListCard({ list, fields, run, onHighlight }: { list: ListDef; fields: Field[]; run: Run; onHighlight: (k: ListKey | null) => void }) {
+/** Nom d'une colonne ; celle de l'autre carnet le dit. */
+function named(f: Field) {
+  const mode = (f as Field & { mode?: string }).mode
+  return mode && mode !== getMode() ? `${f.label} (${mode === 'journal' ? 'Journal' : 'Backtest'})` : f.label
+}
+const quoted = (fields: Field[]) => fields.map(f => `« ${named(f)} »`).join(', ')
+
+/** Trades dont une des colonnes porte une de ces précisions. */
+const tradesPrecised = (customs: Custom[] | null, fields: Field[], tags: string[]) =>
+  (customs ?? []).filter(c => fields.some(f => strs(c[f.id]).some(v => tags.some(t => v.endsWith(TAG_SEP + t))))).length
+
+function SharedListCard({ list, fields, usage, run, onHighlight }: { list: ListDef; fields: Field[]; usage: Custom[] | null; run: Run; onHighlight: (k: ListKey | null) => void }) {
   const s = useLists()
   const values = s.lists[list.key] ?? []
   const [open, setOpen] = useState(false)
-  const users = [...linkedTo(fields, s, list.key), ...fields.filter(f => s.tags[f.id] === list.key && s.links[f.id] !== list.key)]
-  const candidates = users.length ? [] : linkCandidates(fields, s, list.key)
+  const linkedFields = linkedTo(fields, s, list.key)
+  const precised = fields.filter(f => s.tags[f.id] === list.key && s.links[f.id] !== list.key && hasOptions(f.type))
+  const users = [...new Set([...linkedFields, ...precised])]
+  const candidates = users.length ? [] : linkCandidates(fields.filter(f => named(f) === f.label), s, list.key)
+
+  const hadTag = tradesPrecised(usage, precised, values)
 
   const [confirm, confirmBox] = useConfirm()
   const onChange: OnValues = (next, _exclusive, renames = {}) => {
     const removed = values.filter(t => !next.includes(t) && !(t in renames))
-    const save = () => run(() => saveList(list.key, next, renames, removed), { what: `enregistrer la liste « ${list.label} »` })
+    const save = () => run(() => saveList(list.key, next, renames, removed, values), { what: `enregistrer la liste « ${list.label} »` })
     const warnings = removed.flatMap(t => {
+      const out: string[] = []
       const using = usedIn(fields, s, list.key, t)
-      return using.length ? [`Retirer « ${t} » de la liste ? Il ne sera plus proposé dans ${using.map(f => `« ${f.label} »`).join(', ')}. Les trades déjà saisis gardent leur valeur.`] : []
+      if (using.length) out.push(`Retirer « ${t} » de la liste ? Il ne sera plus proposé dans ${quoted(using)}. Les trades déjà saisis gardent leur valeur.`)
+      const n = tradesPrecised(usage, precised, [t])
+      if (n) out.push(`Retirer « ${t} » ? ${nTrades(n)} l'${n > 1 ? 'ont' : 'a'} comme précision sur ${quoted(precised)} : ${n > 1 ? 'ils la gardent' : 'il la garde'}, mais elle ne sera plus proposée.`)
+      return out
     })
     if (warnings.length) confirm(warnings.join(' '), 'Retirer', save)
     else save()
@@ -236,19 +275,17 @@ function SharedListCard({ list, fields, run, onHighlight }: { list: ListDef; fie
     <div className="card field shared-list" onMouseEnter={() => onHighlight(list.key)} onMouseLeave={() => onHighlight(null)}
       onFocus={() => onHighlight(list.key)} onBlur={() => onHighlight(null)}>
       <div className="field-head">
-        <button className="field-title" onClick={() => setOpen(!open)}>
+        <button className="field-title" aria-expanded={open} onClick={() => setOpen(!open)}>
           <span className="item-title">{list.label}</span>
           <span className="muted small">{values.length} valeur{values.length > 1 ? 's' : ''}</span>
         </button>
         <div className="actions">
-          <button onClick={() => setOpen(!open)}>{open ? 'Fermer' : 'Modifier'}</button>
+          <button onClick={() => setOpen(!open)} aria-label={`${open ? 'Fermer' : 'Modifier'} la liste ${list.label}`}>{open ? 'Fermer' : 'Modifier'}</button>
         </div>
       </div>
-      <p className="small shared-users">
-        {users.length
-          ? <><span className="muted">Reliée à </span>{users.map(f => f.label).join(', ')}</>
-          : <span className="muted">Aucune colonne reliée.</span>}
-      </p>
+      {linkedFields.length > 0 && <p className="small shared-users"><span className="muted">{list.key === 'timeframes' ? 'Lignes de ' : 'Valeurs de '}</span>{linkedFields.map(named).join(', ')}</p>}
+      {precised.length > 0 && <p className="small shared-users"><span className="muted">Précision de </span>{precised.map(named).join(', ')}</p>}
+      {users.length === 0 && <p className="small shared-users"><span className="muted">Aucune colonne reliée.</span></p>}
       {candidates.length > 0 && (
         <div className="link-suggest">
           <span className="muted small">Contiennent déjà ces valeurs :</span>
@@ -264,7 +301,7 @@ function SharedListCard({ list, fields, run, onHighlight }: { list: ListDef; fie
           <div className="options">
             <div className="muted small">
               {list.hint}
-              {list.key !== 'timeframes' && ' Pour l’utiliser : Modifier la colonne, puis « Colonnes »/« Valeurs » ou « Précision ».'}
+              {list.key !== 'timeframes' && ' Pour l’utiliser : ouvre une colonne, puis choisis la liste dans « Colonnes », « Valeurs » ou « Sur chaque case ».'}
             </div>
             {list.custom && (
               <div className="row-form">
@@ -276,7 +313,7 @@ function SharedListCard({ list, fields, run, onHighlight }: { list: ListDef; fie
                   }} />
                 </label>
                 <button className="danger" onClick={() => confirm(
-                  `Supprimer la liste « ${list.label} » ?${users.length ? ` ${users.map(f => `« ${f.label} »`).join(', ')} ${users.length > 1 ? 'seront déliées et garderont' : 'sera déliée et gardera'} ses valeurs actuelles.` : ''} Les trades ne changent pas.`,
+                  `Supprimer la liste « ${list.label} » ?${linkedFields.length ? ` ${quoted(linkedFields)} ${linkedFields.length > 1 ? 'seront déliées et garderont leurs' : 'sera déliée et gardera ses'} valeurs actuelles.` : ''}${precised.length ? ` ${quoted(precised)} ${precised.length > 1 ? 'ne proposeront' : 'ne proposera'} plus de précision${hadTag ? ` (${nTrades(hadTag)} en ${hadTag > 1 ? 'ont une' : 'a une'})` : ''}.` : ''} Les trades ne changent pas.`,
                   'Supprimer la liste', () => run(() => deleteList(list.key), { what: `supprimer la liste « ${list.label} »` }))}>Supprimer la liste</button>
               </div>
             )}
@@ -406,6 +443,15 @@ function FieldEditor({ field, fields, run, customs, usage, onDelete }: {
   const s = useLists()
   const link = s.links[field.id] ?? null
   const linked = link ? (s.lists[link] ?? []) : null
+  const listsStatus = useListsStatus()
+  const precision = s.tags[field.id] && s.tags[field.id] !== link ? s.tags[field.id] : ''
+  const [confirmTag, tagBox] = useConfirm()
+  function pickPrecision(v: string | null) {
+    const apply = () => { void run(() => setTag(field, v), { what: `choisir la précision de « ${field.label} »` }) }
+    const n = tradesPrecised(customs, [field], tagsOf(s, field.id))
+    if (n) confirmTag(`${nTrades(n)} ${n > 1 ? 'ont' : 'a'} déjà une précision « ${listLabel(s, precision)} » sur « ${field.label} ». ${n > 1 ? 'Ils la gardent' : 'Il la garde'}, visible à la modification, mais elle ne sera plus proposée.`, 'Changer', apply)
+    else apply()
+  }
 
   const setValues: OnValues = (values, exclusive, renames) => {
     const patch = { options: values, exclusive: exclusive.filter(x => values.includes(x)) }
@@ -434,25 +480,24 @@ function FieldEditor({ field, fields, run, customs, usage, onDelete }: {
       </div>
       {hasOptions(field.type) && (
         <div className="row-form list-axes" role="group" aria-label="Listes communes utilisées par la colonne">
-          {grouped && (
-            <label title="Chaque ligne de la grille est un timeframe, tiré de la liste commune « Timeframes ».">Lignes
-              <select value="timeframes" disabled><option value="timeframes">Timeframes</option></select>
-            </label>
-          )}
-          <label title={grouped ? 'Liste commune qui donne les colonnes de la grille (les types de POI).' : 'Liste commune qui donne les valeurs proposées.'}>{grouped ? 'Colonnes' : 'Valeurs'}
-            <select value={link ?? ''} onChange={e => { const v = (e.target.value || null) as LinkKey | null; run(() => setLink(field, v), { what: `relier « ${field.label} » à une liste commune` }) }}>
+          {grouped && <div className="axis-fixed"><span>Lignes</span><b>Timeframes</b></div>}
+          <label>{grouped ? 'Colonnes' : 'Valeurs'}
+            <select disabled={listsStatus !== 'ready'} value={link ?? ''} onChange={e => { const v = (e.target.value || null) as LinkKey | null; run(() => setLink(field, v), { what: `relier « ${field.label} » à une liste commune` }) }}>
               <option value="">Aucune liste (valeurs propres)</option>
-              {linkable(s).map(l => <option key={l.key} value={l.key}>{l.label}</option>)}
+              {linkable(s).filter(l => l.key !== precision).map(l => <option key={l.key} value={l.key}>{l.label}</option>)}
             </select>
           </label>
-          <label title={`Chaque ${grouped ? 'case' : 'valeur'} cochée reçoit en plus une valeur de cette liste (ex. H1 — FVG · Bullish). À la saisie, chaque clic passe à la valeur suivante, puis décoche.`}>{grouped ? 'Précision sur chaque case' : 'Précision sur chaque valeur'}
-            <select value={s.tags[field.id] ?? ''} onChange={e => { const v = e.target.value || null; run(() => setTag(field, v), { what: `choisir la précision de « ${field.label} »` }) }}>
-              <option value="">Aucune</option>
+          <label>{grouped ? 'Sur chaque case' : 'Sur chaque valeur'}
+            <select disabled={listsStatus !== 'ready'} value={precision} onChange={e => pickPrecision(e.target.value || null)}>
+              <option value="">Aucune précision</option>
               {linkable(s).filter(l => l.key !== link).map(l => <option key={l.key} value={l.key}>{l.label}</option>)}
             </select>
           </label>
         </div>
       )}
+      {tagBox}
+      {hasOptions(field.type) && <EntryPreview field={field} tags={tagsOf(s, field.id)} />}
+      {listsStatus === 'error' && hasOptions(field.type) && <p className="error" role="alert">Listes communes non chargées : <button type="button" className="link" onClick={() => void reloadLists()}>réessaie</button> avant de les choisir.</p>}
 
       {pendingType && (
         <div className="warn type-confirm" role="group" aria-label="Changement de type">
@@ -471,7 +516,7 @@ function FieldEditor({ field, fields, run, customs, usage, onDelete }: {
         <div className="options">
           <div className="options-head">
             <span className="muted small">
-              {linked ? `Valeurs de la liste « ${listLabel(s, link!)} » proposées dans cette colonne` : 'Valeurs possibles'}
+              {linked ? `Valeurs de la liste « ${listLabel(s, link!)} » : toutes sont proposées, décoche celles que tu ne veux pas ici` : 'Valeurs possibles'}
               {!linked && field.type === 'multiselect' && ' · « exclusive » = ne peut pas être combinée avec une autre (ex. Aucune)'}
             </span>
             <button className="link small" onClick={() => setConverting(true)}>Organiser par timeframe…</button>
@@ -508,6 +553,29 @@ function FieldEditor({ field, fields, run, customs, usage, onDelete }: {
       <div className="editor-foot">
         <button className="danger" onClick={onDelete}>Supprimer la colonne</button>
       </div>
+    </div>
+  )
+}
+
+/** Ce que donnent les réglages à la saisie : deux lignes, quatre valeurs, la première cochée avec sa précision. */
+function EntryPreview({ field, tags }: { field: Field; tags: string[] }) {
+  const g = isGrouped(field.options) ? parseGrid(field.options) : null
+  const rows = g ? g.rows.slice(0, 2) : ['']
+  const values = (row: string) => g ? g.cols.filter(c => g.cells.has(cell(row, c))) : field.options
+  if (!rows.some(r => values(r).length)) return null
+  return (
+    <div className="entry-preview" aria-hidden="true">
+      <span className="muted small">Aperçu à la saisie</span>
+      {rows.map((r, i) => (
+        <div key={r} className="entry-preview-row">
+          {g && <span className="chip-row-label">{r}</span>}
+          {values(r).slice(0, 4).map((v, j) => {
+            const on = i === 0 && j === 0
+            return <span key={v} className={'chip' + (on ? ' on' : '')}>{v}{on && tags[0] && <span className="chip-tag">{short(tags[0], tags)}</span>}</span>
+          })}
+          {values(r).length > 4 && <span className="muted small">…</span>}
+        </div>
+      ))}
     </div>
   )
 }
@@ -704,7 +772,7 @@ function GridEditor({ field, run, linked, linkLabel, customs, count }: {
                 </th>
                 {g.cols.map(c => (
                   <td key={c}>
-                    <input type="checkbox" checked={g.cells.has(cell(r, c))} onChange={() => toggle(r, c)} aria-label={cell(r, c)} />
+                    <label className="cell-hit"><input type="checkbox" checked={g.cells.has(cell(r, c))} onChange={() => toggle(r, c)} aria-label={cell(r, c)} /></label>
                   </td>
                 ))}
                 <td />
@@ -733,8 +801,6 @@ function GridEditor({ field, run, linked, linkLabel, customs, count }: {
 }
 
 const NOT_A_TF = /^(n\/?a|aucun|aucune|autre|-)$/i
-// Valeurs qui n'ont pas de timeframe (niveaux horaires, « Aucune »…) : proposées hors grille par défaut.
-const NOT_A_TYPE = /^(n\/?a|aucun|aucune|autre|nwog|ndog|rth gap|opening price|midnight)\b/i
 
 // Choisit une colonne « Timeframe du … » qui va avec celle-ci (ex. POI HTF ↔ Timeframe du POI principal).
 function guessSource(field: Field, candidates: Field[]) {
@@ -773,7 +839,8 @@ function GridConvert({ field, fields, run, onCancel }: { field: Field; fields: F
     const v = source ? c[source] : null
     return typeof v === 'string' && orderedRows.includes(v) ? v : null
   }
-  const convert = (v: string, tf: string | null) => types.includes(v) ? (tf ? cell(tf, v) : v) : plain(v)
+  const done = (v: string) => inGrid(v) && orderedRows.includes(rowOf(v)) && types.includes(colOf(v))
+  const convert = (v: string, tf: string | null) => types.includes(v) ? (tf ? cell(tf, v) : v) : done(v) ? v : plain(v)
 
   // Aperçu : combien de trades changent, combien ont un type sans timeframe connu.
   let changed = 0, orphans = 0

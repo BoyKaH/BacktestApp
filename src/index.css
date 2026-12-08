@@ -266,6 +266,7 @@ input.grid-name { width: 12ch; padding: 4px 6px; font-size: 13px; }
 .new-list { margin-top: 4px; }
 @media (min-width: 1400px) {
   .page.fields-page { max-width: 1488px; }
+  .to-lists { display: none; }
   .fields-layout { grid-template-columns: minmax(0, 1fr) 380px; grid-template-areas: "list shared" "new shared"; column-gap: 48px; row-gap: 20px; }
   .shared-lists { position: sticky; top: calc(var(--topbar-h, 53px) + 11px); max-height: calc(100vh - var(--topbar-h, 53px) - 35px); overflow-y: auto; padding: 16px; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; }
   .fields-new { margin-top: -8px; }
@@ -325,6 +326,7 @@ button.quiet { background: none; border-color: var(--rule); color: var(--accent)
 .criteria > .fld { flex: 1 1 232px; max-width: 520px; gap: 8px; padding: 10px 0 18px; border-top: 1px solid var(--rule-soft); }
 .criteria > .fld.wide { flex: 0 1 auto; max-width: 100%; }
 .criteria-break { flex-basis: 100%; height: 0; }
+.criteria-error { flex-basis: 100%; }
 .empty-criteria { margin: 0; }
 .fld { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); min-width: 0; }
 .fld > span:first-child { font-weight: 600; color: var(--text); font-size: 13px; }
@@ -343,11 +345,12 @@ textarea { resize: vertical; }
 /* Les touches n'agissent que sur le groupe qui a le focus : elles n'apparaissent que là, posées sur le coin, sans déplacer les pastilles. */
 .chip kbd { display: none; position: absolute; top: -7px; right: -5px; z-index: 1; font: inherit; font-size: 11px; font-weight: 600; line-height: 14px; padding: 0 4px; background: var(--surface); border: 1px solid var(--rule-strong); border-radius: 3px; color: var(--text); pointer-events: none; }
 .chip.on kbd { border-color: var(--accent); color: var(--accent); }
-.chip-tag { margin-left: 6px; padding: 0 5px; font-size: 11px; font-weight: 600; border-radius: 3px; background: var(--accent); color: var(--surface); }
-.chip.tag-1 { border-color: var(--neg); color: var(--neg); background: color-mix(in srgb, var(--neg) 14%, transparent); }
-.chip.tag-1 .chip-tag { background: var(--neg); }
-.chip.tag-0 .chip-tag { background: var(--pos, var(--accent)); }
-.chip.tag-0 { border-color: var(--pos, var(--accent)); color: var(--pos, var(--accent)); background: color-mix(in srgb, var(--pos, var(--accent)) 14%, transparent); }
+/* Précision (ex. Bullish / Bearish) : une marque posée sur le coin du bas. La pastille garde sa largeur, la grille ne bouge pas.
+   En cobalt comme tout choix ; la première pleine, les suivantes au trait : jamais les couleurs d'un résultat. */
+.chip-tag { position: absolute; right: -4px; bottom: -6px; z-index: 1; padding: 0 3px; font-size: 11px; font-weight: 700; line-height: 12px; border-radius: 3px; background: var(--accent); color: var(--surface); border: 1px solid var(--accent); pointer-events: none; }
+.chip-tag.alt { background: var(--surface); color: var(--accent); }
+.tag-legend { font-size: 12px; color: var(--muted); }
+.chip.gone { border-style: dashed; }
 .chips:has(:focus-visible) .chip kbd, .chip-matrix:has(:focus-visible) .chip kbd { display: block; }
 .chip-matrix:not(:has(:focus-visible)) .chip-row-label kbd { visibility: hidden; }
 
@@ -416,7 +419,7 @@ table.trades { border-collapse: collapse; font-size: 13px; white-space: nowrap; 
 /* Matrice timeframe × type : chaque type garde sa colonne, les lignes ne passent jamais à la ligne. */
 .chip-matrix { display: grid; gap: 6px; align-items: center; justify-content: start; max-width: 100%; overflow-x: auto; padding-bottom: 2px; }
 /* Place pour les touches posées sur le coin : la matrice défile, elle les couperait. */
-.chip-matrix { padding: 7px 6px 2px 0; margin-top: -7px; }
+.chip-matrix { padding: 7px 6px 7px 0; margin-top: -7px; }
 .chip-mrow { display: contents; }
 .chip-cell { display: flex; }
 .chip-cell .chip { flex: 1; }
@@ -852,6 +855,25 @@ p { text-wrap: pretty; }
 .name-field.grow { flex: 1; }
 .name-field input { width: 100%; }
 .field-msg { margin: 0; font-size: 12px; white-space: normal; }
+.axis-fixed { display: flex; flex-direction: column; gap: 4px; align-self: flex-end; font-size: 13px; font-weight: 600; }
+.axis-fixed b { padding: 7px 10px; font-weight: 400; border: 1px dashed var(--rule-strong); border-radius: 4px; }
+.entry-preview { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding-bottom: 4px; }
+.entry-preview-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.entry-preview-row .chip-row-label { position: static; min-width: 6ch; }
+.entry-preview .chip { display: inline-flex; align-items: center; min-height: 30px; padding: 4px 9px; font-size: 13px; cursor: default; box-shadow: none; }
+.entry-preview .chip:hover { border-color: var(--rule); }
+.entry-preview .chip.on:hover { border-color: var(--accent); }
+.entry-preview .chip:not(.on) { border: 1px solid var(--rule); }
+.cell-hit { display: flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; cursor: pointer; }
+.to-lists { align-self: flex-start; padding-inline: 0; }
+@media (max-width: 720px) {
+  .tag-legend-keys { display: none; }
+  .option-row button.icon, .grid-edit .icon { min-width: 40px; }
+  .cell-hit { min-width: 40px; min-height: 40px; }
+  /* La grille de réglage défile de côté : le timeframe de la ligne reste en vue. */
+  .grid-edit tbody th { position: sticky; left: 0; z-index: 1; background: var(--bg); }
+  .grid-edit .grid-row-name { min-width: 4ch; }
+}
 .options > .muted.small, .field-editor .muted.small:not(span) { max-width: 72ch; }
 .compare-values tr.small-sample th, .compare-values tr.small-sample .range { color: var(--faint); }
 

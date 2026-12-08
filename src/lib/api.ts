@@ -1,3 +1,4 @@
+import { rewriteDrafts } from './drafts'
 import { TAG_SEP } from './grid'
 import { supabase } from './supabase'
 import type { CustomValue, Field, Session, Trade } from './types'
@@ -156,16 +157,21 @@ export async function renameOptionsInTrades(fieldId: string, map: Record<string,
 }
 
 type Custom = Record<string, CustomValue>
+let rewrites = 0
+/** Change dès qu'une réécriture des trades a commencé : les comptes déjà lus sont à relire. */
+export const rewriteCount = () => rewrites
 /** Lit tous les trades et réécrit ceux dont `fn` renvoie de nouveaux critères. Renvoie le nombre de trades modifiés. */
 export async function rewriteTrades(fn: (custom: Custom) => Custom | null): Promise<number> {
   forgetTrades()
+  rewrites++
   const rows = await fetchAll<Pick<Trade, 'id' | 'custom'>>((a, z) => supabase.from('trades').select('id, custom').order('id').range(a, z))
-  let n = 0
-  for (const r of rows) {
-    const next = fn(r.custom ?? {})
-    if (next) { check(await supabase.from('trades').update({ custom: next }).eq('id', r.id)); n++ }
+  const changes = rows.flatMap(r => { const next = fn(r.custom ?? {}); return next ? [{ id: r.id, next }] : [] })
+  // Par paquets : des centaines de trades ne partent pas un à un.
+  for (let i = 0; i < changes.length; i += 8) {
+    await Promise.all(changes.slice(i, i + 8).map(async c => check(await supabase.from('trades').update({ custom: c.next }).eq('id', c.id))))
   }
-  return n
+  rewriteDrafts(fn)
+  return changes.length
 }
 
 /** Lecture seule des critères de tous les trades (pour prévoir une conversion). */

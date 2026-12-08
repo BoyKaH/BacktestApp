@@ -370,6 +370,9 @@ Une saisie neuve a son brouillon par session, une modification le sien par trade
 ### Champs et grilles
 Le contour d'un champ de saisie (`--field-line`) tient 3:1 sur son fond ; les pastilles, qui portent leur libellé, gardent le filet. Sous 660px de zone de saisie, les grilles « Timeframe — Type » se replient en lignes : aucune option hors de vue.
 
+### Listes communes et précision
+Une colonne nomme ses réglages comme la grille se lit : « Lignes » (Timeframes), « Colonnes » ou « Valeurs », puis « Sur chaque case » (la précision, ex. Bullish / Bearish), suivis d'un « Aperçu à la saisie » qui montre le résultat. Une même liste ne sert pas deux fois dans la même colonne. Relier une liste propose toutes ses valeurs, et une valeur ajoutée ensuite est proposée d'office (les timeframes, eux, se choisissent grille par grille). Avec une précision haussière / baissière, le premier clic suit le sens du trade ; un clic sur une valeur cochée sans précision la décoche, il n'ajoute rien. La précision cochée est un coin cobalt sur la pastille (« Bu » plein pour la première, « Be » au trait pour la suivante), jamais vert ni vermillon ; il ne change pas la largeur de la pastille. Une légende au-dessus des pastilles dit l'ordre des clics ; clic droit ou Suppr décoche. Une valeur ou une précision retirée de sa liste reste visible sur le trade qui la porte (pastille en pointillé, groupe « Retirées » dans une grille) et un clic l'enlève. Tant que les listes ne sont pas lues sur le compte, Colonnes le dit et n'écrit rien, et Saisie prévient que les précisions manquent. Une réécriture des trades s'applique aussi aux brouillons. Sous 1400px, « Aller aux listes communes » mène au panneau. Un renommage part des trades, puis des colonnes, puis de la liste : interrompu, « Réessayer » le termine.
+
 ## Do's and Don'ts
 
 ### Do:

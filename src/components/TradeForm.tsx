@@ -10,6 +10,7 @@ import { scrollBehavior } from '../lib/motion'
 import { isTouch, PHONE, useMedia } from '../lib/media'
 import { hasLink } from '../lib/incomplete'
 import { editKey, readDraft, writeDraft } from '../lib/drafts'
+import { reloadLists, useListsStatus } from '../lib/lists'
 import { dateFr, rf } from '../lib/format'
 
 interface Draft {
@@ -98,6 +99,7 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
   onCancelEdit: () => void
 }) {
   const journal = useMode() === 'journal'
+  const listsStatus = useListsStatus()
   const phone = useMedia(PHONE)
   const [d, setD] = useState<Draft>(() => emptyDraft(journal))
   const [busy, setBusy] = useState(false)
@@ -295,13 +297,17 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
     ? <p className="muted empty-criteria">Aucun critère pour l'instant. Crée tes colonnes dans <Link to="/colonnes">Colonnes</Link>, elles apparaîtront ici.</p>
     : (
       <div className="criteria">
+        {listsStatus === 'error' && (
+          <p className="error criteria-error" role="alert">Listes communes non chargées : les précisions (Bullish, Bearish…) ne sont pas proposées pour l'instant.{' '}
+            <button type="button" className="link" onClick={() => void reloadLists()}>Réessayer</button></p>
+        )}
         {fields.map((f, i) => (
           <Fragment key={f.id + ':' + round}>
             {/* Une grille ouvre sa rangée : à côté d'un Oui / Non, elle laisserait un grand vide sous lui. */}
             {i > 0 && isMatrix(f) && !isMatrix(fields[i - 1]) && <span className="criteria-break" aria-hidden="true" />}
             <Group fieldKey={f.id} label={f.label + (f.required && !journal ? ' *' : '')} invalid={invalid.has(f.id)} blank={isEmpty(d.custom[f.id])}
               wide={isMatrix(f)} weight={Math.max(2, f.options.length)}>
-              {labelId => <ValueInput field={f} labelId={labelId} value={d.custom[f.id]} onChange={v => setCustom(f.id, v)} />}
+              {labelId => <ValueInput field={f} labelId={labelId} direction={d.direction} value={d.custom[f.id]} onChange={v => setCustom(f.id, v)} />}
             </Group>
           </Fragment>
         ))}

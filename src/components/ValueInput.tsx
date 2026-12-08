@@ -1,15 +1,32 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import type { CustomValue, Field } from '../lib/types'
-import { colOf, inGrid, isGrouped, rowOf, splitTag, withTag } from '../lib/grid'
+import { colOf, inGrid, isGrouped, rowOf, splitTag, TAG_SEP, withTag } from '../lib/grid'
 import { tagsOf, useLists } from '../lib/lists'
 
 // Options du type « Daily — FVG » : affichées en grille, une ligne par timeframe.
 export { isGrouped }
 
+// Abréviation d'une précision, assez longue pour la distinguer des autres (Bullish → Bu, Bearish → Be).
+export function short(tag: string, all: string[]) {
+  const head = (t: string, n: number) => t.slice(0, n).toLowerCase()
+  let n = 2
+  while (n < tag.length && all.some(o => o !== tag && head(o, n) === head(tag, n))) n++
+  return tag.slice(0, n)
+}
+
+// Sur un trade short, la précision baissière vient au premier clic (haussière sur un long).
+// Les autres listes de précisions gardent leur ordre.
+const BULL = /^(bull|haussi|long|achat|buy)/i, BEAR = /^(bear|baissi|short|vente|sell)/i
+function byDirection(tags: string[], direction?: 'Long' | 'Short' | null) {
+  const want = direction === 'Short' ? BEAR : direction === 'Long' ? BULL : null
+  if (!want || !tags.some(t => BULL.test(t)) || !tags.some(t => BEAR.test(t))) return tags
+  return [...tags.filter(t => want.test(t)), ...tags.filter(t => !want.test(t))]
+}
+
 // Boutons « pastilles » : un clic suffit, plus rapide qu'une liste déroulante.
 // Clavier : Tab entre les groupes, flèches entre les pastilles, Espace pour cocher,
 // et des touches directes (shortcuts) quand le groupe a le focus.
-export function Chips({ options, value, onChange, multiple, exclusive = [], shortcuts, numbered, tags = [] }: {
+export function Chips({ options, value, onChange, multiple, exclusive = [], shortcuts, numbered, tags = [], cycle = tags }: {
   options: string[]
   value: string | string[] | null
   onChange: (v: string | string[] | null) => void
@@ -17,13 +34,25 @@ export function Chips({ options, value, onChange, multiple, exclusive = [], shor
   exclusive?: string[]
   shortcuts?: Record<string, string>   // touche → option
   numbered?: boolean                   // sans lettres définies : 1 à 9 pour les 9 premières options
-  tags?: string[]                      // sens accolés (ex. Bullish / Bearish) : chaque clic passe au sens suivant, puis décoche
+  tags?: string[]                      // précisions (ex. Bullish / Bearish) : chaque clic passe à la suivante, puis décoche
+  cycle?: string[]                     // les mêmes, dans l'ordre des clics
 }) {
   const raw = Array.isArray(value) ? value : value ? [value] : []
-  const tagged = (o: string) => tags.length > 0 && !exclusive.includes(o)
-  // Valeurs saisies ramenées à leur option (sans le sens), et sens de chaque option cochée.
-  const tagOf = new Map(raw.map(x => { const [b, t] = splitTag(x, tags); return [b, t] as const }))
+  const tagged = (o: string) => tags.length > 0 && !exclusive.includes(o) && options.includes(o)
+  // Chaque valeur saisie, avec son option et sa précision, même retirée depuis : rien d'enregistré ne reste invisible.
+  const parse = (x: string): [string, string | null] => {
+    if (options.includes(x)) return [x, null]
+    const known = splitTag(x, tags)
+    if (known[1]) return known
+    const i = x.lastIndexOf(TAG_SEP)
+    return i > 0 && options.includes(x.slice(0, i)) ? [x.slice(0, i), x.slice(i + TAG_SEP.length)] : [x, null]
+  }
+  const parsed = raw.map(x => [x, ...parse(x)] as const)
+  const tagOf = new Map(parsed.map(([, o, t]) => [o, t]))
   const selected = [...tagOf.keys()]
+  const gone = selected.filter(o => !options.includes(o))   // valeurs qui ne sont plus proposées
+  const without = (o: string) => parsed.filter(([, b]) => b !== o).map(([x]) => x)
+  const drop = (o: string) => onChange(multiple ? without(o) : null)
   const [focused, setFocused] = useState<string | null>(null)
   // Grille : un chiffre choisit la ligne, le suivant la colonne.
   const [row, setRow] = useState<number | null>(null)
@@ -35,17 +64,16 @@ export function Chips({ options, value, onChange, multiple, exclusive = [], shor
 
   function toggle(o: string) {
     if (tagged(o)) {
-      // Pas coché → 1er sens → sens suivant → … → décoché.
-      const cur = tagOf.get(o)
-      const i = selected.includes(o) ? (cur ? tags.indexOf(cur) : -1) : -2
-      const next = i === -2 ? tags[0] : tags[i + 1]
-      const others = raw.filter(x => splitTag(x, tags)[0] !== o)
-      if (!multiple) return onChange(next ? withTag(o, next) : null)
-      if (!next) return onChange(others)
-      return onChange([...others.filter(x => !exclusive.includes(x)), withTag(o, next)])
+      // Pas coché → 1re précision → suivante → … → décoché. Coché sans précision (ancien trade) ou avec une
+      // précision retirée : le clic décoche, il n'ajoute jamais rien à ce qui était noté.
+      const on = selected.includes(o), cur = tagOf.get(o)
+      const next = !on ? cycle[0] : cur && cycle.includes(cur) ? cycle[cycle.indexOf(cur) + 1] : undefined
+      if (!next) return drop(o)
+      if (!multiple) return onChange(withTag(o, next))
+      return onChange([...without(o).filter(x => !exclusive.includes(x)), withTag(o, next)])
     }
     if (!multiple) return onChange(selected.includes(o) ? null : o)
-    if (selected.includes(o)) return onChange(raw.filter(x => x !== o))
+    if (selected.includes(o)) return onChange(without(o))
     if (exclusive.includes(o)) return onChange([o])
     onChange([...raw.filter(x => !exclusive.includes(x)), o])
   }
@@ -61,6 +89,12 @@ export function Chips({ options, value, onChange, multiple, exclusive = [], shor
     const buttons = [...(ref.current?.querySelectorAll<HTMLButtonElement>('button.chip') ?? [])]
     const i = buttons.indexOf(document.activeElement as HTMLButtonElement)
     if (i < 0) return
+    if ((e.key === 'Delete' || e.key === 'Backspace') && tags.length) {
+      e.preventDefault()
+      const o = buttons[i].dataset.v
+      if (o !== undefined && selected.includes(o)) drop(o)
+      return
+    }
     const move: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
     const here = buttons[i]
     const grid = here.dataset.r !== undefined
@@ -122,16 +156,23 @@ export function Chips({ options, value, onChange, multiple, exclusive = [], shor
   const chip = (o: string, text = o, pos?: { r: number; c: number }) => {
     const k = keyOf(o) || (pos && row === pos.r && pos.c < 9 ? String(pos.c + 1) : undefined)
     const t = selected.includes(o) ? tagOf.get(o) ?? null : null
-    const sens = t ? ' ' + t.toLowerCase() : ''
+    const removed = !options.includes(o)
     return (
-      <button type="button" key={o} className={'chip' + (selected.includes(o) ? ' on' : '') + (t ? ' tagged tag-' + tags.indexOf(t) : '')} aria-pressed={selected.includes(o)}
-        tabIndex={o === tabStop ? 0 : -1} aria-label={text === o && !t ? undefined : withTag(o, t)} aria-keyshortcuts={k ? k.toUpperCase() : undefined}
-        title={tagged(o) ? `Clic : ${tags.join(' → ')} → décoché` : undefined}
-        data-r={pos?.r} data-c={pos?.c} data-sens={sens.trim() || undefined} onFocus={() => setFocused(o)} onClick={() => toggle(o)}>
-        {text}{t && <span className="chip-tag">{t}</span>}{k && <kbd aria-hidden="true">{k.toUpperCase()}</kbd>}
+      <button type="button" key={o} className={'chip' + (selected.includes(o) ? ' on' : '') + (removed ? ' gone' : '')} aria-pressed={selected.includes(o)}
+        tabIndex={o === tabStop || removed ? 0 : -1} aria-label={text === o && !t ? undefined : withTag(o, t)} aria-keyshortcuts={k ? k.toUpperCase() : undefined}
+        title={removed ? 'Plus proposée : un clic la retire de ce trade' : t ?? undefined}
+        data-r={pos?.r} data-c={pos?.c} data-v={o} onFocus={() => setFocused(o)} onClick={() => toggle(o)}
+        onContextMenu={tags.length && selected.includes(o) ? e => { e.preventDefault(); drop(o) } : undefined}>
+        {text}{t && <span className={'chip-tag' + (tags.indexOf(t) > 0 ? ' alt' : '')} aria-hidden="true">{short(t, [...tags, t])}</span>}{k && <kbd aria-hidden="true">{k.toUpperCase()}</kbd>}
       </button>
     )
   }
+  // Le mode d'emploi des précisions reste à l'écran : une infobulle ne se lit ni au doigt ni au clavier.
+  const legend = tags.length > 0 && (
+    <span className="tag-legend">
+      Chaque clic : {cycle.map(t => `${t} (${short(t, tags)})`).join(', puis ')}, puis rien.<span className="tag-legend-keys"> Clic droit ou Suppr : décocher.</span>
+    </span>
+  )
 
   if (isGrouped(options)) {
     const groups = new Map<string, string[]>()
@@ -144,7 +185,7 @@ export function Chips({ options, value, onChange, multiple, exclusive = [], shor
     for (const opts of groups.values()) for (const o of opts) if (!cols.includes(tail(o))) cols.push(tail(o))
     // ordre de focus = ordre d'affichage
     return (
-      <div className="chip-matrix" ref={ref} onKeyDown={onKeyDown}
+      <>{legend}<div className="chip-matrix" ref={ref} onKeyDown={onKeyDown}
         onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setRow(null) }}
         style={{ gridTemplateColumns: `max-content repeat(${cols.length}, max-content)` }}>
         {[...groups].map(([g, opts], i) => (
@@ -159,15 +200,22 @@ export function Chips({ options, value, onChange, multiple, exclusive = [], shor
             <div className="chips" style={{ gridRow: groups.size + 1, gridColumn: '2 / -1' }}>{rest.map((o, c) => chip(o, o, { r: groups.size, c }))}</div>
           </div>
         )}
-      </div>
+        {gone.length > 0 && (
+          <div className="chip-mrow" role="presentation">
+            <span className="chip-row-label" style={{ gridRow: groups.size + (rest.length ? 2 : 1), gridColumn: 1 }}>Retirées</span>
+            <div className="chips" style={{ gridRow: groups.size + (rest.length ? 2 : 1), gridColumn: '2 / -1' }}>{gone.map(o => chip(o))}</div>
+          </div>
+        )}
+      </div></>
     )
   }
 
-  return <div className="chips" ref={ref} onKeyDown={onKeyDown}>{options.map(o => chip(o))}</div>
+  return <>{legend}<div className="chips" ref={ref} onKeyDown={onKeyDown}>{options.map(o => chip(o))}{gone.map(o => chip(o))}</div></>
 }
 
-export function ValueInput({ field, value, onChange, labelId }: { field: Field; value: CustomValue | undefined; onChange: (v: CustomValue) => void; labelId?: string }) {
+export function ValueInput({ field, value, onChange, labelId, direction }: { field: Field; value: CustomValue | undefined; onChange: (v: CustomValue) => void; labelId?: string; direction?: 'Long' | 'Short' | null }) {
   const tags = tagsOf(useLists(), field.id)
+  const cycle = byDirection(tags, direction)
   switch (field.type) {
     case 'checkbox':
       return <Chips numbered options={['Oui', 'Non']} value={value === true ? 'Oui' : value === false ? 'Non' : null}
@@ -177,9 +225,9 @@ export function ValueInput({ field, value, onChange, labelId }: { field: Field; 
     case 'text':
       return <input aria-labelledby={labelId} value={typeof value === 'string' ? value : ''} onChange={e => onChange(e.target.value || null)} />
     case 'select':
-      return <Chips numbered tags={tags} options={field.options} value={typeof value === 'string' ? value : null} onChange={v => onChange(v as string | null)} />
+      return <Chips numbered tags={tags} cycle={cycle} options={field.options} value={typeof value === 'string' ? value : null} onChange={v => onChange(v as string | null)} />
     case 'multiselect':
-      return <Chips numbered multiple tags={tags} options={field.options} exclusive={field.exclusive}
+      return <Chips numbered multiple tags={tags} cycle={cycle} options={field.options} exclusive={field.exclusive}
         value={Array.isArray(value) ? value : []} onChange={v => onChange(Array.isArray(v) && v.length ? v : null)} />
   }
 }
