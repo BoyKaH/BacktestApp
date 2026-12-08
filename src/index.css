@@ -263,6 +263,7 @@ input.grid-name { width: 12ch; padding: 4px 6px; font-size: 13px; }
 .shared-users { margin: 4px 0 0; overflow-wrap: anywhere; }
 .link-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .link-suggest .muted { flex-basis: 100%; }
+.new-list { margin-top: 4px; }
 @media (min-width: 1400px) {
   .page.fields-page { max-width: 1488px; }
   .fields-layout { grid-template-columns: minmax(0, 1fr) 380px; grid-template-areas: "list shared" "new shared"; column-gap: 48px; row-gap: 20px; }

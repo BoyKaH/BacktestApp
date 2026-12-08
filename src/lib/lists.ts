@@ -8,10 +8,12 @@ import type { CustomValue, Field } from './types'
 // - Timeframes : lignes de toutes les grilles « par timeframe ».
 // - Les autres : une colonne peut y être reliée ; ses valeurs (ou les colonnes de sa grille) viennent alors de la liste.
 // Rangées dans le profil du compte Supabase (métadonnées) : aucune table à créer, mêmes listes sur tous les appareils.
-export type ListKey = 'timeframes' | 'pd' | 'tbl'
-export type LinkKey = Exclude<ListKey, 'timeframes'>
+// En plus des listes de base, l'utilisateur peut créer ses propres listes (clé « c_… »).
+export type ListKey = string
+export type LinkKey = string
+export interface ListDef { key: ListKey; label: string; hint: string; defaults: string[]; custom?: boolean }
 
-export const LISTS: { key: ListKey; label: string; hint: string; defaults: string[] }[] = [
+export const LISTS: ListDef[] = [
   { key: 'timeframes', label: 'Timeframes', hint: 'Lignes de toutes les colonnes par timeframe.',
     defaults: ['Monthly', 'Weekly', 'Daily', 'H4', 'H1', 'M15', 'M5', 'M1'] },
   { key: 'pd', label: 'PD arrays', hint: 'Pour les colonnes reliées : valeurs proposées, ou types (colonnes) de leur grille.',
@@ -19,11 +21,18 @@ export const LISTS: { key: ListKey; label: string; hint: string; defaults: strin
   { key: 'tbl', label: 'Time-based liquidity', hint: 'Pour les colonnes reliées : valeurs proposées.',
     defaults: ['Asian H/L', 'London H/L', 'NY AM H/L', 'NY PM H/L', 'Cycle 90m H/L', 'Cycle 30m H/L', 'Cycle 10m H/L', 'PDH/PDL', 'PWH/PWL', 'PMH/PML'] },
 ]
-export const LINKABLE = LISTS.filter(l => l.key !== 'timeframes') as { key: LinkKey; label: string; hint: string; defaults: string[] }[]
+const CUSTOM_HINT = 'Pour les colonnes reliées : valeurs proposées, ou types (colonnes) de leur grille.'
 
-export interface Store { lists: Record<ListKey, string[]>; links: Record<string, LinkKey> }
+export interface Store { lists: Record<ListKey, string[]>; links: Record<string, LinkKey>; custom: { key: string; label: string }[] }
 
-const defaults = (): Store => ({ lists: Object.fromEntries(LISTS.map(l => [l.key, l.defaults])) as Record<ListKey, string[]>, links: {} })
+/** Toutes les listes : celles de base puis celles créées par l'utilisateur. */
+export const allLists = (s: Store): ListDef[] =>
+  [...LISTS, ...s.custom.map(c => ({ key: c.key, label: c.label, hint: CUSTOM_HINT, defaults: [], custom: true }))]
+/** Listes auxquelles une colonne peut être reliée (toutes sauf Timeframes). */
+export const linkable = (s: Store) => allLists(s).filter(l => l.key !== 'timeframes')
+export const listLabel = (s: Store, k: ListKey) => allLists(s).find(l => l.key === k)?.label ?? k
+
+const defaults = (): Store => ({ lists: Object.fromEntries(LISTS.map(l => [l.key, l.defaults])), links: {}, custom: [] })
 let current: Store = defaults()
 let loaded = false
 const subs = new Set<() => void>()
@@ -36,6 +45,9 @@ async function load() {
   const next = defaults()
   for (const l of LISTS) if (strings(m.lists?.[l.key])) next.lists[l.key] = m.lists[l.key]
   if (!strings(m.lists?.timeframes) && strings(m.timeframes)) next.lists.timeframes = m.timeframes // première version
+  if (Array.isArray(m.customLists)) next.custom = m.customLists.filter((c: unknown): c is { key: string; label: string } =>
+    !!c && typeof (c as { key: unknown }).key === 'string' && typeof (c as { label: unknown }).label === 'string')
+  for (const c of next.custom) next.lists[c.key] = strings(m.lists?.[c.key]) ? m.lists[c.key] : []
   if (m.links && typeof m.links === 'object') next.links = m.links
   current = next
   loaded = true
@@ -49,10 +61,30 @@ export function useLists(): Store {
 export const useTimeframes = () => useLists().lists.timeframes
 
 async function store(next: Store) {
-  const { error } = await supabase.auth.updateUser({ data: { lists: next.lists, links: next.links } })
+  const { error } = await supabase.auth.updateUser({ data: { lists: next.lists, links: next.links, customLists: next.custom } })
   if (error) throw new Error(error.message)
   current = next
   emit()
+}
+
+/** Crée une liste commune vide ; renvoie sa clé. */
+export async function addList(label: string) {
+  const key = 'c_' + Date.now().toString(36)
+  await store({ ...current, custom: [...current.custom, { key, label }], lists: { ...current.lists, [key]: [] } })
+  return key
+}
+
+/** Renomme une liste créée par l'utilisateur. */
+export async function renameList(key: ListKey, label: string) {
+  await store({ ...current, custom: current.custom.map(c => (c.key === key ? { ...c, label } : c)) })
+}
+
+/** Supprime une liste créée par l'utilisateur : les colonnes reliées sont déliées et gardent leurs valeurs. */
+export async function deleteList(key: ListKey) {
+  const lists = { ...current.lists }
+  delete lists[key]
+  const links = Object.fromEntries(Object.entries(current.links).filter(([, k]) => k !== key))
+  await store({ lists, links, custom: current.custom.filter(c => c.key !== key) })
 }
 
 /** Trie selon une liste ; ce qui n'y est pas garde son ordre, à la fin. */
@@ -84,7 +116,7 @@ export async function setLink(f: Field, key: LinkKey | null) {
   if (key) links[f.id] = key; else delete links[f.id]
   await store({ ...current, links })
   if (key) {
-    const options = arrange(f, current.lists[key])
+    const options = arrange(f, current.lists[key] ?? [])
     if (options.join('\n') !== f.options.join('\n')) await updateField(f.id, { options })
   }
 }
