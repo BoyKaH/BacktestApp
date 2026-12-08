@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { supabase } from './supabase'
 import { listAllFields, rewriteTrades, updateField } from './api'
-import { cell, colOf, gridOptions, inGrid, isGrouped, parseGrid, rowOf, type Grid } from './grid'
+import { cell, colOf, gridOptions, splitTag, withTag, inGrid, isGrouped, parseGrid, rowOf, type Grid } from './grid'
 import type { CustomValue, Field } from './types'
 
 // Listes communes : une seule source pour les valeurs qui reviennent dans plusieurs colonnes.
@@ -23,7 +23,10 @@ export const LISTS: ListDef[] = [
 ]
 const CUSTOM_HINT = 'Pour les colonnes reliées : valeurs proposées, ou types (colonnes) de leur grille.'
 
-export interface Store { lists: Record<ListKey, string[]>; links: Record<string, LinkKey>; custom: { key: string; label: string }[] }
+export interface Store { lists: Record<ListKey, string[]>; links: Record<string, LinkKey>; custom: { key: string; label: string }[]; tags: Record<string, ListKey> }
+
+/** Sens accolables aux valeurs d'une colonne (ex. Bullish / Bearish), ou [] si la colonne n'en a pas. */
+export const tagsOf = (s: Store, fieldId: string): string[] => { const k = s.tags[fieldId]; return k ? s.lists[k] ?? [] : [] }
 
 /** Toutes les listes : celles de base puis celles créées par l'utilisateur. */
 export const allLists = (s: Store): ListDef[] =>
@@ -32,7 +35,7 @@ export const allLists = (s: Store): ListDef[] =>
 export const linkable = (s: Store) => allLists(s).filter(l => l.key !== 'timeframes')
 export const listLabel = (s: Store, k: ListKey) => allLists(s).find(l => l.key === k)?.label ?? k
 
-const defaults = (): Store => ({ lists: Object.fromEntries(LISTS.map(l => [l.key, l.defaults])), links: {}, custom: [] })
+const defaults = (): Store => ({ lists: Object.fromEntries(LISTS.map(l => [l.key, l.defaults])), links: {}, custom: [], tags: {} })
 let current: Store = defaults()
 let loaded = false
 const subs = new Set<() => void>()
@@ -49,6 +52,7 @@ async function load() {
     !!c && typeof (c as { key: unknown }).key === 'string' && typeof (c as { label: unknown }).label === 'string')
   for (const c of next.custom) next.lists[c.key] = strings(m.lists?.[c.key]) ? m.lists[c.key] : []
   if (m.links && typeof m.links === 'object') next.links = m.links
+  if (m.tags && typeof m.tags === 'object') next.tags = Object.fromEntries(Object.entries(m.tags).filter(([, k]) => typeof k === 'string' && k in next.lists)) as Record<string, ListKey>
   current = next
   loaded = true
   emit()
@@ -61,7 +65,7 @@ export function useLists(): Store {
 export const useTimeframes = () => useLists().lists.timeframes
 
 async function store(next: Store) {
-  const { error } = await supabase.auth.updateUser({ data: { lists: next.lists, links: next.links, customLists: next.custom } })
+  const { error } = await supabase.auth.updateUser({ data: { lists: next.lists, links: next.links, customLists: next.custom, tags: next.tags } })
   if (error) throw new Error(error.message)
   current = next
   emit()
@@ -84,7 +88,8 @@ export async function deleteList(key: ListKey) {
   const lists = { ...current.lists }
   delete lists[key]
   const links = Object.fromEntries(Object.entries(current.links).filter(([, k]) => k !== key))
-  await store({ lists, links, custom: current.custom.filter(c => c.key !== key) })
+  const tags = Object.fromEntries(Object.entries(current.tags).filter(([, k]) => k !== key))
+  await store({ lists, links, tags, custom: current.custom.filter(c => c.key !== key) })
 }
 
 /** Trie selon une liste ; ce qui n'y est pas garde son ordre, à la fin. */
@@ -121,13 +126,24 @@ export async function setLink(f: Field, key: LinkKey | null) {
   }
 }
 
+/** Choisit la liste dont les valeurs s'accolent à chaque valeur de la colonne (ex. Bullish / Bearish), ou l'enlève. */
+export async function setTag(f: Field, key: ListKey | null) {
+  const tags = { ...current.tags }
+  if (key) tags[f.id] = key; else delete tags[f.id]
+  await store({ ...current, tags })
+}
+
 /** Après une copie de colonnes d'un carnet à l'autre : les copies restent reliées aux mêmes listes. */
 export async function copyLinks(ids: Record<string, string>) {
   if (!loaded) await load()
   const links = { ...current.links }
   let changed = false
-  for (const [from, to] of Object.entries(ids)) if (current.links[from]) { links[to] = current.links[from]; changed = true }
-  if (changed) await store({ ...current, links })
+  const tags = { ...current.tags }
+  for (const [from, to] of Object.entries(ids)) {
+    if (current.links[from]) { links[to] = current.links[from]; changed = true }
+    if (current.tags[from]) { tags[to] = current.tags[from]; changed = true }
+  }
+  if (changed) await store({ ...current, links, tags })
 }
 
 /**
@@ -135,6 +151,7 @@ export async function copyLinks(ids: Record<string, string>) {
  * renommage (colonnes et trades), suppression (la valeur n'est plus proposée, les trades gardent la leur) et ordre.
  */
 export async function saveList(key: ListKey, next: string[], renames: Record<string, string> = {}, removed: string[] = []) {
+  const prev = current
   const s: Store = { ...current, lists: { ...current.lists, [key]: next } }
   await store(s)
 
@@ -174,8 +191,18 @@ export async function saveList(key: ListKey, next: string[], renames: Record<str
     }
   }
 
+  // Colonnes dont cette liste fournit le sens accolé : on renomme le sens dans les trades.
+  for (const [fid, k] of Object.entries(s.tags)) if (k === key && Object.keys(renames).length) touched[fid] = touched[fid] ?? {}
   if (!Object.keys(touched).length) return
-  const r = (fid: string, x: string) => touched[fid]?.[x] ?? x
+  const r = (fid: string, x: string) => {
+    if (touched[fid]?.[x] !== undefined) return touched[fid][x]
+    const known = [...tagsOf(prev, fid), ...Object.keys(renames)]
+    const [base, tag] = splitTag(x, known)
+    if (!tag) return x
+    const nb = touched[fid]?.[base] ?? base
+    const nt = s.tags[fid] === key ? ren(tag) : tag
+    return withTag(nb, nt)
+  }
   await rewriteTrades(custom => {
     let changed = false
     const out: Record<string, CustomValue> = { ...custom }

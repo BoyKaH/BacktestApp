@@ -4,9 +4,9 @@ import { DownIcon, GripIcon, LeftIcon, RightIcon, UpIcon, XIcon } from '../compo
 import { PageHead } from '../components/PageHead'
 import { useConfirm } from '../components/Confirm'
 import { explain } from '../lib/errors'
-import { cell, colOf, gridOptions, inGrid, isGrouped, parseGrid, plain, rowOf, SEP, type Grid } from '../lib/grid'
+import { cell, colOf, gridOptions, inGrid, isGrouped, parseGrid, plain, rowOf, SEP, TAG_SEP, type Grid } from '../lib/grid'
 import { nTrades } from '../lib/format'
-import { addList, allLists, copyLinks, deleteList, linkable, linkedTo, listLabel, renameList, saveList, setLink, sortByList, usedIn, useLists, useTimeframes, type LinkKey, type ListDef, type ListKey, type Store } from '../lib/lists'
+import { addList, allLists, copyLinks, deleteList, linkable, linkedTo, listLabel, renameList, setTag, saveList, setLink, sortByList, usedIn, useLists, useTimeframes, type LinkKey, type ListDef, type ListKey, type Store } from '../lib/lists'
 import { useMode, getMode } from '../lib/mode'
 import { FIELD_TYPE_LABELS, type CustomValue, type Field, type FieldType } from '../lib/types'
 
@@ -193,6 +193,8 @@ function listsOf(f: Field, s: Store): ListKey[] {
   if (isGrouped(f.options)) out.push('timeframes')
   const link = s.links[f.id]
   if (link) out.push(link)
+  const tag = s.tags[f.id]
+  if (tag && tag !== link) out.push(tag)
   return out
 }
 
@@ -215,7 +217,7 @@ function SharedListCard({ list, fields, run, onHighlight }: { list: ListDef; fie
   const s = useLists()
   const values = s.lists[list.key] ?? []
   const [open, setOpen] = useState(false)
-  const users = linkedTo(fields, s, list.key)
+  const users = [...linkedTo(fields, s, list.key), ...fields.filter(f => s.tags[f.id] === list.key && s.links[f.id] !== list.key)]
   const candidates = users.length ? [] : linkCandidates(fields, s, list.key)
 
   const [confirm, confirmBox] = useConfirm()
@@ -332,7 +334,8 @@ function countUsage(customs: Custom[] | null): Map<string, Usage> | null {
     let u = out.get(k)
     if (!u) { u = { filled: 0, byValue: new Map() }; out.set(k, u) }
     u.filled++
-    for (const x of new Set(vals)) u.byValue.set(x, (u.byValue.get(x) ?? 0) + 1)
+    // Une valeur avec un sens accolé (« H1 — FVG · Bullish ») compte aussi pour sa base.
+    for (const x of new Set(vals.flatMap(x => { const i = x.lastIndexOf(TAG_SEP); return i > 0 ? [x, x.slice(0, i)] : [x] }))) u.byValue.set(x, (u.byValue.get(x) ?? 0) + 1)
   }
   return out
 }
@@ -429,9 +432,17 @@ function FieldEditor({ field, fields, run, customs, usage, onDelete }: {
         </label>
         {hasOptions(field.type) && (
           <label>Liste commune
-            <select value={link ?? ''} onChange={e => run(() => setLink(field, (e.target.value || null) as LinkKey | null), { what: `relier « ${field.label} » à une liste commune` })}>
+            <select value={link ?? ''} onChange={e => { const v = (e.target.value || null) as LinkKey | null; run(() => setLink(field, v), { what: `relier « ${field.label} » à une liste commune` }) }}>
               <option value="">Aucune (valeurs propres)</option>
               {linkable(s).map(l => <option key={l.key} value={l.key}>{l.label}</option>)}
+            </select>
+          </label>
+        )}
+        {hasOptions(field.type) && (
+          <label title="Les valeurs de cette liste s'accolent à chaque valeur cochée (ex. H1 — FVG · Bullish). À la saisie, chaque clic passe à la valeur suivante.">Sens à accoler
+            <select value={s.tags[field.id] ?? ''} onChange={e => { const v = e.target.value || null; run(() => setTag(field, v), { what: `choisir la liste à accoler à « ${field.label} »` }) }}>
+              <option value="">Aucun</option>
+              {linkable(s).filter(l => l.key !== link).map(l => <option key={l.key} value={l.key}>{l.label}</option>)}
             </select>
           </label>
         )}

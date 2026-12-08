@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import type { CustomValue, Field } from '../lib/types'
-import { colOf, inGrid, isGrouped, rowOf } from '../lib/grid'
+import { colOf, inGrid, isGrouped, rowOf, splitTag, withTag } from '../lib/grid'
+import { tagsOf, useLists } from '../lib/lists'
 
 // Options du type « Daily — FVG » : affichées en grille, une ligne par timeframe.
 export { isGrouped }
@@ -8,7 +9,7 @@ export { isGrouped }
 // Boutons « pastilles » : un clic suffit, plus rapide qu'une liste déroulante.
 // Clavier : Tab entre les groupes, flèches entre les pastilles, Espace pour cocher,
 // et des touches directes (shortcuts) quand le groupe a le focus.
-export function Chips({ options, value, onChange, multiple, exclusive = [], shortcuts, numbered }: {
+export function Chips({ options, value, onChange, multiple, exclusive = [], shortcuts, numbered, tags = [] }: {
   options: string[]
   value: string | string[] | null
   onChange: (v: string | string[] | null) => void
@@ -16,8 +17,13 @@ export function Chips({ options, value, onChange, multiple, exclusive = [], shor
   exclusive?: string[]
   shortcuts?: Record<string, string>   // touche → option
   numbered?: boolean                   // sans lettres définies : 1 à 9 pour les 9 premières options
+  tags?: string[]                      // sens accolés (ex. Bullish / Bearish) : chaque clic passe au sens suivant, puis décoche
 }) {
-  const selected = Array.isArray(value) ? value : value ? [value] : []
+  const raw = Array.isArray(value) ? value : value ? [value] : []
+  const tagged = (o: string) => tags.length > 0 && !exclusive.includes(o)
+  // Valeurs saisies ramenées à leur option (sans le sens), et sens de chaque option cochée.
+  const tagOf = new Map(raw.map(x => { const [b, t] = splitTag(x, tags); return [b, t] as const }))
+  const selected = [...tagOf.keys()]
   const [focused, setFocused] = useState<string | null>(null)
   // Grille : un chiffre choisit la ligne, le suivant la colonne.
   const [row, setRow] = useState<number | null>(null)
@@ -28,10 +34,20 @@ export function Chips({ options, value, onChange, multiple, exclusive = [], shor
   const keyOf = (o: string) => digits ? String(options.indexOf(o) + 1) : shortcuts && Object.keys(shortcuts).find(k => shortcuts[k] === o)
 
   function toggle(o: string) {
+    if (tagged(o)) {
+      // Pas coché → 1er sens → sens suivant → … → décoché.
+      const cur = tagOf.get(o)
+      const i = selected.includes(o) ? (cur ? tags.indexOf(cur) : -1) : -2
+      const next = i === -2 ? tags[0] : tags[i + 1]
+      const others = raw.filter(x => splitTag(x, tags)[0] !== o)
+      if (!multiple) return onChange(next ? withTag(o, next) : null)
+      if (!next) return onChange(others)
+      return onChange([...others.filter(x => !exclusive.includes(x)), withTag(o, next)])
+    }
     if (!multiple) return onChange(selected.includes(o) ? null : o)
-    if (selected.includes(o)) return onChange(selected.filter(x => x !== o))
+    if (selected.includes(o)) return onChange(raw.filter(x => x !== o))
     if (exclusive.includes(o)) return onChange([o])
-    onChange([...selected.filter(x => !exclusive.includes(x)), o])
+    onChange([...raw.filter(x => !exclusive.includes(x)), o])
   }
 
   function focusAt(i: number) {
@@ -105,11 +121,14 @@ export function Chips({ options, value, onChange, multiple, exclusive = [], shor
 
   const chip = (o: string, text = o, pos?: { r: number; c: number }) => {
     const k = keyOf(o) || (pos && row === pos.r && pos.c < 9 ? String(pos.c + 1) : undefined)
+    const t = selected.includes(o) ? tagOf.get(o) ?? null : null
+    const sens = t ? ' ' + t.toLowerCase() : ''
     return (
-      <button type="button" key={o} className={'chip' + (selected.includes(o) ? ' on' : '')} aria-pressed={selected.includes(o)}
-        tabIndex={o === tabStop ? 0 : -1} aria-label={text === o ? undefined : o} aria-keyshortcuts={k ? k.toUpperCase() : undefined}
-        data-r={pos?.r} data-c={pos?.c} onFocus={() => setFocused(o)} onClick={() => toggle(o)}>
-        {text}{k && <kbd aria-hidden="true">{k.toUpperCase()}</kbd>}
+      <button type="button" key={o} className={'chip' + (selected.includes(o) ? ' on' : '') + (t ? ' tagged tag-' + tags.indexOf(t) : '')} aria-pressed={selected.includes(o)}
+        tabIndex={o === tabStop ? 0 : -1} aria-label={text === o && !t ? undefined : withTag(o, t)} aria-keyshortcuts={k ? k.toUpperCase() : undefined}
+        title={tagged(o) ? `Clic : ${tags.join(' → ')} → décoché` : undefined}
+        data-r={pos?.r} data-c={pos?.c} data-sens={sens.trim() || undefined} onFocus={() => setFocused(o)} onClick={() => toggle(o)}>
+        {text}{t && <span className="chip-tag">{t}</span>}{k && <kbd aria-hidden="true">{k.toUpperCase()}</kbd>}
       </button>
     )
   }
@@ -148,6 +167,7 @@ export function Chips({ options, value, onChange, multiple, exclusive = [], shor
 }
 
 export function ValueInput({ field, value, onChange, labelId }: { field: Field; value: CustomValue | undefined; onChange: (v: CustomValue) => void; labelId?: string }) {
+  const tags = tagsOf(useLists(), field.id)
   switch (field.type) {
     case 'checkbox':
       return <Chips numbered options={['Oui', 'Non']} value={value === true ? 'Oui' : value === false ? 'Non' : null}
@@ -157,9 +177,9 @@ export function ValueInput({ field, value, onChange, labelId }: { field: Field; 
     case 'text':
       return <input aria-labelledby={labelId} value={typeof value === 'string' ? value : ''} onChange={e => onChange(e.target.value || null)} />
     case 'select':
-      return <Chips numbered options={field.options} value={typeof value === 'string' ? value : null} onChange={v => onChange(v as string | null)} />
+      return <Chips numbered tags={tags} options={field.options} value={typeof value === 'string' ? value : null} onChange={v => onChange(v as string | null)} />
     case 'multiselect':
-      return <Chips numbered multiple options={field.options} exclusive={field.exclusive}
+      return <Chips numbered multiple tags={tags} options={field.options} exclusive={field.exclusive}
         value={Array.isArray(value) ? value : []} onChange={v => onChange(Array.isArray(v) && v.length ? v : null)} />
   }
 }

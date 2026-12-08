@@ -1,3 +1,4 @@
+import { TAG_SEP } from './grid'
 import { supabase } from './supabase'
 import type { CustomValue, Field, Session, Trade } from './types'
 import { ICT_TEMPLATE } from './template'
@@ -139,7 +140,13 @@ export async function renameOptionInTrades(fieldId: string, from: string, to: st
 
 /** Renomme plusieurs valeurs d'une colonne en un seul passage sur les trades. */
 export async function renameOptionsInTrades(fieldId: string, map: Record<string, string>) {
-  const ren = (x: string) => (Object.prototype.hasOwnProperty.call(map, x) ? map[x] : x)
+  const has = (x: string) => Object.prototype.hasOwnProperty.call(map, x)
+  // Une valeur avec un sens accolé (« H1 — FVG · Bullish ») suit le renommage de sa base.
+  const ren = (x: string) => {
+    if (has(x)) return map[x]
+    const i = x.lastIndexOf(TAG_SEP)
+    return i > 0 && has(x.slice(0, i)) ? map[x.slice(0, i)] + x.slice(i) : x
+  }
   await rewriteTrades(custom => {
     const v = custom[fieldId]
     if (typeof v === 'string' && ren(v) !== v) return { ...custom, [fieldId]: ren(v) }
