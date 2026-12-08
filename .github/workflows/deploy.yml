@@ -25,6 +25,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          # Chemin du site = nom du dépôt : rien à modifier si tu renommes ta copie.
+          BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_GITHUB_OWNER: ${{ github.repository_owner }}
+          # Ton projet Supabase : Settings → Secrets and variables → Actions → Variables (README, étape 5).
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

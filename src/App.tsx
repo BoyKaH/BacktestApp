@@ -41,7 +41,7 @@ export default function App() {
   useEffect(() => { if (auth) prefetchPages() }, [auth])
 
   if (!isConfigured) {
-    return <div className="auth"><div className="card auth-card"><h1>TradingBook</h1><p className="muted">Renseigne l'URL et la clé publique Supabase dans <code>src/config.ts</code>.</p></div></div>
+    return <div className="auth"><div className="card auth-card"><h1>TradingBook</h1><p className="muted">Projet Supabase non configuré. Ajoute les variables <code>SUPABASE_URL</code> et <code>SUPABASE_PUBLISHABLE_KEY</code> dans les réglages de ton dépôt GitHub (Settings → Secrets and variables → Actions → Variables), puis relance le déploiement. Le README explique chaque étape.</p></div></div>
   }
   if (auth === undefined) return null
   if (!auth) return <Auth />
