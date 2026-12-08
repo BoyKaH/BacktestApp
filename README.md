@@ -6,6 +6,38 @@ Journal de backtest et de trading : sessions nommées librement, colonnes de sai
 - Données : Supabase (base Postgres + connexion), protégées par RLS : chaque compte ne voit que ses propres données
 - Hébergement : GitHub Pages, déployé automatiquement à chaque modification de la branche `main`
 
+## Aperçu
+
+> Captures réalisées avec des données de démonstration fictives.
+
+Deux carnets dans la même app : **Backtest** pour étudier un setup sur l'historique, **Journal** pour tes trades réels.
+
+**Saisie** : le formulaire est construit à partir de tes colonnes (ici le modèle ICT fourni), le R obtenu se calcule tout seul et les stats de la session restent sous les yeux.
+
+![Saisie d'une observation de backtest](docs/screenshots/saisie.png)
+
+**Tableau** : chaque observation de la session, avec ses critères, modifiable ou supprimable en un clic.
+
+![Tableau des observations d'une session](docs/screenshots/tableau.png)
+
+**Dashboard** : Net R, expectancy, win rate et profit factor avec leur intervalle de confiance, courbe d'équité, drawdown, R par mois, distribution des R, calendrier et indicateurs de régularité (Sharpe, Sortino, SQN…).
+
+![Dashboard du backtest](docs/screenshots/dashboard-backtest.png)
+
+**Analyse** : les résultats découpés par critère (sens, jour, heure, R target ou n'importe laquelle de tes colonnes), ce qui marche le mieux et le moins, l'impact du R max et du BE, la simulation de cibles et la comparaison des sessions.
+
+![Analyse par critère](docs/screenshots/analyse.png)
+
+**Journal** : saisie rapide du résultat en R, et une comparaison qui dit si tes trades « dans le plan » font vraiment mieux que les autres.
+
+![Dashboard du journal avec la comparaison dans le plan / hors plan](docs/screenshots/dashboard-journal.png)
+
+![Saisie et tableau du journal](docs/screenshots/saisie-journal.png)
+
+**Export CSV** : une ligne par trade, toutes sessions choisies, à ouvrir dans Excel ou à donner à une IA.
+
+![Export CSV des sessions](docs/screenshots/export.png)
+
 ---
 
 ## Installer ta propre copie (gratuit, sans rien installer sur ton PC)
@@ -145,3 +177,7 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 - `src/config.ts` lit `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY`, fournies par le déploiement (variables GitHub) ou par `.env.local`.
 - Sans ces variables, seul le dépôt de l'auteur retombe sur son propre projet Supabase ; une copie affiche « Projet Supabase non configuré » plutôt que de se connecter à la base de quelqu'un d'autre.
 - `vite.config.ts` prend le chemin du site dans `BASE_PATH`, que `.github/workflows/deploy.yml` calcule à partir du nom du dépôt.
+
+### Refaire les captures du README
+
+`scripts/screenshots/` génère les images de `docs/screenshots/` à partir de fausses données (`demo-data.mjs`), sans toucher à aucune base : le mode d'emploi est en tête de `shoot.mjs`.
