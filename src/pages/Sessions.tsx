@@ -12,7 +12,7 @@ import { ExportPanel } from '../components/ExportPanel'
 const ZERO: SessionCount = { n: 0, tp: 0, sl: 0, be: 0 }
 
 // Mesure de ligne : le nombre de trades, puis leur répartition TP / SL / BE.
-function RowMeasure({ c, journal }: { c: SessionCount | null; journal: boolean }) {
+function RowMeasure({ c, journal, s }: { c: SessionCount | null; journal: boolean; s: Session }) {
   if (!c) return <div className="row-measure"><p><span className="num">…</span> trades</p></div>
   return (
     <div className="row-measure">
@@ -20,6 +20,7 @@ function RowMeasure({ c, journal }: { c: SessionCount | null; journal: boolean }
       {c.n > 0 && <>
         <OutcomeBar win={c.tp} loss={c.sl} be={c.be} />
         <p className="small"><OutcomeCounts win={c.tp} loss={c.sl} be={c.be} labels={journal ? [c.tp > 1 ? 'gains' : 'gain', c.sl > 1 ? 'pertes' : 'perte', 'BE'] : ['TP', 'SL', 'BE']} /></p>
+        {!journal && s.resume_date && <p className="small">Arrêté sur les charts au <span className="num">{dateFr(s.resume_date)}</span>{s.resume_time && <> à <span className="num">{s.resume_time.slice(0, 5)}</span></>}{s.resume_note && <> · {s.resume_note}</>}</p>}
         {!journal && c.last && <p className="small">Tu en étais {c.last.contract && <>sur <b className="num">{c.last.contract}</b>, </>}au <span className="num">{dateFr(c.last.trade_date)}</span></p>}
       </>}
     </div>
@@ -101,7 +102,7 @@ export function SessionsPage() {
                     {s.description && <div className="muted">{s.description}</div>}
                     <div className="muted small">créée le {new Date(s.created_at).toLocaleDateString('fr-FR')}</div>
                   </div>
-                  <RowMeasure c={counts ? counts[s.id] ?? ZERO : null} journal={journal} />
+                  <RowMeasure c={counts ? counts[s.id] ?? ZERO : null} journal={journal} s={s} />
                   <div className="actions">
                     {s.id !== activeId && !s.archived && <button onClick={() => setActiveId(s.id)}>Activer</button>}
                     <button onClick={() => setEditing(s.id)}>Renommer</button>

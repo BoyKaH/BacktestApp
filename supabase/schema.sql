@@ -17,6 +17,9 @@ create table if not exists public.sessions (
   description text,
   archived    boolean not null default false,
   mode        text not null default 'backtest' check (mode in ('backtest','journal')), -- carnet : backtest ou journal
+  resume_date date,                  -- backtest : où l'on s'est arrêté sur les charts
+  resume_time time,                  --   (heure de New York)
+  resume_note text,
   created_at  timestamptz not null default now()
 );
 
