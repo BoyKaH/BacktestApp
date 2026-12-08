@@ -894,3 +894,8 @@ p { text-wrap: pretty; }
   .field-title .item-title { flex-basis: 100%; }
 }
 
+
+/* Réglage des macros (TOI) */
+.toi-settings { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 4px; background: var(--card-2); }
+.toi-table td, .toi-table th { white-space: nowrap; vertical-align: middle; }
+.toi-table input[type="time"] { width: 7.5em; }

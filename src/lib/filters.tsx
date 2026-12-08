@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { buildDimensions, type Dimension } from './breakdown'
+import { buildDimensions, toiDimensions, type Dimension } from './breakdown'
+import { useToi } from './toi'
 import { listLabel, tagsOf, useLists } from './lists'
 import { listFields, listTrades, peekFields, peekTrades } from './api'
 import { explain } from './errors'
@@ -52,7 +53,13 @@ export function useTradeFilters() {
   }, [sessionIds])
 
   const lists = useLists()
-  const dims = useMemo(() => buildDimensions(fields.filter(x => x.active), id => { const k = lists.tags[id]; return k ? { values: tagsOf(lists, id), label: listLabel(lists, k) } : null }), [fields, lists])
+  const toi = useToi()
+  const dims = useMemo(() => {
+    const d = buildDimensions(fields.filter(x => x.active), id => { const k = lists.tags[id]; return k ? { values: tagsOf(lists, id), label: listLabel(lists, k) } : null })
+    // Les macros se lisent juste après l'heure.
+    const at = d.findIndex(x => x.key === 'hour') + 1
+    return [...d.slice(0, at), ...toiDimensions(toi), ...d.slice(at)]
+  }, [fields, lists, toi])
 
   const inPeriod = useMemo(() => {
     let from = '', to = ''

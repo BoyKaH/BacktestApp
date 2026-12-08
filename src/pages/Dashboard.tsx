@@ -8,6 +8,7 @@ import { PageHead } from '../components/PageHead'
 import { EmptyState } from '../components/EmptyState'
 import { dateFr, nf, pct, rf, tone } from '../lib/format'
 import { Compare } from '../components/Compare'
+import { Macros } from '../components/Macros'
 import { useMode } from '../lib/mode'
 
 
@@ -59,6 +60,7 @@ export function DashboardPage() {
         </dl>
 
         {journal && <Compare dims={dims} periodTrades={periodTrades} criteria={f.criteria} mode={f.mode} />}
+        <Macros dims={dims} periodTrades={periodTrades} criteria={f.criteria} mode={f.mode} />
 
         <div className="charts">
           <Card title="Courbe d'équité" info="R cumulé, trade après trade, dans l'ordre chronologique." wide>
