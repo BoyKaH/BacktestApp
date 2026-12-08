@@ -9,7 +9,7 @@ import { Card } from '../pages/Dashboard'
 
 const KEY = 'backtestapp.compare.dim'
 const FEW = 20   // sous ce nombre de trades, on ne conclut pas
-const BUILT_IN = ['direction', 'weekday', 'hour', 'r_target']
+const BUILT_IN = ['direction', 'weekday', 'hour', 'r_target', 'toi', 'toi:fav', 'toi:session', 'toi:window']
 
 const INFO = `Chaque valeur de la colonne avec son expectancy (R moyen par trade) et la fourchette où se situe probablement la vraie moyenne (95 %). Une valeur n'est colorée que si toute sa fourchette est du même côté de zéro, avec au moins ${FEW} trades. Quand la colonne n'a que deux valeurs, la phrase compare leurs moyennes : elle ne conclut que si la fourchette de l'écart ne passe pas par zéro, avec ${FEW} trades de chaque côté. Les trades « ${NONE} » n'entrent pas dans la phrase.`
 
@@ -98,7 +98,7 @@ export function Compare({ dims, periodTrades, criteria, mode }: { dims: Dimensio
 }
 
 // L'écart entre deux moyennes, avec sa propre fourchette (les deux incertitudes s'ajoutent).
-function Verdict({ a, b, name }: { a: Group; b: Group; name: (v: string) => string }) {
+export function Verdict({ a, b, name }: { a: Group; b: Group; name: (v: string) => string }) {
   const [win, lose] = a.stats.expectancy! >= b.stats.expectancy! ? [a, b] : [b, a]
   const w = win.stats, l = lose.stats
   const thin = [win, lose].find(g => g.stats.expLow === null)

@@ -10,18 +10,19 @@ import { OutcomeCounts } from '../components/Outcomes'
 import { runMonteCarlo } from '../lib/montecarlo'
 import { computeManagement } from '../lib/management'
 import { Card } from './Dashboard'
+import { Macros } from '../components/Macros'
 import { PageHead } from '../components/PageHead'
 import { EmptyState } from '../components/EmptyState'
 import { DownIcon, UpIcon } from '../components/Icons'
 
-type Tab = 'critere' | 'gestion' | 'simulation' | 'sessions'
+type Tab = 'critere' | 'macros' | 'gestion' | 'simulation' | 'sessions'
 type SortKey = 'value' | 'n' | 'wr' | 'net' | 'exp' | 'pf'
 
 const MIN_KEY = 'backtestapp.minTrades.v2'   // v2 : le seuil par défaut passe de 5 à 20
 const MIN_DEFAULT = 20
 const TAB_KEY = 'backtestapp.analyse.tab'
 const DIM_KEY = 'backtestapp.analyse.dim'
-const TAB_LABELS: [Tab, string][] = [['critere', 'Par critère'], ['gestion', 'R max & BE'], ['simulation', 'Simulation'], ['sessions', 'Comparer les sessions']]
+const TAB_LABELS: [Tab, string][] = [['critere', 'Par critère'], ['macros', 'Macros (TOI)'], ['gestion', 'R max & BE'], ['simulation', 'Simulation'], ['sessions', 'Comparer les sessions']]
 const TABS: Tab[] = TAB_LABELS.map(([t]) => t)
 const remember = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* stockage indisponible : la vue ne sera pas retenue */ } }
 const recall = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
@@ -72,6 +73,7 @@ export function AnalysePage() {
           <ByCriterion dims={dims} trades={trades} mode={f.mode} minN={minN} onMin={changeMin} />
           <TopFlop dims={dims} trades={trades} mode={f.mode} minN={minN} />
         </>)}
+        {tab === 'macros' && <Macros dims={dims} periodTrades={periodTrades} criteria={f.criteria} mode={f.mode} initialView="toi:window" />}
         {tab === 'gestion' && <>
           {f.mode === 'sansbe' && <p className="muted small">Cet onglet compare toujours avec et sans BE : le filtre « Résultats » ne s'y applique pas.</p>}
           <Gestion trades={trades} />
