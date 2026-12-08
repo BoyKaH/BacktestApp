@@ -1,9 +1,23 @@
+import { execSync } from 'node:child_process'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-// base = nom du dépôt, pour GitHub Pages (https://boykah.github.io/TradingBook/)
+// Propriétaire du dépôt GitHub : fourni par le déploiement, sinon lu dans le
+// remote git en local. Sert à src/config.ts pour choisir le projet Supabase.
+function ownerFromGit(): string {
+  try {
+    const url = execSync('git remote get-url origin', { stdio: ['ignore', 'pipe', 'ignore'] }).toString()
+    return url.match(/github\.com[/:]([^/]+)\//)?.[1] ?? ''
+  } catch {
+    return ''
+  }
+}
+process.env.VITE_GITHUB_OWNER ||= ownerFromGit()
+
+// base = /nom-du-dépôt/ pour GitHub Pages (https://<pseudo>.github.io/<dépôt>/).
+// Le déploiement le calcule tout seul à partir du nom du dépôt (BASE_PATH).
 export default defineConfig({
-  base: '/TradingBook/',
+  base: process.env.BASE_PATH || '/TradingBook/',
   plugins: [react()],
   build: {
     rolldownOptions: {

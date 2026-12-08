@@ -100,7 +100,7 @@ export function FieldsPage() {
         <div className="card empty">
           <p>Aucune colonne personnalisée{journal ? ' dans le journal' : ''}.</p>
           {journal && <button className="primary" onClick={() => run(async () => { await copyLinks(await copyFieldsFrom('backtest', 0)) }, { what: 'copier les colonnes du backtest' })}>Reprendre les colonnes du backtest</button>}
-          <button className={journal ? '' : 'primary'} onClick={() => run(() => loadTemplate(0), { what: 'charger le modèle ICT' })}>Charger le modèle ICT (ton fichier Excel)</button>
+          <button className={journal ? '' : 'primary'} onClick={() => run(() => loadTemplate(0), { what: 'charger le modèle ICT' })}>Charger le modèle de colonnes ICT</button>
           <span className="muted small"> ou crée tes colonnes une par une ci-dessous.</span>
         </div>
       )}

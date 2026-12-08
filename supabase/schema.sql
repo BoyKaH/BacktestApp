@@ -1,5 +1,11 @@
--- BacktestApp : schéma Supabase
--- À coller une fois dans Supabase → SQL Editor → New query → Run.
+-- TradingBook : installation complète de la base Supabase
+--
+-- Pour un projet Supabase neuf : copier TOUT ce fichier dans
+-- Supabase → SQL Editor → New query, puis cliquer sur Run. Une seule fois suffit.
+-- (Il contient déjà tout ce que les fichiers de supabase/migrations/ ajoutent :
+--  ceux-là ne servent qu'aux bases créées avant leur date.)
+-- Le relancer sur une base existante ne supprime aucune donnée.
+--
 -- Chaque ligne appartient à l'utilisateur connecté (user_id) et la sécurité
 -- au niveau des lignes (RLS) empêche quiconque d'autre de la lire ou de la modifier.
 
@@ -64,16 +70,25 @@ alter table public.trades   enable row level security;
 
 drop policy if exists "own sessions" on public.sessions;
 create policy "own sessions" on public.sessions
-  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 drop policy if exists "own fields" on public.fields;
 create policy "own fields" on public.fields
-  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 
+-- Un trade ne peut être rangé que dans une session de son propriétaire.
 drop policy if exists "own trades" on public.trades;
 create policy "own trades" on public.trades
-  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (
+    user_id = auth.uid()
+    and exists (select 1 from public.sessions s where s.id = session_id and s.user_id = auth.uid())
+  );
 
 -- Accès de l'API pour les utilisateurs connectés uniquement (RLS filtre ensuite par user_id)
 revoke all on public.sessions, public.fields, public.trades from anon;
 grant select, insert, update, delete on public.sessions, public.fields, public.trades to authenticated;
+
+-- L'API relit le schéma pour voir les tables tout de suite.
+notify pgrst, 'reload schema';
