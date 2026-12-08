@@ -2,6 +2,15 @@
 // Rien de plus n'est stocké : la grille se déduit des valeurs elles-mêmes.
 export const SEP = ' — '
 
+// Sens accolé à une valeur (liste commune choisie dans la colonne, ex. Bullish / Bearish) : « H1 — FVG · Bullish ».
+export const TAG_SEP = ' · '
+/** Sépare une valeur saisie en valeur de base et sens accolé (si le suffixe est l'un des sens connus). */
+export function splitTag(v: string, tags: string[]): [string, string | null] {
+  for (const t of tags) if (v.endsWith(TAG_SEP + t)) return [v.slice(0, -(TAG_SEP.length + t.length)), t]
+  return [v, null]
+}
+export const withTag = (base: string, tag: string | null) => (tag ? base + TAG_SEP + tag : base)
+
 export const inGrid = (o: string) => o.includes(SEP)
 export const rowOf = (o: string) => o.slice(0, o.indexOf(SEP))
 export const colOf = (o: string) => o.slice(o.indexOf(SEP) + SEP.length)
