@@ -3,7 +3,7 @@ import { copyFieldsFrom, createField, deleteField, listAllCustom, listAllFields,
 import { DownIcon, GripIcon, LeftIcon, RightIcon, UpIcon, XIcon } from '../components/Icons'
 import { PageHead } from '../components/PageHead'
 import { useConfirm } from '../components/Confirm'
-import { short } from '../components/ValueInput'
+import { short, toneOf } from '../components/ValueInput'
 import { explain } from '../lib/errors'
 import { cell, colOf, gridOptions, inGrid, isGrouped, NOT_A_TYPE, parseGrid, plain, rowOf, SEP, TAG_SEP, type Grid } from '../lib/grid'
 import { nTrades } from '../lib/format'
@@ -571,7 +571,7 @@ function EntryPreview({ field, tags }: { field: Field; tags: string[] }) {
           {g && <span className="chip-row-label">{r}</span>}
           {values(r).slice(0, 4).map((v, j) => {
             const on = i === 0 && j === 0
-            return <span key={v} className={'chip' + (on ? ' on' : '')}>{v}{on && tags[0] && <span className="chip-tag">{short(tags[0], tags)}</span>}</span>
+            return <span key={v} className={'chip' + (on ? ' on' + toneOf(tags[0]) : '')}>{v}{on && tags[0] && <span className="chip-tag">{short(tags[0], tags)}</span>}</span>
           })}
           {values(r).length > 4 && <span className="muted small">…</span>}
         </div>

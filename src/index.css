@@ -349,6 +349,12 @@ textarea { resize: vertical; }
    En cobalt comme tout choix ; la première pleine, les suivantes au trait : jamais les couleurs d'un résultat. */
 .chip-tag { position: absolute; right: -4px; bottom: -6px; z-index: 1; padding: 0 3px; font-size: 11px; font-weight: 700; line-height: 12px; border-radius: 3px; background: var(--accent); color: var(--surface); border: 1px solid var(--accent); pointer-events: none; }
 .chip-tag.alt { background: var(--surface); color: var(--accent); }
+/* Haussier / baissier : la case prend la couleur du sens, comme sur le graphique. Cobalt = cochée sans sens.
+   Le coin « Bu » / « Be » reste : la couleur n'est jamais le seul signal. */
+.chip.on.bull { background: var(--pos-soft); border-color: var(--pos); color: var(--pos); }
+.chip.on.bear { background: var(--neg-soft); border-color: var(--neg); color: var(--neg); }
+.chip.bull .chip-tag { background: var(--pos); border-color: var(--pos); color: var(--surface); }
+.chip.bear .chip-tag { background: var(--neg); border-color: var(--neg); color: var(--surface); }
 .tag-legend { font-size: 12px; color: var(--muted); }
 .chip.gone { border-style: dashed; }
 .chips:has(:focus-visible) .chip kbd, .chip-matrix:has(:focus-visible) .chip kbd { display: block; }

@@ -23,6 +23,9 @@ function byDirection(tags: string[], direction?: 'Long' | 'Short' | null) {
   return [...tags.filter(t => want.test(t)), ...tags.filter(t => !want.test(t))]
 }
 
+/** Couleur d'une précision : verte si haussière, rouge si baissière, cobalt sinon. */
+export const toneOf = (tag: string | null | undefined) => (!tag ? '' : BULL.test(tag) ? ' bull' : BEAR.test(tag) ? ' bear' : '')
+
 // Boutons « pastilles » : un clic suffit, plus rapide qu'une liste déroulante.
 // Clavier : Tab entre les groupes, flèches entre les pastilles, Espace pour cocher,
 // et des touches directes (shortcuts) quand le groupe a le focus.
@@ -158,7 +161,7 @@ export function Chips({ options, value, onChange, multiple, exclusive = [], shor
     const t = selected.includes(o) ? tagOf.get(o) ?? null : null
     const removed = !options.includes(o)
     return (
-      <button type="button" key={o} className={'chip' + (selected.includes(o) ? ' on' : '') + (removed ? ' gone' : '')} aria-pressed={selected.includes(o)}
+      <button type="button" key={o} className={'chip' + (selected.includes(o) ? ' on' : '') + (removed ? ' gone' : '') + toneOf(t)} aria-pressed={selected.includes(o)}
         tabIndex={o === tabStop || removed ? 0 : -1} aria-label={text === o && !t ? undefined : withTag(o, t)} aria-keyshortcuts={k ? k.toUpperCase() : undefined}
         title={removed ? 'Plus proposée : un clic la retire de ce trade' : t ?? undefined}
         data-r={pos?.r} data-c={pos?.c} data-v={o} onFocus={() => setFocused(o)} onClick={() => toggle(o)}
