@@ -14,7 +14,7 @@ export interface Dimension {
   multi?: boolean
 }
 
-export function buildDimensions(fields: Field[], tagsOf: (fieldId: string) => string[] = () => []): Dimension[] {
+export function buildDimensions(fields: Field[], tagInfo: (fieldId: string) => { values: string[]; label: string } | null = () => null): Dimension[] {
   const dims: Dimension[] = [
     { key: 'direction', label: 'Sens', order: ['Long', 'Short'], values: t => [t.direction] },
     { key: 'weekday', label: 'Jour', order: JOURS, values: t => [JOURS[(new Date(t.trade_date + 'T12:00:00').getDay() + 6) % 7]] },
@@ -32,13 +32,15 @@ export function buildDimensions(fields: Field[], tagsOf: (fieldId: string) => st
       const multi = f.type === 'multiselect'
       const raw = (t: Trade): string[] => { const v = t.custom[f.id]; return Array.isArray(v) ? v : typeof v === 'string' && v ? [v] : [] }
       const vals = (t: Trade) => { const v = raw(t); return v.length ? v : [NONE] }
-      const tags = tagsOf(f.id)
+      const info = tagInfo(f.id)
+      const tags = info?.values ?? []
+      const tl = info?.label ?? ''
       const base = (x: string) => splitTag(x, tags)[0]
       dims.push({ key: f.id, label: f.label, order: f.options, multi, values: vals })
-      // Sens accolé : lecture par sens seul, et par valeur sans le sens.
+      // Précision sur chaque valeur (ex. Bullish / Bearish) : lecture par précision seule, et par valeur sans elle.
       if (tags.length) {
-        dims.push({ key: f.id + ':sens', label: f.label + ' · sens', order: tags, multi, values: t => { const v = raw(t); return v.length ? [...new Set(v.map(x => splitTag(x, tags)[1] ?? NONE))] : [NONE] } })
-        if (!isGrouped(f.options)) dims.push({ key: f.id + ':base', label: f.label + ' · sans le sens', order: f.options, multi, values: t => { const v = raw(t); return v.length ? [...new Set(v.map(base))] : [NONE] } })
+        dims.push({ key: f.id + ':sens', label: f.label + ' · ' + tl, order: tags, multi, values: t => { const v = raw(t); return v.length ? [...new Set(v.map(x => splitTag(x, tags)[1] ?? NONE))] : [NONE] } })
+        if (!isGrouped(f.options)) dims.push({ key: f.id + ':base', label: f.label + ' · sans ' + tl, order: f.options, multi, values: t => { const v = raw(t); return v.length ? [...new Set(v.map(base))] : [NONE] } })
       }
       // Colonne par timeframe : on peut aussi la lire par timeframe seul, ou par type seul.
       if (isGrouped(f.options)) {
@@ -47,8 +49,8 @@ export function buildDimensions(fields: Field[], tagsOf: (fieldId: string) => st
         dims.push({ key: f.id + ':tf', label: f.label + ' · timeframe', order: [...g.rows, ...g.rest], multi, values: by(x => rowOf(x)) })
         dims.push({ key: f.id + ':type', label: f.label + ' · type', order: [...g.cols, ...g.rest], multi, values: by(x => colOf(base(x))) })
         if (tags.length) {
-          dims.push({ key: f.id + ':typesens', label: f.label + ' · type et sens', order: g.cols.flatMap(c => tags.map(t => c + ' · ' + t)), multi, values: by(colOf) })
-          dims.push({ key: f.id + ':nosens', label: f.label + ' · sans le sens', order: f.options, multi, values: t => { const v = raw(t); return v.length ? [...new Set(v.map(base))] : [NONE] } })
+          dims.push({ key: f.id + ':typesens', label: f.label + ' · type et ' + tl, order: g.cols.flatMap(c => tags.map(t => c + ' · ' + t)), multi, values: by(colOf) })
+          dims.push({ key: f.id + ':nosens', label: f.label + ' · sans ' + tl, order: f.options, multi, values: t => { const v = raw(t); return v.length ? [...new Set(v.map(base))] : [NONE] } })
         }
       }
     }

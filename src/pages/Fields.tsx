@@ -264,7 +264,7 @@ function SharedListCard({ list, fields, run, onHighlight }: { list: ListDef; fie
           <div className="options">
             <div className="muted small">
               {list.hint}
-              {list.key !== 'timeframes' && ' Pour relier une colonne : Modifier la colonne, puis « Liste commune ».'}
+              {list.key !== 'timeframes' && ' Pour l’utiliser : Modifier la colonne, puis « Colonnes »/« Valeurs » ou « Précision ».'}
             </div>
             {list.custom && (
               <div className="row-form">
@@ -430,24 +430,29 @@ function FieldEditor({ field, fields, run, customs, usage, onDelete }: {
             {(Object.keys(FIELD_TYPE_LABELS) as FieldType[]).map(t => <option key={t} value={t}>{FIELD_TYPE_LABELS[t]}</option>)}
           </select>
         </label>
-        {hasOptions(field.type) && (
-          <label>Liste commune
+        <label className="inline"><input type="checkbox" checked={field.required} onChange={e => save({ required: e.target.checked }, `rendre « ${field.label} » ${e.target.checked ? 'obligatoire' : 'facultative'}`)} /> {getMode() === 'journal' ? 'À remplir' : 'Obligatoire'}</label>
+      </div>
+      {hasOptions(field.type) && (
+        <div className="row-form list-axes" role="group" aria-label="Listes communes utilisées par la colonne">
+          {grouped && (
+            <label title="Chaque ligne de la grille est un timeframe, tiré de la liste commune « Timeframes ».">Lignes
+              <select value="timeframes" disabled><option value="timeframes">Timeframes</option></select>
+            </label>
+          )}
+          <label title={grouped ? 'Liste commune qui donne les colonnes de la grille (les types de POI).' : 'Liste commune qui donne les valeurs proposées.'}>{grouped ? 'Colonnes' : 'Valeurs'}
             <select value={link ?? ''} onChange={e => { const v = (e.target.value || null) as LinkKey | null; run(() => setLink(field, v), { what: `relier « ${field.label} » à une liste commune` }) }}>
-              <option value="">Aucune (valeurs propres)</option>
+              <option value="">Aucune liste (valeurs propres)</option>
               {linkable(s).map(l => <option key={l.key} value={l.key}>{l.label}</option>)}
             </select>
           </label>
-        )}
-        {hasOptions(field.type) && (
-          <label title="Les valeurs de cette liste s'accolent à chaque valeur cochée (ex. H1 — FVG · Bullish). À la saisie, chaque clic passe à la valeur suivante.">Sens à accoler
-            <select value={s.tags[field.id] ?? ''} onChange={e => { const v = e.target.value || null; run(() => setTag(field, v), { what: `choisir la liste à accoler à « ${field.label} »` }) }}>
-              <option value="">Aucun</option>
+          <label title={`Chaque ${grouped ? 'case' : 'valeur'} cochée reçoit en plus une valeur de cette liste (ex. H1 — FVG · Bullish). À la saisie, chaque clic passe à la valeur suivante, puis décoche.`}>{grouped ? 'Précision sur chaque case' : 'Précision sur chaque valeur'}
+            <select value={s.tags[field.id] ?? ''} onChange={e => { const v = e.target.value || null; run(() => setTag(field, v), { what: `choisir la précision de « ${field.label} »` }) }}>
+              <option value="">Aucune</option>
               {linkable(s).filter(l => l.key !== link).map(l => <option key={l.key} value={l.key}>{l.label}</option>)}
             </select>
           </label>
-        )}
-        <label className="inline"><input type="checkbox" checked={field.required} onChange={e => save({ required: e.target.checked }, `rendre « ${field.label} » ${e.target.checked ? 'obligatoire' : 'facultative'}`)} /> {getMode() === 'journal' ? 'À remplir' : 'Obligatoire'}</label>
-      </div>
+        </div>
+      )}
 
       {pendingType && (
         <div className="warn type-confirm" role="group" aria-label="Changement de type">

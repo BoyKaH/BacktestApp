@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { buildDimensions, type Dimension } from './breakdown'
-import { tagsOf, useLists } from './lists'
+import { listLabel, tagsOf, useLists } from './lists'
 import { listFields, listTrades, peekFields, peekTrades } from './api'
 import { explain } from './errors'
 import { nTrades } from './format'
@@ -52,7 +52,7 @@ export function useTradeFilters() {
   }, [sessionIds])
 
   const lists = useLists()
-  const dims = useMemo(() => buildDimensions(fields.filter(x => x.active), id => tagsOf(lists, id)), [fields, lists])
+  const dims = useMemo(() => buildDimensions(fields.filter(x => x.active), id => { const k = lists.tags[id]; return k ? { values: tagsOf(lists, id), label: listLabel(lists, k) } : null }), [fields, lists])
 
   const inPeriod = useMemo(() => {
     let from = '', to = ''
