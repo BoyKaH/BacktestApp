@@ -6,6 +6,7 @@ import { useSessions } from '../lib/activeSession'
 import type { Field, Trade } from '../lib/types'
 import { TradeForm } from '../components/TradeForm'
 import { TradesTable } from '../components/TradesTable'
+import { ResumePoint } from '../components/ResumePoint'
 import { rObtenu } from '../lib/r'
 import { computeStats } from '../lib/stats'
 import { dateFr, pct, rf, tone } from '../lib/format'
@@ -217,6 +218,7 @@ export function SaisiePage() {
               au <span className="num">{dateFr(lastEntered.trade_date)}</span>{lastEntered.trade_time && <> à <span className="num">{lastEntered.trade_time.slice(0, 5)}</span></>}
             </p>
           )}
+          {!journal && <ResumePoint session={session} lastTrade={lastEntered} />}
           <p className="status" role="status">{status}</p>
         </div>
         <SessionMeasures trades={trades} loaded={loaded} />
