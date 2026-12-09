@@ -617,6 +617,9 @@ html { background-image: var(--grain); }
 .fld.answered .fld-mark { background: var(--accent); border-color: var(--accent); }
 .fld.answered > span:first-child { color: var(--muted); font-weight: 500; }
 .fld.invalid .fld-mark { border-color: var(--neg); }
+/* Journal : un critère « à remplir » encore vide se signale en ocre, sur son libellé seulement. Il disparaît quand le critère est renseigné. */
+.fld.todo .fld-mark { border-color: var(--be); }
+.fld-todo { margin-left: 8px; padding: 0 5px; font-size: 11px; font-weight: 600; line-height: 16px; color: var(--be); background: var(--be-soft); border-radius: 3px; white-space: nowrap; }
 .sec-count { margin-left: 12px; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); }
 .sec-count .num { font-weight: 600; color: var(--text); margin-right: 4px; }
 .blanks { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }

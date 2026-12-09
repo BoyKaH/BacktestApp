@@ -359,6 +359,7 @@ Chaque chiffre porte son n ; l'expectancy porte son intervalle. Vert et vermillo
 Une seule comparaison à l'écran. Les valeurs de la colonne choisie (le plan par défaut, jamais changé par un filtre) avec n, expectancy et sa fourchette, win rate, Net R ; au téléphone, un bloc par valeur. La phrase n'existe que pour deux valeurs et ne conclut que si la fourchette de l'écart ne passe pas par zéro, avec 20 trades de chaque côté ; sinon « Pas encore concluant ».
 
 ### Registre des critères (Saisie)
+Journal seulement : un critère « à remplir » encore vide porte un anneau ocre et la mention « à remplir » sur son libellé ; elle disparaît dès qu'il est renseigné. Jamais de rouge : ces critères n'empêchent pas l'enregistrement.
 Les critères se lisent en rangées, de gauche à droite, dans l'ordre de la page Colonnes : une largeur d'écran différente ne les redistribue pas (jamais de colonnes CSS). Chaque critère s'élargit selon son nombre de pastilles (520px au plus). Les grilles « Timeframe — Type » gardent leur largeur naturelle, se rangent côte à côte et ouvrent leur rangée.
 
 ### Une information, une place (Saisie)

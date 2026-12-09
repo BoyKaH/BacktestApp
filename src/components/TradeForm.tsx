@@ -305,7 +305,7 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
           <Fragment key={f.id + ':' + round}>
             {/* Une grille ouvre sa rangée : à côté d'un Oui / Non, elle laisserait un grand vide sous lui. */}
             {i > 0 && isMatrix(f) && !isMatrix(fields[i - 1]) && <span className="criteria-break" aria-hidden="true" />}
-            <Group fieldKey={f.id} label={f.label + (f.required && !journal ? ' *' : '')} invalid={invalid.has(f.id)} blank={isEmpty(d.custom[f.id])}
+            <Group fieldKey={f.id} label={f.label + (f.required && !journal ? ' *' : '')} invalid={invalid.has(f.id)} blank={isEmpty(d.custom[f.id])} todo={journal && f.required}
               wide={isMatrix(f)} weight={Math.max(2, f.options.length)}>
               {labelId => <ValueInput field={f} labelId={labelId} direction={d.direction} value={d.custom[f.id]} onChange={v => setCustom(f.id, v)} />}
             </Group>
@@ -468,22 +468,24 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
 }
 
 // Intitulé relié à son groupe de pastilles ou à son champ, pour les lecteurs d'écran.
-function Group({ label, fieldKey, invalid, wide, weight, blank, children }: {
+function Group({ label, fieldKey, invalid, wide, weight, blank, todo, children }: {
   label: string
   fieldKey: string
   invalid?: boolean
   wide?: boolean
   weight?: number   // part de la rangée : un critère à douze pastilles s'élargit plus qu'un Oui / Non
   blank?: boolean   // critère sans réponse : anneau vide ; avec réponse : point cobalt
+  todo?: boolean    // Journal : critère « à remplir » encore vide, signalé en ocre
   children: ReactNode | ((labelId: string) => ReactNode)
 }) {
   const id = useId()
   return (
-    <div className={'fld' + (wide ? ' wide' : '') + (invalid ? ' invalid' : '') + (blank === undefined ? '' : blank ? ' blank' : ' answered')} role="group" aria-labelledby={id} data-field={fieldKey} style={weight && !wide ? { flexGrow: weight } : undefined}>
+    <div className={'fld' + (wide ? ' wide' : '') + (invalid ? ' invalid' : '') + (blank === undefined ? '' : blank ? ' blank' : ' answered') + (todo && blank ? ' todo' : '')} role="group" aria-labelledby={id} data-field={fieldKey} style={weight && !wide ? { flexGrow: weight } : undefined}>
       <span id={id}>
         {blank !== undefined && <span className="fld-mark" aria-hidden="true" />}
         {label}
         {blank && !invalid && <span className="sr-only"> (vide)</span>}
+        {todo && blank && !invalid && <span className="fld-todo">à remplir</span>}
         {invalid && <span className="fld-flag"> · à compléter</span>}
       </span>
       {typeof children === 'function' ? children(id) : children}
