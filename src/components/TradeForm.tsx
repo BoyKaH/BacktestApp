@@ -172,8 +172,9 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
   // Ce qui empêche d'enregistrer, recalculé à chaque frappe.
   const blocking: Missing[] = [
     ...(!d.trade_date ? [{ key: 'trade_date', label: 'Date' }] : []),
+    ...(journal && !d.trade_time ? [{ key: 'trade_time', label: 'Heure' }] : []),
     ...(!d.direction ? [{ key: 'direction', label: 'Sens' }] : []),
-    // Journal : la date et le sens suffisent ; le reste peut attendre.
+    // Journal : la date, l'heure et le sens suffisent ; le reste peut attendre.
     ...(journal
       ? (Number.isNaN(result) ? [{ key: 'result', label: 'Résultat (un nombre, ex. 1,8 ou -1)' }] : [])
       : [
@@ -274,7 +275,11 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
       <input type="date" value={d.trade_date} aria-invalid={invalid.has('trade_date') || undefined} onChange={e => set('trade_date', e.target.value)} />
     </label>
   )
-  const timeFld = <label>Heure<input type="time" value={d.trade_time} onChange={e => set('trade_time', e.target.value)} /></label>
+  const timeFld = (
+    <label data-field="trade_time">Heure{journal ? ' *' : ''}
+      <input type="time" value={d.trade_time} aria-invalid={invalid.has('trade_time') || undefined} onChange={e => set('trade_time', e.target.value)} />
+    </label>
+  )
   const contractFld = journal ? null : (
     <label data-field="contract">Contrat
       <input list="contracts" value={d.contract} placeholder="ex. MNQZ2026" autoCapitalize="characters" autoComplete="off" spellCheck={false} onChange={e => set('contract', e.target.value.toUpperCase())} />

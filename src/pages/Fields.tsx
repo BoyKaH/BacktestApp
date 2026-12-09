@@ -100,7 +100,7 @@ export function FieldsPage() {
         <summary>Champs de base et règles</summary>
         <p>
           Ces colonnes forment le formulaire de saisie et les colonnes du tableau. {journal
-            ? 'Les champs de base (date, heure, sens, liens TradingView, résultat, commentaire) sont toujours présents. Seuls la date et le sens sont nécessaires pour enregistrer ; une colonne « à remplir » restée vide marque le trade à compléter.'
+            ? 'Les champs de base (date, heure, sens, liens TradingView, résultat, commentaire) sont toujours présents. Seuls la date, l’heure et le sens sont nécessaires pour enregistrer ; une colonne « à remplir » restée vide marque le trade à compléter.'
             : 'Les champs de base (date, heure, sens, liens TradingView, R target, issue, issue sans BE, R max, commentaire) sont toujours présents, car ils servent aux stats.'}
         </p>
       </details>
