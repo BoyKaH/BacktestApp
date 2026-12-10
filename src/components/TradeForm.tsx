@@ -8,7 +8,7 @@ import { explain } from '../lib/errors'
 import { useMode } from '../lib/mode'
 import { scrollBehavior } from '../lib/motion'
 import { isTouch, PHONE, useMedia } from '../lib/media'
-import { hasLink } from '../lib/incomplete'
+import { hasCaptures } from '../lib/incomplete'
 import { editKey, readDraft, writeDraft } from '../lib/drafts'
 import { reloadLists, useListsStatus } from '../lib/lists'
 import { dateFr, rf } from '../lib/format'
@@ -165,7 +165,7 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
   // Journal : ce qui sera signalé « à compléter » si on enregistre maintenant.
   const later: Missing[] = !journal ? [] : [
     ...(result === null ? [{ key: 'result', label: 'Résultat' }] : []),
-    ...(!hasLink(d.tv_links) ? [{ key: 'tv_links', label: 'Captures' }] : []),
+    ...(!hasCaptures(d.tv_links) ? [{ key: 'tv_links', label: 'Captures' }] : []),
     ...fields.filter(f => f.required && isEmpty(d.custom[f.id])).map(f => ({ key: f.id, label: f.label })),
   ]
   const rMax = parseR(d.r_max)
